@@ -760,6 +760,48 @@
       m.addSphere(0, 0, 0, 0.22, 0.22, 0.22, 4, 6, [1, 1, 1]);
       return m.build();
     })(),
+    tether_seg: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, 0, 0, 0.14, 0.14, 1.0, [1, 1, 1], [0.95, 0.98, 1.0], [0.9, 0.94, 1.0]);
+      return m.build();
+    })(),
+    resonance_crystal: (() => {
+      const m = createMeshBuilder();
+      // Floating octahedron diamond crystal + horizontal energy halo
+      m.addCylinder(0, 0.52, 0, 0.02, 0.56, 0.95, 6, [1.0, 0.98, 0.80], [0.98, 0.86, 0.42], [0.95, 0.78, 0.28]);
+      m.addCylinder(0, -0.42, 0, 0.56, 0.02, 0.95, 6, [0.98, 0.86, 0.42], [0.90, 0.68, 0.22], [0.85, 0.58, 0.18]);
+      const rIn = 0.86, rOut = 1.02;
+      for (let i = 0; i < 16; i++) {
+        const a0 = (i / 16) * Math.PI * 2, a1 = ((i + 1) / 16) * Math.PI * 2;
+        m.addQuad(
+          [Math.cos(a0)*rIn, 0.05, Math.sin(a0)*rIn],
+          [Math.cos(a0)*rOut, 0.05, Math.sin(a0)*rOut],
+          [Math.cos(a1)*rOut, 0.05, Math.sin(a1)*rOut],
+          [Math.cos(a1)*rIn, 0.05, Math.sin(a1)*rIn],
+          [1.0, 0.96, 0.72]
+        );
+      }
+      return m.build();
+    })(),
+    anchor_rune: (() => {
+      const m = createMeshBuilder();
+      const rIn = 0.95, rOut = 1.22;
+      for (let i = 0; i < 8; i++) {
+        const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2;
+        m.addQuad(
+          [Math.cos(a0)*rIn, 0.06, Math.sin(a0)*rIn],
+          [Math.cos(a0)*rOut, 0.06, Math.sin(a0)*rOut],
+          [Math.cos(a1)*rOut, 0.06, Math.sin(a1)*rOut],
+          [Math.cos(a1)*rIn, 0.06, Math.sin(a1)*rIn],
+          [0.36, 0.88, 1.0]
+        );
+        // 4 anchor prongs
+        if (i % 2 === 0) {
+          m.addBox(Math.cos(a0)*1.08, 0.34, Math.sin(a0)*1.08, 0.16, 0.56, 0.16, [0.80, 0.96, 1.0], [0.28, 0.80, 1.0], [0.20, 0.62, 0.90]);
+        }
+      }
+      return m.build();
+    })(),
   };
 
   // =========================================================================
@@ -795,6 +837,14 @@
   const SFX = {
     jump: () => playTone(330, 640, 0.13, "sine", 0.10),
     doubleJump: () => { playTone(520, 880, 0.12, "triangle", 0.10); playTone(780, 1180, 0.12, "sine", 0.07, 0.05); },
+    dash: () => { playTone(460, 1080, 0.16, "triangle", 0.11); playTone(720, 1320, 0.12, "sine", 0.07, 0.03); },
+    superDash: () => { playTone(520, 1420, 0.22, "triangle", 0.14); playTone(780, 1760, 0.18, "sine", 0.10, 0.04); playTone(1040, 2090, 0.14, "sine", 0.07, 0.08); },
+    anchorOn: () => { playTone(260, 110, 0.16, "triangle", 0.13); playTone(520, 440, 0.12, "sine", 0.08, 0.03); },
+    anchorOff: () => playTone(220, 380, 0.10, "sine", 0.08),
+    rescue: () => { [392, 587, 784, 1175].forEach((f, i) => playTone(f, f * 1.15, 0.14, "triangle", 0.12, i * 0.045)); },
+    crystalDone: () => { [659, 880, 1109, 1319, 1760].forEach((f, i) => playTone(f, f, 0.20, "sine", 0.11, i * 0.055)); },
+    stun: () => { playTone(980, 320, 0.16, "sawtooth", 0.10); playTone(1480, 660, 0.14, "square", 0.06, 0.04); },
+    windWarn: () => { playTone(240, 520, 0.45, "sine", 0.06); playTone(320, 680, 0.40, "triangle", 0.04, 0.10); },
     bounce: () => { playTone(220, 920, 0.24, "sine", 0.14); playTone(440, 1120, 0.16, "triangle", 0.08, 0.04); },
     star: (c = 0) => { const b = 660 * Math.pow(1.05, Math.min(c, 12)); playTone(b, b*1.25, 0.12, "triangle", 0.12); playTone(b*1.5, b*1.5, 0.15, "sine", 0.09, 0.06); },
     quotaReady: () => { [587, 740, 880, 1175].forEach((f, i) => playTone(f, f, 0.18, "triangle", 0.12, i * 0.06)); },
@@ -839,7 +889,7 @@
       spawnGirl: [-6.0, 0.1, 0],
       spawnBoy:  [ 6.0, 0.1, 0],
       goal: [0, 9.6, -74],
-      hint: "Forest: Collect 10+ ★, dodge damaging bumpers, survive 0.58s crumble ledges & beat 1:50!",
+      hint: "Forest (Tether Resonance): Walk forward together to slice the crystal! Boy Anchors (F) -> Girl Super-Dashes (F) & stuns bumpers!",
       platforms: [
         // Start islands
         { x: -6.0, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "grass_island" },
@@ -895,6 +945,11 @@
         [-6.0, 8.2, -43.5], [6.0, 3.7, -31.0], [6.0, 8.0, -38.0], [6.0, 8.9, -46.5],
         [-6.0, 8.8, -51.5], [-5.2, 9.6, -59.5], [5.4, 9.6, -55.0], [0, 11.2, -71.5],
       ],
+      crystals: [
+        { x: 0, y: 1.3, z: -2.0,  bonusTime: 8,  label: "Onboarding Resonance" },
+        { x: 0, y: 3.1, z: -24.5, bonusTime: 10, label: "Canopy Resonance" },
+        { x: 0, y: 8.3, z: -45.0, bonusTime: 10, label: "Summit Resonance" },
+      ],
       props: [
         { prefab: "blossom_tree", x: -7.6, y: 0, z: 1.8, s: 1.0 },
         { prefab: "pine_tree",    x:  7.6, y: 0, z: 1.8, s: 1.0 },
@@ -922,7 +977,7 @@
       spawnGirl: [-6.2, 0.1, 0],
       spawnBoy:  [ 6.2, 0.1, 0],
       goal: [0, 10.6, -76],
-      hint: "Desert: 11+ ★ required! Fast sweeping boulders, 0.54s mesas & 1:45 on the clock!",
+      hint: "Desert (Solar Wind Gusts!): Boy's Anchor (F) shields BOTH partners through the tether during wind gusts!",
       platforms: [
         { x: -6.2, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "sand_island" },
         { x:  6.2, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "sand_island" },
@@ -978,6 +1033,11 @@
         [-6.2, 7.6, -33.0], [-6.2, 9.8, -40.5], [-6.2, 11.2, -49.0], [6.2, 9.6, -53.0],
         [5.2, 10.6, -61.5], [-5.2, 11.4, -58.0], [-3.8, 11.7, -66.5], [0, 12.2, -73.5],
       ],
+      crystals: [
+        { x: 0, y: 1.3, z: -2.0,  bonusTime: 8,  label: "Oasis Resonance" },
+        { x: 0, y: 3.3, z: -25.0, bonusTime: 10, label: "Canyon Resonance" },
+        { x: 0, y: 9.6, z: -46.5, bonusTime: 10, label: "Citadel Resonance" },
+      ],
       props: [
         { prefab: "cactus_pillar",   x: -7.8, y: 0, z: 1.8, s: 1.0 },
         { prefab: "pyramid_obelisk", x:  7.8, y: 0, z: 1.8, s: 1.0 },
@@ -1005,7 +1065,7 @@
       spawnGirl: [-6.2, 0.1, 0],
       spawnBoy:  [ 6.2, 0.1, 0],
       goal: [0, 11.0, -76],
-      hint: "Arctic (Slippery Ice!): 11+ ★ required, 0.50s ice cracks, icy sweepers & 1:40 limit!",
+      hint: "Arctic (Ice-Grip Grapple!): Boy Anchors (F) to brake on ice; Girl taps G to Tether-Snap out of slides!",
       platforms: [
         { x: -6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "ice_island" },
         { x:  6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "ice_island" },
@@ -1059,6 +1119,11 @@
         [-6.2, 3.4, -31.5], [-6.2, 7.8, -38.5], [-6.2, 9.0, -47.0], [6.2, 8.6, -46.0],
         [6.2, 9.2, -54.5], [-5.4, 10.0, -56.0], [4.2, 11.8, -64.5], [0, 12.6, -73.5],
       ],
+      crystals: [
+        { x: 0, y: 1.3, z: -2.0,  bonusTime: 8,  label: "Frost Resonance" },
+        { x: 0, y: 4.8, z: -22.0, bonusTime: 10, label: "Glacier Resonance" },
+        { x: 0, y: 8.6, z: -46.5, bonusTime: 10, label: "Aurora Resonance" },
+      ],
       props: [
         { prefab: "ice_crystal", x: -7.8, y: 0, z: 2.0, s: 1.05 },
         { prefab: "ice_crystal", x:  7.8, y: 0, z: 2.0, s: 1.05 },
@@ -1086,7 +1151,7 @@
       spawnGirl: [-6.2, 0.1, 0],
       spawnBoy:  [ 6.2, 0.1, 0],
       goal: [0, 11.6, -78],
-      hint: "Ocean Finale: 12+ ★ required! Dual summit sweepers, 0.48s sandbars & 1:35 clock!",
+      hint: "Ocean Finale (Tidal Updrafts!): Ride low-gravity updrafts, Anchor-Stun dual summit sweepers & collect 12+ ★!",
       platforms: [
         { x: -6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "coral_island" },
         { x:  6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "coral_island" },
@@ -1143,6 +1208,11 @@
         [6.2, 8.0, -43.0], [6.2, 8.8, -50.5], [-6.2, 11.8, -44.0], [-6.2, 12.0, -52.5],
         [-5.4, 12.2, -61.0], [5.8, 12.2, -59.5], [-3.8, 12.6, -68.5], [0, 13.2, -75.5],
       ],
+      crystals: [
+        { x: 0, y: 1.3, z: -2.0,  bonusTime: 8,  label: "Lagoon Resonance" },
+        { x: 0, y: 5.0, z: -25.5, bonusTime: 10, label: "Reef Resonance" },
+        { x: 0, y: 10.0, z: -51.5, bonusTime: 10, label: "Atoll Resonance" },
+      ],
       props: [
         { prefab: "coral_arch", x: -7.8, y: 0, z: 2.0, s: 1.05 },
         { prefab: "coral_arch", x:  7.8, y: 0, z: 2.0, s: 1.05 },
@@ -1167,7 +1237,7 @@
   }
 
   // =========================================================================
-  // 7. DUAL-CHARACTER CO-OP STATE (GDD: HEARTS, TIMER, STAR QUOTA, SCORE/RANK)
+  // 7. DUAL-CHARACTER CO-OP STATE (TETHERED ASYMMETRIC ROLES + GDD STAKES)
   // =========================================================================
   const MAX_HEARTS = 3;
   const RECORDS_KEY = "chibi_skybound_records_v1";
@@ -1187,10 +1257,20 @@
   let hearts = MAX_HEARTS;
   let starsCollected = 0;
   let totalStars = 16;
+  let crystalsActivated = 0;
   let camShake = 0;
   let lastTickSec = -1;
   let earlySummitToastCd = 0;
+  let tautToastCd = 0;
   let flashTimeout = null;
+
+  // Live Energy Tether & Biome Signature Event state
+  let tetherDist = 12.0;
+  let tetherCharged = false;
+  let tetherTaut = false;
+  let rescueCooldown = 0;
+  let windState = { phase: "calm", timer: 4.5, dir: 1 };
+  let updraftState = { active: false, timer: 5.0 };
 
   let platforms = [];
   let levers = [];
@@ -1199,6 +1279,7 @@
   let bounces = [];
   let bumpers = [];
   let stars = [];
+  let crystals = [];
   let props = [];
   let particles = [];
   let linkState = {};
@@ -1247,9 +1328,13 @@
       shadowY: 0,
       onPlatform: null,
       spawn: [0, 0.1, 0],
+      lastSafePos: [0, 0.1, 0],
       anim: createAnimController("Idle"),
       emoteTimer: 0,
       invulnTimer: 0,
+      anchored: false,
+      dashTimer: 0,
+      dashCd: 0,
       onGoalPad: false,
       dashing: false,
     };
@@ -1368,6 +1453,114 @@
     SFX.unlock();
   }
 
+  function triggerRoleAction(ch) {
+    if (!gameStarted || courseWon || courseLost) return;
+    if (ch.key === "girl") {
+      if (ch.dashCd > 0) return;
+      const superBoost = chars.boy.anchored;
+      const updraftMul = (currentBiome.biome === "ocean" && updraftState.active) ? 1.32 : 1.0;
+      const speed = superBoost ? 16.5 : 12.6;
+      const lift = (superBoost ? 5.6 : 3.2) * updraftMul;
+      const fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw);
+      ch.vx = fx * speed;
+      ch.vz = fz * speed;
+      ch.vy = Math.max(ch.vy, lift);
+      ch.grounded = false;
+      ch.dashTimer = superBoost ? 0.30 : 0.20;
+      ch.dashCd = 1.55;
+      ch.squashY = 0.82; ch.squashXZ = 1.24;
+      ch.emoteTimer = 0.35;
+      if (superBoost) {
+        SFX.superDash();
+        spawnParticles(ch.x, ch.y + 0.8, ch.z, 22, LINK_COLORS.gold, 4.6, 3.2);
+        spawnParticles(ch.x, ch.y + 0.8, ch.z, 12, LINK_COLORS.pink, 3.8, 2.5);
+        showToast("⚡ SUPER SLINGSHOT! (Boy Anchored)");
+      } else {
+        SFX.dash();
+        spawnParticles(ch.x, ch.y + 0.7, ch.z, 14, LINK_COLORS.pink, 3.5, 2.2);
+      }
+    } else {
+      // Boy: Toggle Heavy Anchor Stance
+      if (!ch.anchored && !ch.grounded) {
+        showToast("Land on solid ground to plant Anchor!");
+        return;
+      }
+      ch.anchored = !ch.anchored;
+      if (ch.anchored) {
+        ch.vx = 0; ch.vz = 0;
+        ch.squashY = 0.82; ch.squashXZ = 1.22;
+        SFX.anchorOn();
+        spawnParticles(ch.x, ch.y + 0.2, ch.z, 18, LINK_COLORS.blue, 4.0, 2.4);
+        showToast("⚓ Boy Anchored! Tether Charged (Shield + Super Slingshot + Bumper Stun)");
+      } else {
+        SFX.anchorOff();
+        spawnParticles(ch.x, ch.y + 0.4, ch.z, 8, LINK_COLORS.blue, 2.4, 1.8);
+        showToast("Boy Anchor Released");
+      }
+    }
+    updateHud();
+  }
+
+  function isFallingDanger(ch, other) {
+    return !ch.grounded && ch.vy < -1.5 && (ch.y < other.y - 1.4 || ch.y < -1.2);
+  }
+
+  function triggerTetherPull(initiator) {
+    if (!gameStarted || courseWon || courseLost) return;
+    if (rescueCooldown > 0) {
+      showToast(`Tether Pull recharging (${rescueCooldown.toFixed(1)}s)...`);
+      return;
+    }
+    const partner = initiator.key === "girl" ? chars.boy : chars.girl;
+    // 1. Clutch Fall Rescue (saves either falling partner back to their last safe solid ledge!)
+    let target = null, saver = null;
+    if (isFallingDanger(partner, initiator) && initiator.grounded) {
+      target = partner; saver = initiator;
+    } else if (isFallingDanger(initiator, partner) && partner.grounded) {
+      target = initiator; saver = partner;
+    }
+    if (target && saver) {
+      if (tetherDist > 29.0) {
+        showToast("Too far to Tether Rescue!");
+        return;
+      }
+      const sp = target.lastSafePos || target.spawn;
+      target.x = sp[0];
+      target.y = sp[1] + 1.4;
+      target.z = sp[2];
+      target.vx = 0; target.vz = 0; target.vy = 5.4;
+      target.grounded = false;
+      target.jumpsLeft = 1;
+      target.flipAngle = Math.PI * 2;
+      target.invulnTimer = 0.9;
+      rescueCooldown = 6.0;
+      SFX.rescue();
+      spawnParticles(target.x, target.y + 0.8, target.z, 24, LINK_COLORS.gold, 4.8, 3.8);
+      spawnParticles(saver.x, saver.y + 1.0, saver.z, 14, LINK_COLORS.blue, 3.2, 2.5);
+      showToast(`🔗 Clutch Tether Rescue! ${target.key === "girl" ? "Girl" : "Boy"} Saved!`);
+      updateHud();
+      return;
+    }
+
+    // 2. Ice-Grip / Tether Snap Boost (when Boy is Anchored, snaps Girl forward & kills ice slide!)
+    if (chars.boy.anchored && initiator.key === "girl") {
+      const dz = chars.boy.z - chars.girl.z;
+      const dirZ = Math.abs(dz) > 0.5 ? Math.sign(dz) : -1;
+      chars.girl.vx *= 0.15;
+      chars.girl.vz = dirZ * 11.8;
+      chars.girl.vy = Math.max(chars.girl.vy, 4.4);
+      chars.girl.grounded = false;
+      rescueCooldown = 2.8;
+      SFX.rescue();
+      spawnParticles(chars.girl.x, chars.girl.y + 0.9, chars.girl.z, 18, LINK_COLORS.gold, 3.8, 2.8);
+      showToast("🔗 Tether Snap! Drift Cancelled & Boosted!");
+      updateHud();
+      return;
+    }
+
+    showToast("Use G when a partner is falling (Rescue) or while Boy is Anchored (Tether Snap)!");
+  }
+
   function loadLevel(idx, keepTitle = false) {
     currentLevelIdx = idx;
     const lv = LEVELS[idx];
@@ -1380,6 +1573,14 @@
     timeLeft = lv.timeLimit;
     starQuota = lv.starQuota;
     quotaAnnounced = false;
+    crystalsActivated = 0;
+    rescueCooldown = 0;
+    tetherDist = 12.0;
+    tetherCharged = false;
+    tetherTaut = false;
+    tautToastCd = 0;
+    windState = { phase: "calm", timer: 5.5, dir: 1 };
+    updraftState = { active: false, timer: 4.5 };
     lastTickSec = -1;
     earlySummitToastCd = 0;
     camShake = 0;
@@ -1403,15 +1604,20 @@
     plates = lv.plates.map((pl) => ({ ...pl, pressed: false, wasPressed: false }));
     gates  = lv.gates.map((g) => ({ ...g, openT: 0.0 }));
     bounces = lv.bounces.map((b) => ({ ...b, anim: 0 }));
-    bumpers = lv.bumpers.map((bp) => ({ ...bp, baseX: bp.x, baseZ: bp.z }));
+    bumpers = lv.bumpers.map((bp) => ({ ...bp, baseX: bp.x, baseZ: bp.z, stunTimer: 0, animT: 0 }));
     stars = lv.stars.map((s) => ({ x: s[0], y: s[1], z: s[2], collected: false, phase: Math.random() * 6.28 }));
+    crystals = (lv.crystals || []).map((cr) => ({ ...cr, charge: 0, activated: false }));
     props = lv.props.map((pr) => ({ ...pr }));
     totalStars = stars.length;
 
     chars.girl.spawn = [...lv.spawnGirl];
     chars.boy.spawn  = [...lv.spawnBoy];
-    chars.girl.invulnTimer = 0;
-    chars.boy.invulnTimer  = 0;
+    chars.girl.lastSafePos = [...lv.spawnGirl];
+    chars.boy.lastSafePos  = [...lv.spawnBoy];
+    chars.girl.invulnTimer = 0; chars.boy.invulnTimer = 0;
+    chars.girl.anchored = false; chars.boy.anchored = false;
+    chars.girl.dashTimer = 0; chars.girl.dashCd = 0;
+    chars.boy.dashTimer = 0; chars.boy.dashCd = 0;
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
 
@@ -1443,8 +1649,8 @@
     cb.classList.toggle("active-emerald", coop2P);
     syncTitleModeButtons();
     document.getElementById("controls-hint-text").innerHTML = coop2P
-      ? `<span><b class="text-pink-300">Girl:</b> WASD + Space</span><span><b class="text-sky-300">Boy:</b> Arrows + Enter</span><span><b class="text-amber-300">Drag / Q&middot;E</b> Camera</span><span><b class="text-amber-300">R</b> Restart</span>`
-      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-amber-300">Shift</b> Run</span><span><b class="text-pink-300">Tab</b> Switch Girl/Boy</span><span><b class="text-amber-300">Drag / Q&middot;E</b> Camera</span><span><b class="text-amber-300">R</b> Restart</span>`;
+      ? `<span><b class="text-pink-300">Girl:</b> WASD Space <b>F</b>-Dash <b>G</b>-Rescue</span><span><b class="text-sky-300">Boy:</b> Arrows Enter <b>/</b>-Anchor <b>'</b>-Rescue</span><span><b class="text-amber-300">R</b> Restart</span>`
+      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">Tab</b> Swap</span><span><b class="text-sky-300">F</b> Dash/Anchor</span><span><b class="text-emerald-300">G</b> Rescue/Snap</span><span><b class="text-amber-300">R</b> Restart</span>`;
   }
 
   function switchActiveChar(target) {
@@ -1453,7 +1659,7 @@
     SFX.swap();
     const ch = chars[activeChar];
     spawnParticles(ch.x, ch.y + 1.0, ch.z, 12, activeChar === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 3.0, 2.5);
-    showToast(activeChar === "girl" ? "Controlling Girl (Left Path)" : "Controlling Boy (Right Path)");
+    showToast(activeChar === "girl" ? "Girl (Spark Mover) — F: Slingshot Dash" : "Boy (Heavy Anchor) — F: Anchor Stance");
   }
 
   function formatTime(sec) {
@@ -1492,6 +1698,71 @@
     const warnTime = gameStarted && !courseWon && !courseLost && timeLeft <= 30.0 && timeLeft > 10.0;
     timeEl.className = "font-mono font-bold text-xs tabular-nums " +
       (lowTime ? "text-rose-400 danger-pulse" : warnTime ? "text-amber-300" : "text-slate-100");
+
+    // Live Energy Tether Pill
+    const tetherEl = document.getElementById("hud-tether");
+    if (tetherEl) {
+      const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : "SLACK"));
+      tetherEl.textContent = `Tether ${tetherDist.toFixed(1)}m · ${stateLabel}`;
+      tetherEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-mono font-bold whitespace-nowrap " +
+        (tetherTaut ? "text-rose-400 danger-pulse" : (tetherCharged ? "text-amber-300" : "text-sky-300"));
+    }
+
+    // Active Role Ability Pill
+    const abEl = document.getElementById("hud-ability");
+    if (abEl) {
+      if (!coop2P && activeChar === "boy") {
+        abEl.textContent = chars.boy.anchored ? "F: ⚓ ANCHORED (Active)" : "F: ⚓ Anchor Ready";
+        abEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap " +
+          (chars.boy.anchored ? "text-sky-300" : "text-slate-200");
+      } else {
+        const cd = chars.girl.dashCd;
+        const sup = chars.boy.anchored;
+        abEl.textContent = cd > 0
+          ? `F: ⚡ Dash ${cd.toFixed(1)}s`
+          : (sup ? "F: ⚡ SUPER SLINGSHOT!" : "F: ⚡ Dash Ready");
+        abEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap " +
+          (cd > 0 ? "text-slate-400" : (sup ? "text-amber-300" : "text-pink-300"));
+      }
+    }
+
+    // Clutch Rescue / Snap Pill
+    const resEl = document.getElementById("hud-rescue");
+    if (resEl) {
+      const partnerDanger = gameStarted && !courseWon && !courseLost &&
+        ((isFallingDanger(chars.girl, chars.boy) && chars.boy.grounded) ||
+         (isFallingDanger(chars.boy, chars.girl) && chars.girl.grounded));
+      if (rescueCooldown > 0) {
+        resEl.textContent = `G: 🔗 ${rescueCooldown.toFixed(1)}s`;
+        resEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap text-slate-400";
+      } else if (partnerDanger) {
+        resEl.textContent = "G: 🔗 PRESS TO RESCUE!";
+        resEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-emerald-300 danger-pulse";
+      } else {
+        resEl.textContent = chars.boy.anchored ? "G: 🔗 Snap / Rescue" : "G: 🔗 Rescue Ready";
+        resEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap text-emerald-300";
+      }
+    }
+
+    // Biome Event Pill (Desert Solar Wind / Ocean Tidal Updraft)
+    const evEl = document.getElementById("hud-event");
+    if (evEl) {
+      if (gameStarted && !courseWon && !courseLost && currentBiome.biome === "desert" && windState.phase !== "calm") {
+        evEl.classList.remove("hidden");
+        const arrow = windState.dir > 0 ? "→" : "←";
+        evEl.textContent = windState.phase === "warn"
+          ? `🌪 WIND INCOMING ${arrow} (Anchor F!)`
+          : (chars.boy.anchored ? `🛡 ANCHOR SHIELDED ${arrow}` : `🌪 SOLAR WIND ${arrow}`);
+        evEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap " +
+          (chars.boy.anchored ? "text-sky-300" : "text-amber-300 danger-pulse");
+      } else if (gameStarted && !courseWon && !courseLost && currentBiome.biome === "ocean" && updraftState.active) {
+        evEl.classList.remove("hidden");
+        evEl.textContent = "🌊 TIDAL UPDRAFT (Low Gravity!)";
+        evEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-sky-300";
+      } else {
+        evEl.classList.add("hidden");
+      }
+    }
   }
 
   // =========================================================================
@@ -1521,22 +1792,29 @@
           else loadLevel((currentLevelIdx + 1) % LEVELS.length, false);
         }
       } else if (k === "Space") {
-        (coop2P ? chars.girl : chars[activeChar]).jumpBuffer = 0.14;
+        const ch = coop2P ? chars.girl : chars[activeChar];
+        if (ch.anchored) { ch.anchored = false; SFX.anchorOff(); }
+        ch.jumpBuffer = 0.14;
       } else if (k === "Enter" || k === "Numpad0") {
-        (coop2P ? chars.boy : chars[activeChar]).jumpBuffer = 0.14;
+        const ch = coop2P ? chars.boy : chars[activeChar];
+        if (ch.anchored) { ch.anchored = false; SFX.anchorOff(); }
+        ch.jumpBuffer = 0.14;
       } else if (k === "Tab" || k === "KeyC") {
         switchActiveChar();
+      } else if (k === "KeyF") {
+        triggerRoleAction(coop2P ? chars.girl : chars[activeChar]);
+      } else if (k === "Slash" || k === "Period") {
+        if (coop2P) triggerRoleAction(chars.boy);
+      } else if (k === "KeyG") {
+        triggerTetherPull(coop2P ? chars.girl : chars[activeChar]);
+      } else if (k === "Quote" || k === "Semicolon") {
+        if (coop2P) triggerTetherPull(chars.boy);
       } else if (k === "KeyL") {
         toggleShading();
       } else if (k === "KeyO") {
         toggleOutline();
       } else if (k === "KeyM") {
         toggleSound();
-      } else if (k === "KeyF") {
-        const ch = chars[activeChar];
-        ch.emoteTimer = 1.35;
-        SFX.swap();
-        spawnParticles(ch.x, ch.y + 1.5, ch.z, 10, [1.0, 0.85, 0.45], 2.4, 2.2);
       }
     }
     keys[k] = true;
@@ -1579,10 +1857,19 @@
     joyX = dx; joyY = dy;
     joyKnob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
   }
-  document.getElementById("touch-jump").addEventListener("pointerdown", (e) => { e.preventDefault(); if (gameStarted && !courseWon && !courseLost) chars[activeChar].jumpBuffer = 0.14; });
+  document.getElementById("touch-jump").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (gameStarted && !courseWon && !courseLost) {
+      const ch = chars[activeChar];
+      if (ch.anchored) { ch.anchored = false; SFX.anchorOff(); }
+      ch.jumpBuffer = 0.14;
+    }
+  });
   document.getElementById("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); touchDash = true; });
   document.getElementById("touch-dash").addEventListener("pointerup", () => { touchDash = false; });
   document.getElementById("touch-swap").addEventListener("pointerdown", (e) => { e.preventDefault(); if (gameStarted && !courseWon && !courseLost) switchActiveChar(); });
+  document.getElementById("touch-action").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerRoleAction(chars[activeChar]); });
+  document.getElementById("touch-rescue").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerTetherPull(chars[activeChar]); });
 
   function toggleShading() {
     shadingMode = shadingMode === "unlit" ? "lit" : "unlit";
@@ -1635,8 +1922,19 @@
   const PLAYER_R = 0.54;
   const PLAYER_H = 1.98;
 
+  function pointSegDist3D(px, py, pz, ax, ay, az, bx, by, bz) {
+    const abx = bx - ax, aby = by - ay, abz = bz - az;
+    const apx = px - ax, apy = py - ay, apz = pz - az;
+    const len2 = abx*abx + aby*aby + abz*abz;
+    const t = len2 > 1e-6 ? Math.max(0, Math.min(1, (apx*abx + apy*aby + apz*abz) / len2)) : 0;
+    const cx = ax + abx * t, cy = ay + aby * t, cz = az + abz * t;
+    return Math.hypot(px - cx, py - cy, pz - cz);
+  }
+
   function stepCharacter(ch, inX, inZ, dashing, dt) {
     if (ch.invulnTimer > 0) ch.invulnTimer = Math.max(0, ch.invulnTimer - dt);
+    if (ch.dashCd > 0) ch.dashCd = Math.max(0, ch.dashCd - dt);
+    if (ch.dashTimer > 0) ch.dashTimer = Math.max(0, ch.dashTimer - dt);
 
     const inLen = Math.hypot(inX, inZ);
     if (inLen > 1) { inX /= inLen; inZ /= inLen; }
@@ -1644,15 +1942,37 @@
     const moveX = inX * cosC + inZ * sinC;
     const moveZ = -inX * sinC + inZ * cosC;
 
-    ch.dashing = dashing;
-    const maxSpeed = dashing ? 9.2 : 6.5;
-    const accel = ch.grounded ? currentBiome.friction : 18.5;
-    const blend = Math.min(1, accel * dt);
-    ch.vx += (moveX * maxSpeed - ch.vx) * blend;
-    ch.vz += (moveZ * maxSpeed - ch.vz) * blend;
+    ch.dashing = dashing || ch.dashTimer > 0;
+    const isGirl = ch.key === "girl";
+
+    if (ch.anchored) {
+      // Heavy Anchor Stance: locked solidly in place against ice, wind, and knockback
+      ch.vx = 0;
+      ch.vz = 0;
+    } else if (ch.dashTimer > 0) {
+      // Preserve Slingshot Air-Dash burst momentum with subtle steering
+      ch.vx += moveX * 6.0 * dt;
+      ch.vz += moveZ * 6.0 * dt;
+      if (Math.random() < 0.75) {
+        spawnParticles(ch.x, ch.y + 0.65, ch.z, 1, chars.boy.anchored ? LINK_COLORS.gold : LINK_COLORS.pink, 1.4, 0.8);
+      }
+    } else {
+      const maxSpeed = isGirl ? (dashing ? 9.6 : 6.8) : (dashing ? 8.9 : 6.3);
+      const airAccel = isGirl ? 22.0 : 17.5;
+      const accel = ch.grounded ? currentBiome.friction : airAccel;
+      const blend = Math.min(1, accel * dt);
+      ch.vx += (moveX * maxSpeed - ch.vx) * blend;
+      ch.vz += (moveZ * maxSpeed - ch.vz) * blend;
+    }
+
+    // Biome 2 (Desert): Solar Wind Gusts push unanchored characters (Anchor shields BOTH via tether!)
+    if (gameStarted && !courseWon && !courseLost && currentBiome.biome === "desert" && windState.phase === "gust" && !ch.anchored) {
+      const windForce = chars.boy.anchored ? 1.3 : 9.2;
+      ch.vx += windState.dir * windForce * dt;
+    }
 
     const hSpeed = Math.hypot(ch.vx, ch.vz);
-    if (hSpeed > 0.35) {
+    if (hSpeed > 0.35 && !ch.anchored) {
       const targetYaw = Math.atan2(ch.vx, ch.vz);
       let diff = targetYaw - ch.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1688,7 +2008,9 @@
     }
 
     const prevY = ch.y;
-    ch.vy = Math.max(-30.0, ch.vy - 31.0 * dt);
+    // Biome 4 (Ocean): Tidal Updrafts reduce gravity for soaring jumps & slingshots!
+    const grav = (gameStarted && currentBiome.biome === "ocean" && updraftState.active) ? 23.0 : 31.0;
+    ch.vy = Math.max(-30.0, ch.vy - grav * dt);
     ch.x += ch.vx * dt;
     ch.y += ch.vy * dt;
     ch.z += ch.vz * dt;
@@ -1775,10 +2097,23 @@
       resolveCyl(goalPos[0] + 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.8, 0.30);
       resolveBox(goalPos[0], goalPos[1] + 4.0, goalPos[1] + 3.35, goalPos[2], 2.9, 0.26, false, null);
 
-      // Sweeping Obstacle Bumpers (damaging hazard + strong knockback!)
+      // Sweeping Obstacle Bumpers (damaging hazard — stunned by Charged Tether or Anchored Boy!)
       for (const bp of bumpers) {
         const hit = resolveCyl(bp.x, bp.z, bp.y, bp.y + 1.2, 0.74);
         if (hit) {
+          if (bp.stunTimer > 0) {
+            // Stunned bumper is safe to brush against
+            continue;
+          }
+          if (ch.anchored) {
+            // Heavy Anchor absorbs the hit and stuns the bumper!
+            bp.stunTimer = 3.8;
+            SFX.stun();
+            camShake = Math.max(camShake, 0.16);
+            spawnParticles(bp.x, bp.y + 0.8, bp.z, 18, LINK_COLORS.blue, 4.2, 3.0);
+            showToast("⚓ Anchor Shield deflected & stunned the bumper!");
+            continue;
+          }
           const dx = ch.x - bp.x, dz = ch.z - bp.z, d = Math.hypot(dx, dz) || 1;
           ch.vx = (dx / d) * 11.2;
           ch.vz = (dz / d) * 11.2;
@@ -1825,6 +2160,15 @@
     }
     ch.shadowY = bestShadowY;
 
+    // Record last safe solid ledge for Clutch Tether Rescue (G)
+    if (ch.grounded && ch.onPlatform && !ch.onPlatform.crumble && !ch.onPlatform.fallen) {
+      ch.lastSafePos = [ch.x, ch.y, ch.z];
+    }
+    // If Anchored Boy's platform collapses underneath him, release Anchor cleanly
+    if (ch.anchored && !ch.grounded) {
+      ch.anchored = false;
+    }
+
     // Collectible Stars
     if (gameStarted && !courseWon && !courseLost) {
       for (const s of stars) {
@@ -1863,6 +2207,8 @@
     simTime += dt;
     if (camShake > 0) camShake = Math.max(0, camShake - dt * 1.9);
     if (earlySummitToastCd > 0) earlySummitToastCd = Math.max(0, earlySummitToastCd - dt);
+    if (tautToastCd > 0) tautToastCd = Math.max(0, tautToastCd - dt);
+    if (rescueCooldown > 0) rescueCooldown = Math.max(0, rescueCooldown - dt);
 
     // Countdown timer & final 10-second urgency tick
     if (gameStarted && !courseWon && !courseLost) {
@@ -1876,6 +2222,56 @@
       }
       if (timeLeft <= 0) {
         triggerLose("Time's Up!", "The sky clock ran out before both characters reached the Summit!");
+      }
+
+      // Biome 2 (Desert): Periodic Solar Wind Gusts (telegraphed 1.5s ahead!)
+      if (currentBiome.biome === "desert") {
+        windState.timer -= dt;
+        if (windState.timer <= 0) {
+          if (windState.phase === "calm") {
+            windState.phase = "warn";
+            windState.timer = 1.5;
+            windState.dir = -windState.dir;
+            SFX.windWarn();
+            showToast(chars.boy.anchored ? "🌪 Solar Wind incoming — Boy Anchor Shield ready!" : "🌪 Solar Wind incoming! Plant Boy's Anchor (F)!");
+          } else if (windState.phase === "warn") {
+            windState.phase = "gust";
+            windState.timer = 2.8;
+          } else {
+            windState.phase = "calm";
+            windState.timer = 5.5;
+          }
+        }
+        if (windState.phase === "gust" && Math.random() < 0.75) {
+          const baseZ = (chars.girl.z + chars.boy.z) * 0.5 + (Math.random() - 0.5) * 18;
+          const baseY = Math.max(chars.girl.y, chars.boy.y) + Math.random() * 4.5;
+          particles.push({
+            x: -windState.dir * 13.0, y: baseY, z: baseZ,
+            vx: windState.dir * 24.0, vy: 0.4, vz: (Math.random() - 0.5) * 2.0,
+            life: 0.65, maxLife: 0.65, scale: 0.55, col: [1.0, 0.80, 0.42],
+          });
+        }
+      }
+
+      // Biome 4 (Ocean): Periodic Tidal Updrafts (low gravity + soaring Slingshots!)
+      if (currentBiome.biome === "ocean") {
+        updraftState.timer -= dt;
+        if (updraftState.timer <= 0) {
+          updraftState.active = !updraftState.active;
+          updraftState.timer = updraftState.active ? 3.6 : 5.2;
+          if (updraftState.active) {
+            SFX.windWarn();
+            showToast("🌊 Tidal Updraft! Low gravity & supercharged Slingshots!");
+          }
+        }
+        if (updraftState.active && Math.random() < 0.65) {
+          const ch = Math.random() < 0.5 ? chars.girl : chars.boy;
+          particles.push({
+            x: ch.x + (Math.random() - 0.5) * 7.0, y: ch.y - 1.0, z: ch.z + (Math.random() - 0.5) * 7.0,
+            vx: (Math.random() - 0.5) * 0.8, vy: 8.5, vz: (Math.random() - 0.5) * 0.8,
+            life: 0.75, maxLife: 0.75, scale: 0.48, col: [0.35, 0.94, 0.96],
+          });
+        }
       }
     }
 
@@ -1975,11 +2371,16 @@
       g.openT += (target - g.openT) * Math.min(1, 6.0 * dt);
     }
 
-    // Animate Sweeping Bumpers (with phase support)
+    // Animate Sweeping Bumpers (frozen in place while stunned by Energy Tether!)
     for (const bp of bumpers) {
-      const s = Math.sin(simTime * bp.speed + (bp.phase || 0));
-      bp.x = bp.baseX + (bp.ax || 0) * s;
-      bp.z = bp.baseZ + (bp.az || 0) * s;
+      if (bp.stunTimer > 0) {
+        bp.stunTimer = Math.max(0, bp.stunTimer - dt);
+      } else {
+        bp.animT = (bp.animT || 0) + dt;
+        const s = Math.sin(bp.animT * bp.speed + (bp.phase || 0));
+        bp.x = bp.baseX + (bp.ax || 0) * s;
+        bp.z = bp.baseZ + (bp.az || 0) * s;
+      }
     }
 
     // Animate Bounce Pads & Particles
@@ -2042,6 +2443,72 @@
       chars.boy.x  -= nx * push; chars.boy.z  -= nz * push;
     }
 
+    // === LIVE ENERGY TETHER: TENSION, SNAP-BACK, CRYSTAL SLICING & BUMPER STUN ===
+    const ax = chars.girl.x, ay = chars.girl.y + 1.0, az = chars.girl.z;
+    const bx = chars.boy.x,  by = chars.boy.y  + 1.0, bz = chars.boy.z;
+    const txVec = bx - ax, tyVec = by - ay, tzVec = bz - az;
+    tetherDist = Math.hypot(txVec, tyVec, tzVec);
+    tetherCharged = chars.boy.anchored || (tetherDist >= 17.0 && tetherDist < 24.5);
+    tetherTaut = tetherDist >= 24.5;
+
+    if (gameStarted && !courseWon && !courseLost) {
+      // Soft Elastic Stretch Limit (27.5m): pulls leading partner gently back instead of instant death
+      if (tetherDist > 27.5) {
+        const excess = tetherDist - 27.5;
+        const nx = txVec / tetherDist, ny = tyVec / tetherDist, nz = tzVec / tetherDist;
+        const pull = Math.min(18.0, excess * 14.0) * dt;
+        const lead = (!coop2P) ? chars[activeChar] : (chars.girl.z < chars.boy.z ? chars.girl : chars.boy);
+        if (!lead.anchored) {
+          const sign = lead.key === "girl" ? 1 : -1;
+          lead.vx += nx * sign * pull * 8.0;
+          lead.vz += nz * sign * pull * 8.0;
+          lead.x  += nx * sign * Math.min(0.25, excess * 0.15);
+          lead.z  += nz * sign * Math.min(0.25, excess * 0.15);
+        }
+        if (tautToastCd <= 0) {
+          tautToastCd = 2.6;
+          showToast("⚠ Tether Stretched! Advance your partner forward!");
+        }
+      }
+
+      // Resonance Crystal Slicing (align across chasm so Energy Tether passes through Crystal!)
+      for (const cr of crystals) {
+        if (cr.activated) continue;
+        const dCr = pointSegDist3D(cr.x, cr.y, cr.z, ax, ay, az, bx, by, bz);
+        if (dCr < 1.75) {
+          cr.charge = Math.min(1.0, cr.charge + dt * (tetherCharged ? 1.85 : 1.05));
+          if (Math.random() < 0.65) {
+            spawnParticles(cr.x, cr.y, cr.z, 1, LINK_COLORS.gold, 2.2, 2.4);
+          }
+          if (cr.charge >= 1.0) {
+            cr.activated = true;
+            crystalsActivated++;
+            timeLeft += cr.bonusTime;
+            SFX.crystalDone();
+            spawnParticles(cr.x, cr.y, cr.z, 26, LINK_COLORS.gold, 5.0, 4.4);
+            spawnParticles(cr.x, cr.y, cr.z, 14, LINK_COLORS.blue, 4.2, 3.6);
+            showToast(`✦ ${cr.label}! +${cr.bonusTime}s Time & +300 Score!`);
+          }
+        } else if (cr.charge > 0) {
+          cr.charge = Math.max(0, cr.charge - dt * 0.45);
+        }
+      }
+
+      // Charged Energy Tether Bumper Stun!
+      if (tetherCharged) {
+        for (const bp of bumpers) {
+          if (bp.stunTimer > 0) continue;
+          const dBp = pointSegDist3D(bp.x, bp.y + 0.6, bp.z, ax, ay, az, bx, by, bz);
+          if (dBp < 1.45) {
+            bp.stunTimer = 3.8;
+            SFX.stun();
+            spawnParticles(bp.x, bp.y + 0.7, bp.z, 18, [0.38, 0.92, 1.0], 4.2, 3.2);
+            showToast("⚡ Bumper Stunned by Charged Tether (3.8s)!");
+          }
+        }
+      }
+    }
+
     // Check Dual Summit Goal Pads (Girl Pad = goalPos.x - 1.5, Boy Pad = goalPos.x + 1.5)
     chars.girl.onGoalPad = Math.hypot(chars.girl.x - (goalPos[0] - 1.5), chars.girl.z - goalPos[2]) < 1.7 && Math.abs(chars.girl.y - goalPos[1]) < 1.8;
     chars.boy.onGoalPad  = Math.hypot(chars.boy.x  - (goalPos[0] + 1.5), chars.boy.z  - goalPos[2]) < 1.7 && Math.abs(chars.boy.y  - goalPos[1]) < 1.8;
@@ -2059,10 +2526,10 @@
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.pink, 5.0, 5.5);
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.blue, 5.0, 5.5);
 
-      const score = starsCollected * 150 + Math.round(timeLeft * 20) + hearts * 300;
-      const rank = (hearts === MAX_HEARTS && starsCollected >= totalStars - 2 && timeLeft >= 20) || score >= 3400
+      const score = starsCollected * 150 + Math.round(timeLeft * 20) + hearts * 300 + crystalsActivated * 300;
+      const rank = (hearts === MAX_HEARTS && starsCollected >= totalStars - 2 && timeLeft >= 20) || score >= 3600
         ? "S"
-        : (hearts >= 2 && score >= 2500) ? "A"
+        : (hearts >= 2 && score >= 2600) ? "A"
         : (score >= 1800) ? "B" : "C";
       const rec = saveRecord(currentLevelIdx, score, rank);
 
@@ -2179,11 +2646,12 @@
     gl.uniform3fv(gl.getUniformLocation(skyProg, "uSunCol"), sky.sun);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // Camera with anti-clipping raycast & hit shake
+    // Camera with anti-clipping raycast, dynamic 2P framing & hit shake
     const dirX = Math.sin(camYaw) * Math.cos(camPitch);
     const dirY = Math.sin(camPitch);
     const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
-    let effDist = !gameStarted ? 16.5 : (coop2P ? Math.max(camDist, 14.5) : camDist);
+    const dyn2PDist = Math.max(13.5, Math.min(26.0, 9.5 + tetherDist * 0.72));
+    let effDist = !gameStarted ? 16.5 : (coop2P ? Math.max(camDist, dyn2PDist) : camDist);
     for (const p of platforms) {
       if (p.fallen || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
       const pad = 0.38;
@@ -2249,7 +2717,11 @@
       drawWorldMesh(PREFABS.energy_gate, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx, sy, 1), LINK_COLORS[g.color]);
     }
     for (const bp of bumpers) {
-      drawWorldMesh(PREFABS.hazard_bumper, mat4TRS(bp.x, bp.y, bp.z, simTime * 1.8, 0, 0, 1, 1, 1), currentBiome.bumperTint);
+      const stunned = bp.stunTimer > 0;
+      const jx = stunned ? Math.sin(simTime * 75.0) * 0.06 : 0;
+      const col = stunned ? [0.32, 0.92, 1.0] : currentBiome.bumperTint;
+      const spin = stunned ? 0 : (bp.animT || simTime) * 1.8;
+      drawWorldMesh(PREFABS.hazard_bumper, mat4TRS(bp.x + jx, bp.y, bp.z, spin, 0, 0, 1, 1, 1), col, 1.0, stunned ? 0.35 : 0.0);
     }
     for (const b of bounces) {
       const sY = 1.0 + Math.sin(b.anim * Math.PI * 2) * 0.28 * b.anim;
@@ -2262,6 +2734,23 @@
     const bPadCol = !quotaMet ? [0.52, 0.54, 0.62] : (chars.boy.onGoalPad  ? [0.32, 0.96, 0.62] : LINK_COLORS.blue);
     drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] - 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.girl.onGoalPad ? 0.5 : 1.0, 1.15), gPadCol);
     drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] + 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.boy.onGoalPad  ? 0.5 : 1.0, 1.15), bPadCol);
+
+    // Floating Resonance Crystals at x = 0 (slice with Energy Tether!)
+    for (const cr of crystals) {
+      const bob = Math.sin(simTime * 2.8 + cr.z) * 0.22;
+      const spin = simTime * (cr.activated ? 1.2 : (2.2 + cr.charge * 9.0));
+      const sc = cr.activated ? 0.55 : (1.0 + cr.charge * 0.35);
+      const col = cr.activated
+        ? [0.34, 0.96, 0.66]
+        : (cr.charge > 0.05 ? [1.0, 0.95, 0.50] : [0.98, 0.82, 0.34]);
+      drawWorldMesh(PREFABS.resonance_crystal, mat4TRS(cr.x, cr.y + bob, cr.z, spin, 0, 0, sc, sc, sc), col, 1.0, cr.charge > 0.05 ? 0.85 : 0.25);
+    }
+
+    // Boy's Heavy Anchor Rune
+    if (chars.boy.anchored) {
+      const aPulse = 1.0 + Math.sin(simTime * 8.0) * 0.06;
+      drawWorldMesh(PREFABS.anchor_rune, mat4TRS(chars.boy.x, chars.boy.y + 0.03, chars.boy.z, simTime * 1.4, 0, 0, aPulse, 1.0, aPulse), [0.42, 0.90, 1.0], 1.0, 0.85);
+    }
 
     for (const s of stars) {
       if (s.collected) continue;
@@ -2280,10 +2769,53 @@
       drawWorldMesh(PREFABS.particle, mat4TRS(pt.x, pt.y, pt.z, 0, 0, 0, sc, sc, sc), pt.col, 1.0, 1.0);
     }
 
-    // Drop Shadows + Active Selection Ring
+    // Live 3D Energy Tether (14-segment glowing catenary between Girl & Boy!)
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
+    {
+      const NSEG = 14;
+      const gx = chars.girl.x, gy = chars.girl.y + 1.02, gz = chars.girl.z;
+      const bx = chars.boy.x,  by = chars.boy.y  + 1.02, bz = chars.boy.z;
+      const sag = (tetherCharged || tetherTaut) ? 0.08 : Math.min(1.15, tetherDist * 0.065);
+      const thick = tetherTaut ? 1.55 : (tetherCharged ? 1.38 + Math.sin(simTime * 16.0) * 0.18 : 0.95);
+      let px = gx, py = gy, pz = gz;
+      for (let i = 1; i <= NSEG; i++) {
+        const t = i / NSEG;
+        const nx = gx + (bx - gx) * t;
+        const ny = gy + (by - gy) * t - Math.sin(Math.PI * t) * sag;
+        const nz = gz + (bz - gz) * t;
+        const dx = nx - px, dy = ny - py, dz = nz - pz;
+        const slen = Math.hypot(dx, dy, dz) || 0.001;
+        const horiz = Math.hypot(dx, dz) || 0.0001;
+        const yaw = Math.atan2(dx, dz);
+        const pitch = -Math.atan2(dy, horiz);
+        let col;
+        if (tetherTaut) {
+          const fl = 0.5 + 0.5 * Math.sin(simTime * 24.0 + i);
+          col = [1.0, 0.25 + fl * 0.45, 0.30];
+        } else if (tetherCharged) {
+          const fl = 0.5 + 0.5 * Math.sin(simTime * 14.0 - i * 0.7);
+          col = [1.0, 0.84 + fl * 0.14, 0.35 + fl * 0.40];
+        } else {
+          col = [
+            LINK_COLORS.pink[0] * (1 - t) + LINK_COLORS.blue[0] * t,
+            LINK_COLORS.pink[1] * (1 - t) + LINK_COLORS.blue[1] * t,
+            LINK_COLORS.pink[2] * (1 - t) + LINK_COLORS.blue[2] * t,
+          ];
+        }
+        drawWorldMesh(
+          PREFABS.tether_seg,
+          mat4TRS((px + nx) * 0.5, (py + ny) * 0.5, (pz + nz) * 0.5, yaw, pitch, 0, thick, thick, slen * 1.04),
+          col,
+          tetherCharged || tetherTaut ? 0.92 : 0.76,
+          1.0
+        );
+        px = nx; py = ny; pz = nz;
+      }
+    }
+
+    // Drop Shadows + Active Selection Ring
     for (const ch of [chars.girl, chars.boy]) {
       if (ch.shadowY > -500) {
         const h = Math.max(0, ch.y - ch.shadowY);
@@ -2424,6 +2956,16 @@
             }
           });
         }
+        if (msg.crystals) {
+          msg.crystals.forEach((act, i) => {
+            if (act && crystals[i] && !crystals[i].activated) {
+              crystals[i].activated = true;
+              crystals[i].charge = 1.0;
+              crystalsActivated++;
+              SFX.crystalDone();
+            }
+          });
+        }
       }
     });
     conn.on("close", () => {
@@ -2499,6 +3041,7 @@
         rc.dashing = remoteTarget.d;
         rc.flipAngle = remoteTarget.f;
         rc.emoteTimer = remoteTarget.e;
+        rc.anchored = !!remoteTarget.a;
       }
       netSendAccum += dt;
       if (netSendAccum >= 0.04) {
@@ -2515,10 +3058,11 @@
           p: {
             x: +lc.x.toFixed(3), y: +lc.y.toFixed(3), z: +lc.z.toFixed(3),
             vx: +lc.vx.toFixed(2), vy: +lc.vy.toFixed(2), vz: +lc.vz.toFixed(2),
-            yaw: +lc.yaw.toFixed(3), g: lc.grounded, d: lc.dashing, f: +lc.flipAngle.toFixed(2), e: +lc.emoteTimer.toFixed(2),
+            yaw: +lc.yaw.toFixed(3), g: lc.grounded, d: lc.dashing, f: +lc.flipAngle.toFixed(2), e: +lc.emoteTimer.toFixed(2), a: lc.anchored,
           },
           levers: levers.map((l) => l.active),
           stars: stars.map((s) => s.collected),
+          crystals: crystals.map((c) => c.activated),
         });
       }
     }

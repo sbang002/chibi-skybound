@@ -156,18 +156,18 @@
   <div id="title-overlay" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md">
     <div class="glass-pill animate-pop rounded-3xl max-w-md w-full p-6 text-center space-y-4">
       <div class="space-y-1">
-        <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300">3D Co-op Sky Platformer</div>
+        <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300">Tethered 3D Co-op Puzzle Platformer</div>
         <h1 class="text-3xl font-extrabold tracking-tight text-white">Chibi Skybound Co-op</h1>
         <p class="text-xs text-slate-300" style="margin:6px 0 0; line-height:1.45;">
-          Guide Girl &amp; Boy across parallel sky islands, unlock each other's path, collect the Star Quota, and reunite at the Summit before time runs out.
+          Bound by a live <b class="text-amber-300">Energy Tether</b>: <b class="text-pink-300">Girl</b> slingshot-dashes (<b class="text-white">F</b>), <b class="text-sky-300">Boy</b> anchors against wind &amp; hazards (<b class="text-white">F</b>). Slice Resonance Crystals, stun bumpers &amp; rescue falls (<b class="text-emerald-300">G</b>)!
         </p>
       </div>
 
       <!-- Core Rules Pills -->
       <div class="flex flex-wrap items-center justify-center gap-1.5">
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-rose-300 border border-white/10">&#9829; 3 Shared Hearts</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-amber-300 border border-white/10">&#9733; Star Quota Lock</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-sky-300 border border-white/10">&#9201; Beat the Clock</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-pink-300 border border-white/10">&#9889; F: Dash / Anchor</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 border border-white/10">&#128279; G: Tether Rescue</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-rose-300 border border-white/10">&#9829; 3 Hearts &middot; Beat Clock</span>
       </div>
 
       <!-- Mode Picker -->
@@ -177,35 +177,39 @@
         <button id="title-mode-online" class="hud-btn" type="button">Online 2P</button>
       </div>
 
-      <!-- Biome Picker Grid -->
+      <!-- Biome Picker Grid (Unique Signature Mechanics) -->
       <div id="title-biomes" class="grid grid-cols-2 gap-2">
         <button class="biome-card active" data-title-level="0" type="button">
           <div class="flex items-center justify-between gap-1">
             <span class="text-xs font-bold text-white">1. Forest</span>
             <span class="rank-badge" data-rank-badge="0">—</span>
           </div>
-          <div class="text-[11px] text-slate-300" style="margin-top:3px;">1:50 &middot; 10/16 &#9733;</div>
+          <div class="text-[11px] text-emerald-300 font-semibold" style="margin-top:2px;">Tether Resonance</div>
+          <div class="text-[11px] text-slate-300">1:50 &middot; 10/16 &#9733;</div>
         </button>
         <button class="biome-card" data-title-level="1" type="button">
           <div class="flex items-center justify-between gap-1">
             <span class="text-xs font-bold text-white">2. Desert</span>
             <span class="rank-badge" data-rank-badge="1">—</span>
           </div>
-          <div class="text-[11px] text-slate-300" style="margin-top:3px;">1:45 &middot; 11/16 &#9733;</div>
+          <div class="text-[11px] text-amber-300 font-semibold" style="margin-top:2px;">Solar Wind Gusts</div>
+          <div class="text-[11px] text-slate-300">1:45 &middot; 11/16 &#9733;</div>
         </button>
         <button class="biome-card" data-title-level="2" type="button">
           <div class="flex items-center justify-between gap-1">
             <span class="text-xs font-bold text-white">3. Arctic</span>
             <span class="rank-badge" data-rank-badge="2">—</span>
           </div>
-          <div class="text-[11px] text-slate-300" style="margin-top:3px;">1:40 &middot; 11/16 &#9733;</div>
+          <div class="text-[11px] text-sky-300 font-semibold" style="margin-top:2px;">Ice-Grip Grapple</div>
+          <div class="text-[11px] text-slate-300">1:40 &middot; 11/16 &#9733;</div>
         </button>
         <button class="biome-card" data-title-level="3" type="button">
           <div class="flex items-center justify-between gap-1">
             <span class="text-xs font-bold text-white">4. Ocean</span>
             <span class="rank-badge" data-rank-badge="3">—</span>
           </div>
-          <div class="text-[11px] text-slate-300" style="margin-top:3px;">1:35 &middot; 12/16 &#9733;</div>
+          <div class="text-[11px] text-pink-300 font-semibold" style="margin-top:2px;">Tidal Updrafts</div>
+          <div class="text-[11px] text-slate-300">1:35 &middot; 12/16 &#9733;</div>
         </button>
       </div>
 
@@ -241,8 +245,8 @@
 
     <!-- Right: Active Character, Co-op Mode, 3D Controls -->
     <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center gap-1.5">
-      <button id="btn-char-girl" class="hud-btn active-pink" title="Control Girl (Tab / C)">Girl (L)</button>
-      <button id="btn-char-boy" class="hud-btn" title="Control Boy (Tab / C)">Boy (R)</button>
+      <button id="btn-char-girl" class="hud-btn active-pink" title="Girl — Spark Mover: F = Slingshot Dash (Tab / C)">Girl &#9889;</button>
+      <button id="btn-char-boy" class="hud-btn" title="Boy — Heavy Anchor: F = Anchor Stance (Tab / C)">Boy &#9875;</button>
       <button id="btn-coop" class="hud-btn" title="Toggle Solo-Swap vs 2P Local Co-op">Solo Swap</button>
       <button id="btn-online" class="hud-btn" title="Play Online 2-Player Co-op across two PCs/phones">Online 2P</button>
       <div class="h-4 w-px bg-white/15 mx-0.5"></div>
@@ -254,15 +258,29 @@
     </div>
   </div>
 
-  <!-- Co-op Objective & Link Status Pill -->
-  <div id="coop-banner" class="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-20 max-w-xl px-2">
-    <div id="coop-hint" class="glass-pill rounded-full px-4 py-1.5 text-xs font-semibold text-slate-100 text-center whitespace-nowrap">
-      Co-op: Help each other cross! Press Tab to switch Girl &amp; Boy.
+  <!-- Live Tether, Role Abilities & Biome Event Strip -->
+  <div id="coop-banner" class="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 px-2">
+    <div class="flex flex-wrap items-center justify-center gap-1.5">
+      <div id="hud-tether" class="glass-pill rounded-full px-3 py-1 text-[11px] font-mono font-bold text-sky-300 whitespace-nowrap">
+        Tether 12.0m &middot; SLACK
+      </div>
+      <div id="hud-ability" class="glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-pink-300 whitespace-nowrap">
+        F: &#9889; Dash Ready
+      </div>
+      <div id="hud-rescue" class="glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-emerald-300 whitespace-nowrap">
+        G: &#128279; Rescue Ready
+      </div>
+      <div id="hud-event" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap danger-pulse">
+        &#127786; SOLAR WIND!
+      </div>
+    </div>
+    <div id="coop-hint" class="glass-pill rounded-full px-4 py-1 text-[11px] font-semibold text-slate-200 text-center whitespace-nowrap">
+      Slice floating Resonance Crystals with your Energy Tether!
     </div>
   </div>
 
   <!-- Toast Banner -->
-  <div id="toast-banner" class="pointer-events-none absolute top-28 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-300">
+  <div id="toast-banner" class="pointer-events-none absolute top-28 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-300" style="top:128px;">
     <div id="toast-text" class="glass-pill rounded-full px-4 py-1.5 text-xs font-bold tracking-wide text-amber-300"></div>
   </div>
 
@@ -370,10 +388,12 @@
     <div id="joy-base" class="pointer-events-auto relative w-28 h-28 rounded-full bg-slate-900/55 border-2 border-white/25 flex items-center justify-center" style="touch-action:none;">
       <div id="joy-knob" class="w-11 h-11 rounded-full bg-white/85 shadow-md"></div>
     </div>
-    <div class="pointer-events-auto flex items-center gap-2.5">
-      <button id="touch-swap" class="touch-btn" style="background:rgba(251,113,133,0.82);">SWAP</button>
-      <button id="touch-dash" class="touch-btn">RUN</button>
-      <button id="touch-jump" class="touch-btn" style="width:70px;height:70px;background:rgba(245,158,11,0.88);color:#111827;">JUMP</button>
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button id="touch-swap" class="touch-btn" style="background:rgba(251,113,133,0.82);width:52px;height:52px;font-size:11px;">SWAP</button>
+      <button id="touch-action" class="touch-btn" style="background:rgba(56,189,248,0.82);color:#082f49;width:54px;height:54px;font-size:11px;">ACT</button>
+      <button id="touch-rescue" class="touch-btn" style="background:rgba(52,211,153,0.82);color:#022c22;width:54px;height:54px;font-size:11px;">PULL</button>
+      <button id="touch-dash" class="touch-btn" style="width:52px;height:52px;font-size:11px;">RUN</button>
+      <button id="touch-jump" class="touch-btn" style="width:66px;height:66px;background:rgba(245,158,11,0.88);color:#111827;">JUMP</button>
     </div>
   </div>
 </div>

@@ -1,64 +1,45 @@
-# One-Page Game Design Document: Chibi Skybound Co-op
+# One-Page Game Design Document: Chibi Skybound Co-op (Tethered Edition)
 
 **GAME TITLE:**
 Chibi Skybound Co-op
 
 **ONE-SENTENCE CONCEPT:**
-Guide Girl and Boy across parallel sky-island courses to collect stars and activate co-op unlocks before time runs out while surviving hazards with 3 shared hearts.
+Guide Girl (Mover) and Boy (Anchor)—bound by a live 3D Energy Tether—across asymmetric sky-island biomes to slice Resonance Crystals, stun hazards, collect the Star Quota, and reunite at the Summit before time runs out.
 
 **CORE LOOP:**
-Jump, unlock, collect, survive, repeat.
+Read & coordinate → Anchor & slingshot → Slice crystals / stun hazards → Rescue & advance.
 
 **GOAL, WIN, AND LOSE CONDITIONS:**
-- **Goal:** Navigate both characters along their separate sky-island lanes, unlock each other's bridges/gates/lifts, gather the biome's Star Quota, and reunite at the Summit Plaza.
-- **Win:** Collect at least the biome's required stars (10–12 of 16) and stand both Girl and Boy on their Summit Goal Pads before the countdown reaches `0:00.0`.
-- **Lose:** Lose all 3 shared team hearts (from void falls or sweeping hazard bumpers) **or** let the countdown timer reach `0:00.0`.
+- **Goal:** Use asymmetric partner roles and the live Energy Tether to traverse parallel lanes, unlock co-op bridges/gates/lifts, hit the biome's Star Quota, and reunite at the Summit Plaza.
+- **Win:** Collect the biome's Star Quota (10–12 of 16) and stand both Girl and Boy on their Summit Goal Pads before `0:00.0`.
+- **Lose:** Lose all 3 shared hearts (void falls or bumper slams not saved by Tether Rescue) **or** let the countdown hit `0:00.0`.
+
+**ASYMMETRIC ROLES & ENERGY TETHER:**
+- **Girl (Spark / Mover):** Agile movement + `F` **Slingshot Air-Dash** (becomes a **Super Slingshot** whenever Boy is Anchored).
+- **Boy (Anchor / Guardian):** `F` **Heavy Anchor Stance** (locks against ice/wind/bumpers, overcharges the tether, doubles Crystal charge speed, shields Girl from Desert gusts).
+- **Live Energy Tether (`G` Rescue / Beam Slice):**
+  - **Beam Slice:** Align across the chasm so the tether slices floating **Resonance Crystals** (`+8–10s` bonus time & `+300` score) or **stuns sweeping bumpers** for `3.8s` when Charged!
+  - **Clutch Rescue (`G`):** Reel a falling partner back to their last safe ledge mid-air (`6s` cooldown) to save a Heart.
+  - **Elastic Stretch Limit (`27.5m`):** Soft elastic pull-back warns players to advance together rather than abandoning each other.
+
+**BIOME SIGNATURE MECHANICS ("USE IT, MASTER IT, TOSS IT"):**
+1. **Forest Canopy:** Safe onboarding Resonance Crystal + Slingshot/Anchor mastery (`1:50`, `10★`).
+2. **Sunlit Desert:** Periodic **Solar Wind Gusts**—Boy's Anchor shields both partners via the tether (`1:45`, `11★`).
+3. **Arctic Glacier:** Slippery glacier ice—Boy's Anchor brakes instantly and lets Girl Tether-Snap (`G`) out of slides (`1:40`, `11★`).
+4. **Tropical Ocean:** **Tidal Updrafts** + dual counter-phased Summit Sweepers (stunnable via Charged Tether) (`1:35`, `12★`).
 
 **CONTROLS:**
-- **Solo Swap:** `WASD` move, `Space` jump / double-jump, `Shift` sprint, `Tab` / `C` switch Girl/Boy, `Drag` or `Q`/`E` orbit camera, `R` restart biome, `F` emote.
-- **2P Local:** Girl (`WASD` + `Space` + `LShift`), Boy (`Arrows` + `Enter` + `RShift`).
-- **Online 2P:** Host as Girl (`?room=XXXX` link), Partner joins as Boy via WebRTC.
-- **Touch:** Virtual joystick + `JUMP`, `RUN`, `SWAP` buttons.
-
-**MUST-HAVES (MVP):**
-- Title screen with clear rules, mode picker, and biome selection.
-- Tight 3D platforming with anti-cheese physics (cannot skip locked gates, lifts, or retracted drawbridges).
-- 4 interlocking co-op unlocks per biome (levers, pressure plates, drawbridges, lifts, energy gates).
-- Active stakes: 3 shared hearts, damaging sweeping bumpers with knockback & i-frames, fast crumbling ledges, Star Quota summit lock, and countdown timer.
-- Clear Win screen (Score, S/A/B/C Rank, local Best) and Lose screen (cause of failure + instant Retry).
-- Procedural Web Audio SFX (jump, bounce, crumble, hurt, low-time tick, unlock, win, lose).
-
-**SHOULD-HAVES & COULD-HAVES:**
-- Persistent per-biome Best Rank & Score in `localStorage`.
-- Screen shake, red hazard flash, and low-time HUD pulse for instant feedback.
-- Unlit / 3-Point Lit toggle (`L`) and Inverted-Hull Ink Outline toggle (`O`).
-- Online 2P WebRTC co-op sync for hearts, timer, and fail/win states.
+- **Solo Swap:** `WASD` move, `Space` 2x jump, `Shift` run, `Tab`/`C` switch, `F` Role Ability (Dash/Anchor), `G` Tether Rescue, `Q`/`E` or Drag camera, `R` restart.
+- **2P Local:** Girl (`WASD`, `Space`, `LShift`, `F` Dash, `G` Rescue); Boy (`Arrows`, `Enter`, `RShift`, `/` Anchor, `'` Rescue).
+- **Online 2P:** Host as Girl (`?room=XXXX`), Partner joins as Boy via WebRTC (`WASD` + `Space` + `F` + `G`).
 
 **WON'T HAVE THIS TIME (SCOPE PARKING LOT):**
-- Story cutscenes, dialogue trees, or lore codex.
-- Extra playable characters, cosmetics shop, or upgrade skill trees.
-- Custom level editor or procedural infinite mode.
-- Backend database / global online leaderboards or user accounts.
-- Boss fights or combat/weapon systems.
-
-**LOOK AND SOUND:**
-Bright chibi anime style (unlit flat-shaded albedo with crisp black ink outlines) set against four distinct sky palettes (Forest Canopy, Sunlit Desert, Arctic Glacier, Tropical Ocean), paired with snappy procedural Web Audio chiptune/synth SFX.
-
-**INSPIRATION:**
-*Fireboy & Watergirl* (parallel co-op unlocks), *Super Mario 3D World* (tight 3D sky-platforming & star goals), *Fall Guys* (readable sweeping bumpers and crumbling tiles).
-
-**TARGET AUDIENCE (WHO IT'S FOR):**
-Solo arcade-platformer players and casual 2-player co-op partners looking for a tense, replayable 2-minute skill challenge right in the browser.
+- Story cutscenes, dialogue trees, character shops, custom level editor, or backend accounts/leaderboards.
 
 **"DONE" MEANS (FINISH LINE CHECKLIST):**
-- [x] Title screen
-- [x] Functional core gameplay loop (with tuned challenge across all 4 biomes)
-- [x] Clear win and lose states/screens
-- [x] Basic sound effects (including damage, crumble, countdown warning, and game over)
-- [x] Score, rank, and progress tracking mechanism (hearts, timer, star quota, local Best)
-- [x] Shareable, playable build live on GitHub Pages
-
-**MILESTONES:**
-- **M1 (Shipped):** Core 44-bone WebGL2 renderer, 4 biomes, 20 prefabs, Online 2P, live GitHub Pages deployment.
-- **M2 (Current Upgrade):** One-Page GDD pass — Title screen, 3 Shared Hearts, Countdown Timer, Star Quota lock, Lose screen, Score/Rank tracking, and anti-cheese physics/hazard tuning.
-- **M3 (Playtest & Tune):** Gather real player completion rates & timings across Biomes 1–4 and calibrate par timers/quotas.
+- [x] Title screen with mode & biome mechanic preview
+- [x] Live 3D Energy Tether, Asymmetric Roles (Spark/Anchor), Resonance Crystals & Bumper Stun
+- [x] Biome-unique twists across all 4 biomes + safe onboarding crystal
+- [x] Clear Win (Score/Rank/Best) and Lose screens + Clutch Tether Rescue
+- [x] Procedural Web Audio SFX for tether, anchor, dash, stun, wind, win, and lose
+- [x] Shareable live build on GitHub Pages + live Preview panel
