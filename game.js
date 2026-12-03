@@ -797,11 +797,16 @@
     doubleJump: () => { playTone(520, 880, 0.12, "triangle", 0.10); playTone(780, 1180, 0.12, "sine", 0.07, 0.05); },
     bounce: () => { playTone(220, 920, 0.24, "sine", 0.14); playTone(440, 1120, 0.16, "triangle", 0.08, 0.04); },
     star: (c = 0) => { const b = 660 * Math.pow(1.05, Math.min(c, 12)); playTone(b, b*1.25, 0.12, "triangle", 0.12); playTone(b*1.5, b*1.5, 0.15, "sine", 0.09, 0.06); },
+    quotaReady: () => { [587, 740, 880, 1175].forEach((f, i) => playTone(f, f, 0.18, "triangle", 0.12, i * 0.06)); },
     unlock: () => { [440, 554, 659, 880].forEach((f, i) => playTone(f, f, 0.16, "triangle", 0.11, i * 0.06)); },
     plateOn: () => playTone(420, 620, 0.12, "sine", 0.10),
-    bump: () => playTone(180, 90, 0.16, "sawtooth", 0.08),
+    bump: () => playTone(180, 90, 0.16, "sawtooth", 0.09),
+    hurt: () => { playTone(240, 95, 0.20, "sawtooth", 0.13); playTone(160, 70, 0.22, "square", 0.08, 0.05); },
+    crumble: () => { playTone(190, 115, 0.10, "triangle", 0.08); playTone(140, 85, 0.10, "sawtooth", 0.05, 0.05); },
+    tick: () => playTone(880, 660, 0.06, "square", 0.05),
     swap: () => { playTone(480, 740, 0.09, "sine", 0.09); playTone(740, 980, 0.09, "triangle", 0.07, 0.05); },
-    fall: () => playTone(300, 110, 0.26, "sawtooth", 0.06),
+    fall: () => playTone(300, 105, 0.28, "sawtooth", 0.09),
+    lose: () => { [392, 349, 311, 233].forEach((f, i) => playTone(f, f * 0.94, 0.24, "sawtooth", 0.10, i * 0.12)); },
     win: () => { [523, 659, 784, 1046, 987, 1046, 1318].forEach((f, i) => playTone(f, f, 0.22, "triangle", 0.13, i * 0.09)); },
   };
 
@@ -819,45 +824,48 @@
 
   const LEVELS = [
     // =====================================================================
-    // LEVEL 1: FOREST CANOPY (Harder Multi-Stage Co-op)
+    // LEVEL 1: FOREST CANOPY (Multi-Stage Co-op Challenge)
     // =====================================================================
     {
       name: "1. Forest Canopy",
       biome: "forest",
       friction: 40.0,
+      timeLimit: 110,
+      starQuota: 10,
+      crumbleTime: 0.58,
       sky: { bot: [0.84, 0.96, 0.99], mid: [0.46, 0.79, 0.97], top: [0.22, 0.56, 0.90], sun: [1.0, 0.95, 0.76], fog: [0.78, 0.92, 0.99] },
       bounceTint: [0.98, 0.38, 0.50],
       bumperTint: [0.58, 0.38, 0.22],
       spawnGirl: [-6.0, 0.1, 0],
       spawnBoy:  [ 6.0, 0.1, 0],
       goal: [0, 9.6, -74],
-      hint: "Forest Co-op: Stay on your side! Crumbling ledges, narrow beams & 4 co-op unlocks to reach the summit!",
+      hint: "Forest: Collect 10+ ★, dodge damaging bumpers, survive 0.58s crumble ledges & beat 1:50!",
       platforms: [
         // Start islands
         { x: -6.0, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "grass_island" },
         { x:  6.0, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "grass_island" },
-        // Stage 1: Girl crosses crumbling step -> narrow wood beam -> Pink Lever 1 (Boy's Drawbridge)
-        { x: -6.0, y: 0.7, z: -7.0, sx: 3.0, sy: 0.55, sz: 3.0, prefab: "grass_island", crumble: true },
+        // Stage 1: Girl crosses crumbling step -> Pink Lever 1 (Boy's Drawbridge)
+        { x: -6.0, y: 0.7, z: -7.0, sx: 2.8, sy: 0.55, sz: 2.8, prefab: "grass_island", crumble: true },
         { x: -6.0, y: 1.2, z: -13.5, sx: 4.8, sy: 1.0, sz: 4.8, prefab: "grass_island" },
         // Stage 1 Boy: Retractable Drawbridge -> Moving Platform -> Sweeping Log Island (Blue Plate 1 -> Girl Gate)
-        { x:  6.0, y: 0.9, z: -8.0, sx: 2.6, sy: 0.35, sz: 7.4, prefab: "drawbridge", linkId: "f_bridge1", color: "pink" },
-        { x:  6.0, y: 1.5, z: -15.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 2.2, ay: 0, az: 0, speed: 1.65 } },
+        { x:  6.0, y: 0.9, z: -8.0, sx: 2.5, sy: 0.35, sz: 7.4, prefab: "drawbridge", linkId: "f_bridge1", color: "pink" },
+        { x:  6.0, y: 1.5, z: -15.5, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 2.3, ay: 0, az: 0, speed: 1.95 } },
         { x:  6.0, y: 2.0, z: -23.5, sx: 5.2, sy: 1.0, sz: 7.2, prefab: "grass_island" },
         // Stage 2 Girl: Narrow timber beam -> Gated Canopy (Blue Gate) -> Bounce Mushroom -> High Crumble -> Pink Lever 2 (Boy Lift)
-        { x: -6.0, y: 1.6, z: -20.5, sx: 2.0, sy: 0.30, sz: 6.4, prefab: "wood_bridge" },
+        { x: -6.0, y: 1.6, z: -20.5, sx: 1.85, sy: 0.30, sz: 6.4, prefab: "wood_bridge" },
         { x: -6.0, y: 2.0, z: -28.0, sx: 4.8, sy: 1.0, sz: 6.0, prefab: "grass_island" },
-        { x: -6.0, y: 6.2, z: -36.5, sx: 3.2, sy: 0.55, sz: 3.2, prefab: "grass_island", crumble: true },
+        { x: -6.0, y: 6.2, z: -36.5, sx: 3.0, sy: 0.55, sz: 3.0, prefab: "grass_island", crumble: true },
         { x: -6.0, y: 6.8, z: -43.5, sx: 5.0, sy: 1.0, sz: 5.2, prefab: "grass_island" },
         // Stage 2 Boy: Crumbling bridge -> Co-op Canopy Lift (powered by Girl Pink Lever 2) -> High Canopy -> Blue Lever 2 (Girl Final Drawbridge)
-        { x:  6.0, y: 2.3, z: -31.0, sx: 2.8, sy: 0.55, sz: 3.0, prefab: "grass_island", crumble: true },
-        { x:  6.0, y: 2.5, z: -38.0, sx: 4.0, sy: 0.42, sz: 4.2, prefab: "coop_lift", linkId: "f_lift2", liftY: 4.8, color: "pink" },
+        { x:  6.0, y: 2.3, z: -31.0, sx: 2.7, sy: 0.55, sz: 2.9, prefab: "grass_island", crumble: true },
+        { x:  6.0, y: 2.5, z: -38.0, sx: 3.9, sy: 0.42, sz: 4.1, prefab: "coop_lift", linkId: "f_lift2", liftY: 4.8, color: "pink" },
         { x:  6.0, y: 7.5, z: -46.5, sx: 5.0, sy: 1.0, sz: 6.6, prefab: "grass_island" },
         // Stage 3: Opposing movers + Girl's Final Drawbridge + Narrow Summit Approaches
-        { x: -6.0, y: 7.4, z: -51.5, sx: 2.6, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: "f_bridge3", color: "blue" },
-        { x: -5.2, y: 8.2, z: -59.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.8, phase: 0 } },
-        { x: -3.8, y: 9.0, z: -66.5, sx: 2.6, sy: 0.55, sz: 3.0, prefab: "grass_island", crumble: true },
-        { x:  5.4, y: 8.2, z: -55.0, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.8, phase: 3.14 } },
-        { x:  4.2, y: 9.0, z: -63.0, sx: 2.0, sy: 0.30, sz: 6.8, prefab: "wood_bridge" },
+        { x: -6.0, y: 7.4, z: -51.5, sx: 2.4, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: "f_bridge3", color: "blue" },
+        { x: -5.2, y: 8.2, z: -59.5, sx: 3.0, sy: 0.38, sz: 3.0, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.1, phase: 0 } },
+        { x: -3.8, y: 9.0, z: -66.5, sx: 2.5, sy: 0.55, sz: 2.9, prefab: "grass_island", crumble: true },
+        { x:  5.4, y: 8.2, z: -55.0, sx: 3.0, sy: 0.38, sz: 3.0, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.1, phase: 3.14 } },
+        { x:  4.2, y: 9.0, z: -63.0, sx: 1.85, sy: 0.30, sz: 6.8, prefab: "wood_bridge" },
         // Dual Forest Summit Plaza
         { x: 0, y: 9.6, z: -74.0, sx: 10.6, sy: 1.4, sz: 8.8, prefab: "grass_island" },
       ],
@@ -876,8 +884,10 @@
         { x: -6.0, y: 2.0, z: -29.8 },
       ],
       bumpers: [
-        { x:  6.0, y: 2.0, z: -22.0, ax: 2.1, az: 0, speed: 2.5 },
-        { x:  6.0, y: 7.5, z: -45.5, ax: 2.0, az: 0, speed: 2.6 },
+        { x:  6.0, y: 2.0, z: -22.0, ax: 2.2, az: 0, speed: 3.0 },
+        { x: -6.0, y: 6.8, z: -41.9, ax: 2.0, az: 0, speed: 2.9, phase: 1.5 },
+        { x:  6.0, y: 7.5, z: -45.5, ax: 2.1, az: 0, speed: 3.1 },
+        { x:  0.0, y: 9.6, z: -71.5, ax: 3.8, az: 0, speed: 2.7 },
       ],
       stars: [
         [-6.0, 2.2, -7.0], [-6.0, 2.6, -13.5], [6.0, 2.3, -8.0], [6.0, 3.0, -15.5],
@@ -897,44 +907,47 @@
     },
 
     // =====================================================================
-    // LEVEL 2: SUNLIT DESERT (Harder Multi-Stage Co-op)
+    // LEVEL 2: SUNLIT DESERT (High-Tempo Temple Gauntlet)
     // =====================================================================
     {
       name: "2. Sunlit Desert",
       biome: "desert",
       friction: 38.0,
+      timeLimit: 105,
+      starQuota: 11,
+      crumbleTime: 0.54,
       sky: { bot: [0.99, 0.84, 0.62], mid: [0.96, 0.64, 0.42], top: [0.46, 0.42, 0.72], sun: [1.0, 0.90, 0.56], fog: [0.96, 0.78, 0.58] },
       bounceTint: [0.98, 0.66, 0.22],
       bumperTint: [0.76, 0.48, 0.24],
       spawnGirl: [-6.2, 0.1, 0],
       spawnBoy:  [ 6.2, 0.1, 0],
       goal: [0, 10.6, -76],
-      hint: "Desert Co-op: Crumbling mesas, sweeping boulders, vertical lifts & 4 temple unlocks!",
+      hint: "Desert: 11+ ★ required! Fast sweeping boulders, 0.54s mesas & 1:45 on the clock!",
       platforms: [
         { x: -6.2, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "sand_island" },
         { x:  6.2, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "sand_island" },
         // Stage 1 Boy: Crumbling mesa -> Canyon Island (Blue Lever 1 -> Girl Drawbridge 1)
-        { x:  6.2, y: 0.8, z: -7.2, sx: 2.9, sy: 0.55, sz: 2.9, prefab: "sand_island", crumble: true },
+        { x:  6.2, y: 0.8, z: -7.2, sx: 2.7, sy: 0.55, sz: 2.7, prefab: "sand_island", crumble: true },
         { x:  6.2, y: 1.4, z: -14.0, sx: 4.8, sy: 1.0, sz: 5.0, prefab: "sand_island" },
         // Stage 1 Girl: Drawbridge -> Moving Sandstone -> Sweeping Boulder Mesa (Pink Plate 1 -> Boy Gate 1)
-        { x: -6.2, y: 1.0, z: -8.2, sx: 2.5, sy: 0.35, sz: 7.4, prefab: "drawbridge", linkId: "d_bridge1", color: "blue" },
-        { x: -6.2, y: 1.6, z: -16.0, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 2.2, ay: 0, az: 0, speed: 1.75 } },
+        { x: -6.2, y: 1.0, z: -8.2, sx: 2.4, sy: 0.35, sz: 7.4, prefab: "drawbridge", linkId: "d_bridge1", color: "blue" },
+        { x: -6.2, y: 1.6, z: -16.0, sx: 3.0, sy: 0.38, sz: 3.0, prefab: "mover_platform", move: { ax: 2.3, ay: 0, az: 0, speed: 2.05 } },
         { x: -6.2, y: 2.2, z: -24.0, sx: 5.4, sy: 1.0, sz: 7.4, prefab: "sand_island" },
         // Stage 2 Boy: Narrow bridge -> Gated Temple (Pink Gate) -> Vertical Mover -> High Temple (Blue Lever 2 -> Girl Lift)
-        { x:  6.2, y: 1.8, z: -21.0, sx: 2.0, sy: 0.30, sz: 6.4, prefab: "wood_bridge" },
+        { x:  6.2, y: 1.8, z: -21.0, sx: 1.85, sy: 0.30, sz: 6.4, prefab: "wood_bridge" },
         { x:  6.2, y: 2.2, z: -28.5, sx: 4.8, sy: 1.0, sz: 6.0, prefab: "sand_island" },
-        { x:  6.2, y: 4.8, z: -36.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 0, ay: 2.2, az: 0, speed: 1.55 } },
+        { x:  6.2, y: 4.8, z: -36.5, sx: 3.0, sy: 0.38, sz: 3.0, prefab: "mover_platform", move: { ax: 0, ay: 2.2, az: 0, speed: 1.85 } },
         { x:  6.2, y: 7.4, z: -44.5, sx: 5.2, sy: 1.0, sz: 6.2, prefab: "sand_island" },
         // Stage 2 Girl: Bounce Pad -> High Crumble -> Co-op Lift (Boy Blue Lever 2) -> Sandstone Citadel (Pink Lever 2 -> Boy Final Bridge)
-        { x: -6.2, y: 6.2, z: -33.0, sx: 3.2, sy: 0.55, sz: 3.2, prefab: "sand_island", crumble: true },
-        { x: -6.2, y: 6.6, z: -40.5, sx: 4.0, sy: 0.42, sz: 4.2, prefab: "coop_lift", linkId: "d_lift2", liftY: 3.2, color: "blue" },
+        { x: -6.2, y: 6.2, z: -33.0, sx: 3.0, sy: 0.55, sz: 3.0, prefab: "sand_island", crumble: true },
+        { x: -6.2, y: 6.6, z: -40.5, sx: 3.9, sy: 0.42, sz: 4.1, prefab: "coop_lift", linkId: "d_lift2", liftY: 3.2, color: "blue" },
         { x: -6.2, y: 9.8, z: -49.0, sx: 5.2, sy: 1.0, sz: 6.2, prefab: "sand_island" },
         // Stage 3: Final High-Altitude Gauntlet
-        { x:  6.2, y: 8.2, z: -53.0, sx: 2.5, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: "d_bridge3", color: "pink" },
-        { x:  5.2, y: 9.2, z: -61.5, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 1.85 } },
-        { x:  3.8, y: 10.0, z: -68.5, sx: 2.6, sy: 0.55, sz: 3.0, prefab: "sand_island", crumble: true },
-        { x: -5.2, y: 10.0, z: -58.0, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 0, ay: 0, az: 2.4, speed: 1.7 } },
-        { x: -3.8, y: 10.3, z: -66.5, sx: 2.0, sy: 0.30, sz: 6.6, prefab: "wood_bridge" },
+        { x:  6.2, y: 8.2, z: -53.0, sx: 2.4, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: "d_bridge3", color: "pink" },
+        { x:  5.2, y: 9.2, z: -61.5, sx: 3.0, sy: 0.38, sz: 3.0, prefab: "mover_platform", move: { ax: 2.0, ay: 0, az: 0, speed: 2.15 } },
+        { x:  3.8, y: 10.0, z: -68.5, sx: 2.5, sy: 0.55, sz: 2.9, prefab: "sand_island", crumble: true },
+        { x: -5.2, y: 10.0, z: -58.0, sx: 3.0, sy: 0.38, sz: 3.0, prefab: "mover_platform", move: { ax: 0, ay: 0, az: 2.4, speed: 2.0 } },
+        { x: -3.8, y: 10.3, z: -66.5, sx: 1.85, sy: 0.30, sz: 6.6, prefab: "wood_bridge" },
         // Desert Pyramid Summit
         { x: 0, y: 10.6, z: -76.0, sx: 11.0, sy: 1.5, sz: 9.0, prefab: "sand_island" },
       ],
@@ -953,9 +966,11 @@
         { x: -6.2, y: 2.2, z: -27.0 },
       ],
       bumpers: [
-        { x: -6.2, y: 2.2, z: -22.4, ax: 2.2, az: 0, speed: 2.5 },
-        { x:  6.2, y: 7.4, z: -43.2, ax: 2.1, az: 0, speed: 2.6 },
-        { x: -6.2, y: 9.8, z: -47.6, ax: 2.1, az: 0, speed: 2.6 },
+        { x:  6.2, y: 1.4, z: -12.6, ax: 1.9, az: 0, speed: 2.9, phase: 1.2 },
+        { x: -6.2, y: 2.2, z: -22.4, ax: 2.2, az: 0, speed: 3.0 },
+        { x:  6.2, y: 7.4, z: -43.2, ax: 2.1, az: 0, speed: 3.2 },
+        { x: -6.2, y: 9.8, z: -47.6, ax: 2.1, az: 0, speed: 3.3, phase: 2.1 },
+        { x:  0.0, y: 10.6, z: -73.5, ax: 4.0, az: 0, speed: 3.0 },
       ],
       stars: [
         [6.2, 2.2, -7.2], [6.2, 2.8, -14.0], [-6.2, 2.4, -8.2], [-6.2, 3.0, -16.0],
@@ -975,42 +990,45 @@
     },
 
     // =====================================================================
-    // LEVEL 3: ARCTIC GLACIER (Slippery Ice + Complex Precision)
+    // LEVEL 3: ARCTIC GLACIER (Slippery Ice + Precision Hazards)
     // =====================================================================
     {
       name: "3. Arctic Glacier",
       biome: "arctic",
       friction: 9.5, // true slippery glacier ice!
+      timeLimit: 100,
+      starQuota: 11,
+      crumbleTime: 0.50,
       sky: { bot: [0.68, 0.92, 0.98], mid: [0.28, 0.64, 0.86], top: [0.12, 0.22, 0.48], sun: [0.82, 0.96, 1.0], fog: [0.66, 0.88, 0.96] },
       bounceTint: [0.42, 0.86, 1.0],
       bumperTint: [0.58, 0.86, 0.98],
       spawnGirl: [-6.2, 0.1, 0],
       spawnBoy:  [ 6.2, 0.1, 0],
       goal: [0, 11.0, -76],
-      hint: "Arctic Co-op (Slippery Ice!): Control your momentum across crumbling ice, bumpers & 4 glacier unlocks!",
+      hint: "Arctic (Slippery Ice!): 11+ ★ required, 0.50s ice cracks, icy sweepers & 1:40 limit!",
       platforms: [
         { x: -6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "ice_island" },
         { x:  6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "ice_island" },
         // Stage 1 Girl: Crumbling ice -> Sliding Ice Block Island (Pink Lever 1 -> Boy Ice Gate 1)
-        { x: -6.2, y: 0.7, z: -7.5, sx: 3.1, sy: 0.55, sz: 3.1, prefab: "ice_island", crumble: true },
+        { x: -6.2, y: 0.7, z: -7.5, sx: 2.9, sy: 0.55, sz: 2.9, prefab: "ice_island", crumble: true },
         { x: -6.2, y: 1.2, z: -15.5, sx: 5.4, sy: 1.0, sz: 7.2, prefab: "ice_island" },
         // Stage 1 Boy: Gated Glacier (Pink Gate) -> Snow-Spring Bounce -> High Ice Ledge -> Mover -> Ice Shelf (Blue Plate 1 -> Girl Lift)
         { x:  6.2, y: 1.2, z: -10.5, sx: 5.0, sy: 1.0, sz: 7.4, prefab: "ice_island" },
         { x:  6.2, y: 5.6, z: -20.5, sx: 4.8, sy: 1.0, sz: 5.0, prefab: "ice_island" },
-        { x:  6.2, y: 6.2, z: -28.5, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 2.1, ay: 0, az: 0, speed: 1.6 } },
+        { x:  6.2, y: 6.2, z: -28.5, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 2.2, ay: 0, az: 0, speed: 1.9 } },
         { x:  6.2, y: 6.8, z: -37.0, sx: 5.4, sy: 1.0, sz: 6.4, prefab: "ice_island" },
         // Stage 2 Girl: Ice Mover -> Crumble -> Co-op Ice Lift (Boy Blue Plate 1) -> High Glacier (Pink Lever 2 -> Boy Drawbridge 2)
-        { x: -6.2, y: 1.6, z: -24.0, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 2.0, ay: 0, az: 0, speed: 1.65 } },
-        { x: -6.2, y: 2.0, z: -31.5, sx: 3.2, sy: 0.55, sz: 3.2, prefab: "ice_island", crumble: true },
-        { x: -6.2, y: 2.2, z: -38.5, sx: 4.2, sy: 0.42, sz: 4.4, prefab: "coop_lift", linkId: "a_lift1", liftY: 5.2, color: "blue" },
+        { x: -6.2, y: 1.6, z: -24.0, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 2.1, ay: 0, az: 0, speed: 1.95 } },
+        { x: -6.2, y: 2.0, z: -31.5, sx: 3.0, sy: 0.55, sz: 3.0, prefab: "ice_island", crumble: true },
+        { x: -6.2, y: 2.2, z: -38.5, sx: 4.1, sy: 0.42, sz: 4.3, prefab: "coop_lift", linkId: "a_lift1", liftY: 5.2, color: "blue" },
         { x: -6.2, y: 7.6, z: -47.0, sx: 5.4, sy: 1.0, sz: 6.4, prefab: "ice_island" },
         // Stage 3 Boy: Drawbridge (Girl Pink Lever 2) -> Snow-Spring Bounce -> Blue Lever 2 (Girl Final Drawbridge)
-        { x:  6.2, y: 7.2, z: -46.0, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "a_bridge2", color: "pink" },
+        { x:  6.2, y: 7.2, z: -46.0, sx: 2.5, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "a_bridge2", color: "pink" },
         { x:  6.2, y: 7.8, z: -54.5, sx: 4.8, sy: 1.0, sz: 5.4, prefab: "ice_island" },
-        { x:  4.2, y: 10.4, z: -64.5, sx: 3.4, sy: 0.38, sz: 3.4, prefab: "mover_platform", move: { ax: 1.5, ay: 0, az: 0, speed: 1.75 } },
+        { x:  4.2, y: 10.4, z: -64.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.6, ay: 0, az: 0, speed: 2.05 } },
         // Stage 3 Girl: Final Drawbridge (Boy Blue Lever 2) -> Crumble -> Summit
-        { x: -5.4, y: 8.6, z: -56.0, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "a_bridge3", color: "blue" },
-        { x: -4.2, y: 9.8, z: -65.0, sx: 3.2, sy: 0.55, sz: 3.4, prefab: "ice_island", crumble: true },
+        { x: -5.4, y: 8.6, z: -56.0, sx: 2.5, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "a_bridge3", color: "blue" },
+        { x: -4.2, y: 9.8, z: -65.0, sx: 3.0, sy: 0.55, sz: 3.2, prefab: "ice_island", crumble: true },
         // Aurora Summit Plaza
         { x: 0, y: 11.0, z: -76.0, sx: 11.2, sy: 1.5, sz: 9.0, prefab: "ice_island" },
       ],
@@ -1030,9 +1048,10 @@
         { x: 6.2, y: 7.8, z: -56.2 },
       ],
       bumpers: [
-        { x: -6.2, y: 1.2, z: -14.2, ax: 2.1, az: 0, speed: 2.2 },
-        { x:  6.2, y: 6.8, z: -35.4, ax: 2.1, az: 0, speed: 2.3 },
-        { x: -6.2, y: 7.6, z: -45.6, ax: 2.1, az: 0, speed: 2.4 },
+        { x: -6.2, y: 1.2, z: -14.2, ax: 2.2, az: 0, speed: 2.8 },
+        { x:  6.2, y: 6.8, z: -35.4, ax: 2.2, az: 0, speed: 3.0, phase: 1.4 },
+        { x: -6.2, y: 7.6, z: -45.6, ax: 2.2, az: 0, speed: 3.2 },
+        { x:  0.0, y: 11.0, z: -73.5, ax: 4.2, az: 0, speed: 3.1, phase: 0.8 },
       ],
       stars: [
         [-6.2, 2.1, -7.5], [-6.2, 2.6, -15.5], [6.2, 2.6, -10.5], [6.2, 5.4, -16.5],
@@ -1052,43 +1071,46 @@
     },
 
     // =====================================================================
-    // LEVEL 4: TROPICAL OCEAN (Grand Finale Multi-Stage Co-op!)
+    // LEVEL 4: TROPICAL OCEAN (Grand Finale Multi-Stage Gauntlet!)
     // =====================================================================
     {
       name: "4. Tropical Ocean",
       biome: "ocean",
       friction: 40.0,
+      timeLimit: 95,
+      starQuota: 12,
+      crumbleTime: 0.48,
       sky: { bot: [0.76, 0.97, 0.96], mid: [0.22, 0.78, 0.92], top: [0.10, 0.46, 0.82], sun: [1.0, 0.96, 0.72], fog: [0.68, 0.93, 0.95] },
       bounceTint: [0.20, 0.88, 0.84],
       bumperTint: [0.98, 0.42, 0.36],
       spawnGirl: [-6.2, 0.1, 0],
       spawnBoy:  [ 6.2, 0.1, 0],
       goal: [0, 11.6, -78],
-      hint: "Ocean Finale: Crumbling sandbars, reef ferries, geyser chains & 4 co-op unlocks to reach the Atoll!",
+      hint: "Ocean Finale: 12+ ★ required! Dual summit sweepers, 0.48s sandbars & 1:35 clock!",
       platforms: [
         { x: -6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "coral_island" },
         { x:  6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "coral_island" },
         // Stage 1 Boy: Crumbling sandbar -> Reef 1 (Buoy Bumper + Blue Lever 1 -> Girl Ocean Lift)
-        { x:  6.2, y: 0.8, z: -7.5, sx: 2.9, sy: 0.55, sz: 2.9, prefab: "coral_island", crumble: true },
+        { x:  6.2, y: 0.8, z: -7.5, sx: 2.7, sy: 0.55, sz: 2.7, prefab: "coral_island", crumble: true },
         { x:  6.2, y: 1.3, z: -15.5, sx: 5.4, sy: 1.0, sz: 6.8, prefab: "coral_island" },
         // Stage 1 Girl: Reef Ferry -> Co-op Ocean Lift (Boy Blue Lever 1) -> Upper Atoll -> Geyser Bounce -> High Reef (Pink Plate 1 -> Boy Bridge & Gate!)
-        { x: -6.2, y: 0.9, z: -9.0, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 0, ay: 0, az: 2.2, speed: 1.6 } },
-        { x: -6.2, y: 1.3, z: -17.5, sx: 4.2, sy: 0.42, sz: 4.4, prefab: "coop_lift", linkId: "o_lift1", liftY: 4.8, color: "blue" },
+        { x: -6.2, y: 0.9, z: -9.0, sx: 3.0, sy: 0.38, sz: 3.0, prefab: "mover_platform", move: { ax: 0, ay: 0, az: 2.2, speed: 1.95 } },
+        { x: -6.2, y: 1.3, z: -17.5, sx: 4.0, sy: 0.42, sz: 4.2, prefab: "coop_lift", linkId: "o_lift1", liftY: 4.8, color: "blue" },
         { x: -6.2, y: 6.2, z: -26.0, sx: 5.0, sy: 1.0, sz: 5.4, prefab: "coral_island" },
         { x: -6.2, y: 10.2, z: -36.0, sx: 5.4, sy: 1.0, sz: 6.6, prefab: "coral_island" },
         // Stage 2 Boy: Drawbridge (Girl Pink Plate 1) -> Gated Reef -> Geyser Bounce -> High Sandbar -> Blue Lever 2 (Girl Final Drawbridge)
-        { x:  6.2, y: 1.6, z: -24.5, sx: 2.5, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "o_bridge1", color: "pink" },
+        { x:  6.2, y: 1.6, z: -24.5, sx: 2.4, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "o_bridge1", color: "pink" },
         { x:  6.2, y: 2.0, z: -33.5, sx: 5.0, sy: 1.0, sz: 6.4, prefab: "coral_island" },
-        { x:  6.2, y: 6.6, z: -43.0, sx: 3.1, sy: 0.55, sz: 3.1, prefab: "coral_island", crumble: true },
+        { x:  6.2, y: 6.6, z: -43.0, sx: 2.9, sy: 0.55, sz: 2.9, prefab: "coral_island", crumble: true },
         { x:  6.2, y: 7.4, z: -50.5, sx: 5.4, sy: 1.0, sz: 6.2, prefab: "coral_island" },
         // Stage 3 Girl: Crumbling sandbar -> Drawbridge (Boy Blue Lever 2) -> High Coral -> Pink Lever 2 (Boy Final Lift!)
-        { x: -6.2, y: 10.4, z: -44.0, sx: 3.0, sy: 0.55, sz: 3.0, prefab: "coral_island", crumble: true },
-        { x: -6.2, y: 10.6, z: -52.5, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "o_bridge2", color: "blue" },
+        { x: -6.2, y: 10.4, z: -44.0, sx: 2.8, sy: 0.55, sz: 2.8, prefab: "coral_island", crumble: true },
+        { x: -6.2, y: 10.6, z: -52.5, sx: 2.4, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "o_bridge2", color: "blue" },
         { x: -5.4, y: 10.8, z: -61.0, sx: 4.8, sy: 1.0, sz: 5.4, prefab: "coral_island" },
-        { x: -3.8, y: 11.2, z: -68.5, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 1.4, ay: 0, az: 0, speed: 1.85 } },
+        { x: -3.8, y: 11.2, z: -68.5, sx: 3.0, sy: 0.38, sz: 3.0, prefab: "mover_platform", move: { ax: 1.5, ay: 0, az: 0, speed: 2.2 } },
         // Stage 3 Boy: Co-op Final Lift (Girl Pink Lever 2) -> Narrow Ferry -> Summit
-        { x:  5.8, y: 7.6, z: -59.5, sx: 4.2, sy: 0.42, sz: 4.2, prefab: "coop_lift", linkId: "o_lift3", liftY: 3.8, color: "pink" },
-        { x:  4.0, y: 11.4, z: -68.0, sx: 2.0, sy: 0.30, sz: 6.8, prefab: "wood_bridge" },
+        { x:  5.8, y: 7.6, z: -59.5, sx: 4.0, sy: 0.42, sz: 4.0, prefab: "coop_lift", linkId: "o_lift3", liftY: 3.8, color: "pink" },
+        { x:  4.0, y: 11.4, z: -68.0, sx: 1.85, sy: 0.30, sz: 6.8, prefab: "wood_bridge" },
         // Grand Ocean Atoll Summit
         { x: 0, y: 11.6, z: -78.0, sx: 11.4, sy: 1.5, sz: 9.2, prefab: "coral_island" },
       ],
@@ -1108,9 +1130,12 @@
         { x:  6.2, y: 2.0, z: -35.6 },
       ],
       bumpers: [
-        { x:  6.2, y: 1.3, z: -14.2, ax: 2.1, az: 0, speed: 2.5 },
-        { x: -6.2, y: 10.2, z: -34.6, ax: 2.1, az: 0, speed: 2.6 },
-        { x:  6.2, y: 7.4, z: -49.2, ax: 2.1, az: 0, speed: 2.6 },
+        { x:  6.2, y: 1.3, z: -14.2, ax: 2.2, az: 0, speed: 3.2 },
+        { x:  6.2, y: 2.0, z: -31.2, ax: 2.0, az: 0, speed: 3.1, phase: 1.1 },
+        { x: -6.2, y: 10.2, z: -34.6, ax: 2.2, az: 0, speed: 3.4 },
+        { x:  6.2, y: 7.4, z: -49.2, ax: 2.2, az: 0, speed: 3.5, phase: 2.0 },
+        { x:  0.0, y: 11.6, z: -74.0, ax: 4.4, az: 0, speed: 3.2, phase: 0.0 },
+        { x:  0.0, y: 11.6, z: -75.8, ax: 4.4, az: 0, speed: 3.2, phase: 3.14 },
       ],
       stars: [
         [6.2, 2.2, -7.5], [6.2, 2.7, -15.5], [-6.2, 2.3, -9.0], [-6.2, 6.2, -17.5],
@@ -1142,17 +1167,30 @@
   }
 
   // =========================================================================
-  // 7. DUAL-CHARACTER CO-OP STATE
+  // 7. DUAL-CHARACTER CO-OP STATE (GDD: HEARTS, TIMER, STAR QUOTA, SCORE/RANK)
   // =========================================================================
+  const MAX_HEARTS = 3;
+  const RECORDS_KEY = "chibi_skybound_records_v1";
   let activeChar = "girl"; // "girl" | "boy"
   let coop2P = false;      // false = Solo-Swap (WASD + Tab), true = 2P Local (WASD=Girl, Arrows+Enter=Boy)
   let shadingMode = "unlit";
   let showOutline = true;
+  let gameStarted = false;
   let courseWon = false;
+  let courseLost = false;
+  let loseTitle = "";
+  let loseReason = "";
   let currentLevelIdx = 0;
-  let levelTime = 0;
+  let timeLeft = LEVELS[0].timeLimit;
+  let starQuota = LEVELS[0].starQuota;
+  let quotaAnnounced = false;
+  let hearts = MAX_HEARTS;
   let starsCollected = 0;
-  let totalStars = 12;
+  let totalStars = 16;
+  let camShake = 0;
+  let lastTickSec = -1;
+  let earlySummitToastCd = 0;
+  let flashTimeout = null;
 
   let platforms = [];
   let levers = [];
@@ -1164,8 +1202,34 @@
   let props = [];
   let particles = [];
   let linkState = {};
-  let goalPos = [0, 6.2, -52];
+  let goalPos = [0, 9.6, -74];
   let currentBiome = LEVELS[0];
+
+  function loadRecords() {
+    try { return JSON.parse(localStorage.getItem(RECORDS_KEY) || "{}"); }
+    catch (e) { return {}; }
+  }
+  function saveRecord(idx, score, rank) {
+    const rec = loadRecords();
+    const prev = rec[idx];
+    const isNewBest = !prev || score > prev.score;
+    if (isNewBest) {
+      rec[idx] = { score, rank };
+      try { localStorage.setItem(RECORDS_KEY, JSON.stringify(rec)); } catch (e) {}
+    }
+    refreshTitleBadges();
+    return { isNewBest, bestScore: isNewBest ? score : prev.score, bestRank: isNewBest ? rank : prev.rank };
+  }
+  function refreshTitleBadges() {
+    const rec = loadRecords();
+    document.querySelectorAll("[data-rank-badge]").forEach((el) => {
+      const idx = Number(el.dataset.rankBadge);
+      const r = rec[idx];
+      el.className = "rank-badge" + (r ? ` rank-${r.rank}` : "");
+      el.textContent = r ? r.rank : "—";
+      el.title = r ? `Best Score: ${r.score.toLocaleString()}` : "Not cleared yet";
+    });
+  }
 
   function createCharacter(key) {
     return {
@@ -1185,6 +1249,7 @@
       spawn: [0, 0.1, 0],
       anim: createAnimController("Idle"),
       emoteTimer: 0,
+      invulnTimer: 0,
       onGoalPad: false,
       dashing: false,
     };
@@ -1207,6 +1272,14 @@
     toastTimer = 2.4;
   }
 
+  function triggerDamageFlash() {
+    const fl = document.getElementById("damage-flash");
+    if (!fl) return;
+    fl.style.opacity = "1";
+    if (flashTimeout) clearTimeout(flashTimeout);
+    flashTimeout = setTimeout(() => { fl.style.opacity = "0"; }, 220);
+  }
+
   function spawnParticles(x, y, z, count, color, speed = 3.5, up = 2.5) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.random() * speed;
@@ -1227,12 +1300,89 @@
     spawnParticles(ch.x, ch.y + 0.8, ch.z, 10, ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 2.5, 2.0);
   }
 
-  function loadLevel(idx) {
+  function triggerLose(title, reason) {
+    if (courseWon || courseLost) return;
+    courseLost = true;
+    loseTitle = title;
+    loseReason = reason;
+    camShake = 0.42;
+    triggerDamageFlash();
+    SFX.lose();
+    document.getElementById("lose-title").textContent = title;
+    document.getElementById("lose-reason").textContent = reason;
+    document.getElementById("lose-stars").textContent = `${starsCollected} / ${totalStars}`;
+    document.getElementById("lose-time").textContent = formatTime(Math.max(0, timeLeft));
+    document.getElementById("lose-hearts").textContent = `${hearts} / ${MAX_HEARTS}`;
+    document.getElementById("lose-overlay").classList.remove("hidden");
+    updateHud();
+  }
+
+  function damageTeam(ch, causeMsg, isFall = false) {
+    if (!gameStarted || courseWon || courseLost) return;
+    hearts = Math.max(0, hearts - 1);
+    ch.invulnTimer = 1.35;
+    camShake = 0.36;
+    triggerDamageFlash();
+    if (isFall) SFX.fall(); else SFX.hurt();
+    spawnParticles(ch.x, ch.y + 1.0, ch.z, 16, [1.0, 0.28, 0.38], 4.2, 3.2);
+    updateHud();
+    if (hearts <= 0) {
+      triggerLose("Out of Hearts!", `${causeMsg} Protect your 3 shared hearts to reach the Summit!`);
+    } else {
+      showToast(`♥ ${hearts} ${hearts === 1 ? "Heart" : "Hearts"} Left — ${causeMsg}`);
+    }
+  }
+
+  function syncTitleModeButtons() {
+    const solo = document.getElementById("title-mode-solo");
+    const p2 = document.getElementById("title-mode-2p");
+    const onl = document.getElementById("title-mode-online");
+    if (!solo) return;
+    solo.classList.toggle("active", !coop2P);
+    p2.classList.toggle("active-emerald", coop2P);
+    onl.classList.remove("active-sky");
+  }
+
+  function syncTitleBiomeCards(idx) {
+    document.querySelectorAll("[data-title-level]").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.titleLevel) === idx);
+    });
+  }
+
+  function showTitleScreen() {
+    gameStarted = false;
+    courseWon = false;
+    courseLost = false;
+    document.getElementById("win-overlay").classList.add("hidden");
+    document.getElementById("lose-overlay").classList.add("hidden");
+    document.getElementById("title-overlay").classList.remove("hidden");
+    syncTitleModeButtons();
+    syncTitleBiomeCards(currentLevelIdx);
+    refreshTitleBadges();
+  }
+
+  function startGameRun(idx) {
+    gameStarted = true;
+    document.getElementById("title-overlay").classList.add("hidden");
+    loadLevel(idx !== undefined ? idx : currentLevelIdx, false);
+    SFX.unlock();
+  }
+
+  function loadLevel(idx, keepTitle = false) {
     currentLevelIdx = idx;
     const lv = LEVELS[idx];
     currentBiome = lv;
     courseWon = false;
-    levelTime = 0;
+    courseLost = false;
+    loseTitle = "";
+    loseReason = "";
+    hearts = MAX_HEARTS;
+    timeLeft = lv.timeLimit;
+    starQuota = lv.starQuota;
+    quotaAnnounced = false;
+    lastTickSec = -1;
+    earlySummitToastCd = 0;
+    camShake = 0;
     starsCollected = 0;
     particles = [];
     linkState = {};
@@ -1260,6 +1410,8 @@
 
     chars.girl.spawn = [...lv.spawnGirl];
     chars.boy.spawn  = [...lv.spawnBoy];
+    chars.girl.invulnTimer = 0;
+    chars.boy.invulnTimer  = 0;
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
 
@@ -1267,11 +1419,19 @@
     syncCharButtons();
     camYaw = 0.0;
     camPitch = 0.34;
-    camTargetX = chars.girl.x; camTargetY = chars.girl.y + 1.5; camTargetZ = chars.girl.z;
+    camTargetX = keepTitle ? 0 : chars.girl.x;
+    camTargetY = keepTitle ? 2.2 : chars.girl.y + 1.5;
+    camTargetZ = keepTitle ? -4.0 : chars.girl.z;
 
     document.querySelectorAll("[data-level]").forEach((b) => b.classList.toggle("active", Number(b.dataset.level) === idx));
+    syncTitleBiomeCards(idx);
     document.getElementById("coop-hint").textContent = lv.hint;
     document.getElementById("win-overlay").classList.add("hidden");
+    document.getElementById("lose-overlay").classList.add("hidden");
+    if (!keepTitle) {
+      gameStarted = true;
+      document.getElementById("title-overlay").classList.add("hidden");
+    }
     updateHud();
   }
 
@@ -1281,9 +1441,10 @@
     const cb = document.getElementById("btn-coop");
     cb.textContent = coop2P ? "2P Co-op" : "Solo Swap";
     cb.classList.toggle("active-emerald", coop2P);
+    syncTitleModeButtons();
     document.getElementById("controls-hint-text").innerHTML = coop2P
-      ? `<span><b class="text-pink-300">Girl:</b> WASD + Space</span><span><b class="text-sky-300">Boy:</b> Arrows + Enter</span><span><b class="text-amber-300">Drag / Q·E</b> Camera</span>`
-      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-amber-300">Shift</b> Run</span><span><b class="text-pink-300">Tab</b> Switch Girl/Boy</span><span><b class="text-amber-300">Drag / Q·E</b> Camera</span><span><b class="text-amber-300">F</b> Emote</span>`;
+      ? `<span><b class="text-pink-300">Girl:</b> WASD + Space</span><span><b class="text-sky-300">Boy:</b> Arrows + Enter</span><span><b class="text-amber-300">Drag / Q&middot;E</b> Camera</span><span><b class="text-amber-300">R</b> Restart</span>`
+      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-amber-300">Shift</b> Run</span><span><b class="text-pink-300">Tab</b> Switch Girl/Boy</span><span><b class="text-amber-300">Drag / Q&middot;E</b> Camera</span><span><b class="text-amber-300">R</b> Restart</span>`;
   }
 
   function switchActiveChar(target) {
@@ -1296,12 +1457,41 @@
   }
 
   function formatTime(sec) {
-    const m = Math.floor(sec / 60);
-    return `${m}:${(sec % 60).toFixed(1).padStart(4, "0")}`;
+    const clamped = Math.max(0, sec);
+    const m = Math.floor(clamped / 60);
+    return `${m}:${(clamped % 60).toFixed(1).padStart(4, "0")}`;
   }
   function updateHud() {
+    const heartsEl = document.getElementById("hud-hearts");
+    if (heartsEl) {
+      let html = "";
+      for (let i = 0; i < MAX_HEARTS; i++) {
+        html += i < hearts
+          ? `<span class="text-rose-400">&#9829;</span>`
+          : `<span class="text-slate-400" style="opacity:0.35;">&#9825;</span>`;
+      }
+      heartsEl.innerHTML = html;
+      heartsEl.classList.toggle("danger-pulse", gameStarted && !courseWon && !courseLost && hearts === 1);
+    }
+
     document.getElementById("hud-stars").textContent = `${starsCollected} / ${totalStars}`;
-    document.getElementById("hud-time").textContent = formatTime(levelTime);
+    const reqEl = document.getElementById("hud-star-req");
+    if (reqEl) {
+      if (starsCollected >= starQuota) {
+        reqEl.textContent = "✓ Summit Open";
+        reqEl.className = "text-[11px] font-bold text-emerald-300";
+      } else {
+        reqEl.textContent = `(${starQuota} req)`;
+        reqEl.className = "text-[11px] font-bold text-slate-400";
+      }
+    }
+
+    const timeEl = document.getElementById("hud-time");
+    timeEl.textContent = formatTime(timeLeft);
+    const lowTime = gameStarted && !courseWon && !courseLost && timeLeft <= 10.0;
+    const warnTime = gameStarted && !courseWon && !courseLost && timeLeft <= 30.0 && timeLeft > 10.0;
+    timeEl.className = "font-mono font-bold text-xs tabular-nums " +
+      (lowTime ? "text-rose-400 danger-pulse" : warnTime ? "text-amber-300" : "text-slate-100");
   }
 
   // =========================================================================
@@ -1309,17 +1499,33 @@
   // =========================================================================
   const keys = {};
   window.addEventListener("keydown", (e) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
     const k = e.code;
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(k)) e.preventDefault();
     if (!keys[k]) {
-      if (k === "Space") {
+      if (!gameStarted) {
+        if (k === "Enter" || k === "Space") {
+          const onlineOpen = !document.getElementById("online-overlay").classList.contains("hidden");
+          if (!onlineOpen) startGameRun(currentLevelIdx);
+        }
+        keys[k] = true;
+        return;
+      }
+      if (k === "KeyR") {
+        loadLevel(currentLevelIdx, false);
+        showToast(`Restarted ${currentBiome.name}`);
+      } else if (courseWon || courseLost) {
+        if (k === "Enter" || k === "Space") {
+          if (courseLost) loadLevel(currentLevelIdx, false);
+          else loadLevel((currentLevelIdx + 1) % LEVELS.length, false);
+        }
+      } else if (k === "Space") {
         (coop2P ? chars.girl : chars[activeChar]).jumpBuffer = 0.14;
       } else if (k === "Enter" || k === "Numpad0") {
         (coop2P ? chars.boy : chars[activeChar]).jumpBuffer = 0.14;
       } else if (k === "Tab" || k === "KeyC") {
         switchActiveChar();
-      } else if (k === "KeyR") {
-        respawnChar(chars[activeChar], false);
       } else if (k === "KeyL") {
         toggleShading();
       } else if (k === "KeyO") {
@@ -1373,10 +1579,10 @@
     joyX = dx; joyY = dy;
     joyKnob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
   }
-  document.getElementById("touch-jump").addEventListener("pointerdown", (e) => { e.preventDefault(); chars[activeChar].jumpBuffer = 0.14; });
+  document.getElementById("touch-jump").addEventListener("pointerdown", (e) => { e.preventDefault(); if (gameStarted && !courseWon && !courseLost) chars[activeChar].jumpBuffer = 0.14; });
   document.getElementById("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); touchDash = true; });
   document.getElementById("touch-dash").addEventListener("pointerup", () => { touchDash = false; });
-  document.getElementById("touch-swap").addEventListener("pointerdown", (e) => { e.preventDefault(); switchActiveChar(); });
+  document.getElementById("touch-swap").addEventListener("pointerdown", (e) => { e.preventDefault(); if (gameStarted && !courseWon && !courseLost) switchActiveChar(); });
 
   function toggleShading() {
     shadingMode = shadingMode === "unlit" ? "lit" : "unlit";
@@ -1399,10 +1605,28 @@
   document.getElementById("btn-shading").addEventListener("click", toggleShading);
   document.getElementById("btn-outline").addEventListener("click", toggleOutline);
   document.getElementById("btn-sound").addEventListener("click", toggleSound);
-  document.getElementById("btn-reset").addEventListener("click", () => respawnChar(chars[activeChar], false));
-  document.getElementById("btn-replay").addEventListener("click", () => loadLevel(currentLevelIdx));
-  document.getElementById("btn-next-course").addEventListener("click", () => loadLevel((currentLevelIdx + 1) % LEVELS.length));
-  document.querySelectorAll("[data-level]").forEach((b) => b.addEventListener("click", () => loadLevel(Number(b.dataset.level))));
+  document.getElementById("btn-reset").addEventListener("click", () => { loadLevel(currentLevelIdx, false); showToast(`Restarted ${currentBiome.name}`); });
+  document.getElementById("btn-title").addEventListener("click", showTitleScreen);
+  document.getElementById("btn-win-title").addEventListener("click", showTitleScreen);
+  document.getElementById("btn-lose-title").addEventListener("click", showTitleScreen);
+  document.getElementById("btn-lose-retry").addEventListener("click", () => loadLevel(currentLevelIdx, false));
+  document.getElementById("btn-replay").addEventListener("click", () => loadLevel(currentLevelIdx, false));
+  document.getElementById("btn-next-course").addEventListener("click", () => loadLevel((currentLevelIdx + 1) % LEVELS.length, false));
+  document.querySelectorAll("[data-level]").forEach((b) => b.addEventListener("click", () => loadLevel(Number(b.dataset.level), false)));
+
+  // Title Screen controls
+  document.getElementById("title-mode-solo").addEventListener("click", () => { coop2P = false; syncCharButtons(); });
+  document.getElementById("title-mode-2p").addEventListener("click", () => { coop2P = true; syncCharButtons(); });
+  document.getElementById("title-mode-online").addEventListener("click", () => {
+    document.getElementById("online-overlay").classList.remove("hidden");
+  });
+  document.querySelectorAll("[data-title-level]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const idx = Number(b.dataset.titleLevel);
+      loadLevel(idx, true);
+    });
+  });
+  document.getElementById("btn-start-game").addEventListener("click", () => startGameRun(currentLevelIdx));
 
   // =========================================================================
   // 9. CO-OP PHYSICS, MECHANISMS & ANTI-CLIPPING SOLVER
@@ -1412,6 +1636,8 @@
   const PLAYER_H = 1.98;
 
   function stepCharacter(ch, inX, inZ, dashing, dt) {
+    if (ch.invulnTimer > 0) ch.invulnTimer = Math.max(0, ch.invulnTimer - dt);
+
     const inLen = Math.hypot(inX, inZ);
     if (inLen > 1) { inX /= inLen; inZ /= inLen; }
     const sinC = Math.sin(camYaw), cosC = Math.cos(camYaw);
@@ -1419,8 +1645,8 @@
     const moveZ = -inX * sinC + inZ * cosC;
 
     ch.dashing = dashing;
-    const maxSpeed = dashing ? 10.2 : 6.8;
-    const accel = ch.grounded ? currentBiome.friction : 20.0;
+    const maxSpeed = dashing ? 9.2 : 6.5;
+    const accel = ch.grounded ? currentBiome.friction : 18.5;
     const blend = Math.min(1, accel * dt);
     ch.vx += (moveX * maxSpeed - ch.vx) * blend;
     ch.vz += (moveZ * maxSpeed - ch.vz) * blend;
@@ -1443,18 +1669,18 @@
       ch.z += ch.onPlatform.dz;
     }
 
-    if (ch.grounded) { ch.coyoteTimer = 0.12; ch.jumpsLeft = 2; }
+    if (ch.grounded) { ch.coyoteTimer = 0.09; ch.jumpsLeft = 2; }
     else ch.coyoteTimer = Math.max(0, ch.coyoteTimer - dt);
     if (ch.jumpBuffer > 0) ch.jumpBuffer = Math.max(0, ch.jumpBuffer - dt);
 
-    if (!courseWon && ch.jumpBuffer > 0) {
+    if (gameStarted && !courseWon && !courseLost && ch.jumpBuffer > 0) {
       if (ch.coyoteTimer > 0) {
-        ch.vy = 11.8; ch.grounded = false; ch.coyoteTimer = 0; ch.jumpsLeft = 1; ch.jumpBuffer = 0;
+        ch.vy = 10.8; ch.grounded = false; ch.coyoteTimer = 0; ch.jumpsLeft = 1; ch.jumpBuffer = 0;
         ch.squashY = 1.22; ch.squashXZ = 0.86;
         SFX.jump();
         spawnParticles(ch.x, ch.y + 0.08, ch.z, 6, [0.96, 0.96, 0.98], 2.0, 1.3);
       } else if (ch.jumpsLeft > 0) {
-        ch.vy = 11.0; ch.jumpsLeft = 0; ch.jumpBuffer = 0; ch.flipAngle = Math.PI * 2;
+        ch.vy = 8.4; ch.jumpsLeft = 0; ch.jumpBuffer = 0; ch.flipAngle = Math.PI * 2;
         ch.squashY = 1.20; ch.squashXZ = 0.86;
         SFX.doubleJump();
         spawnParticles(ch.x, ch.y + 0.3, ch.z, 10, [1.0, 0.88, 0.40], 3.0, 1.8);
@@ -1462,7 +1688,7 @@
     }
 
     const prevY = ch.y;
-    ch.vy = Math.max(-28.0, ch.vy - 28.0 * dt);
+    ch.vy = Math.max(-30.0, ch.vy - 31.0 * dt);
     ch.x += ch.vx * dt;
     ch.y += ch.vy * dt;
     ch.z += ch.vz * dt;
@@ -1478,13 +1704,13 @@
       const nearZ = Math.max(cz - halfD, Math.min(ch.z, cz + halfD));
       const dx = ch.x - nearX, dz = ch.z - nearZ;
       const d2 = dx * dx + dz * dz;
-      if (isPlat && Math.abs(ch.x - cx) <= halfW + 0.35 && Math.abs(ch.z - cz) <= halfD + 0.35) {
+      if (isPlat && Math.abs(ch.x - cx) <= halfW + 0.28 && Math.abs(ch.z - cz) <= halfD + 0.28) {
         if (topY <= ch.y + 0.15 && topY > bestShadowY) bestShadowY = topY;
       }
       if (d2 >= PLAYER_R * PLAYER_R) return;
 
       if (ch.vy <= 0 && prevY >= topY - 0.24 && ch.y <= topY + 0.05) {
-        if (Math.abs(ch.x - cx) <= halfW + 0.38 && Math.abs(ch.z - cz) <= halfD + 0.38) {
+        if (Math.abs(ch.x - cx) <= halfW + 0.22 && Math.abs(ch.z - cz) <= halfD + 0.22) {
           ch.y = topY;
           if (!wasGrounded && ch.vy < -4.5) {
             ch.squashY = 0.80; ch.squashXZ = 1.14;
@@ -1533,11 +1759,11 @@
         const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
         resolveBox(p.x, p.y, p.y - p.sy, p.z, p.sx * 0.5, curSz * 0.5, true, p);
       }
-      // Solid Energy Gates when closed
+      // Solid Energy Gates when closed (tall anti-cheese energy barrier)
       for (const g of gates) {
         if (g.openT < 0.85) {
-          const topY = g.y + 2.8 * (1 - g.openT);
-          resolveBox(g.x, topY, g.y, g.z, g.sx * 0.5, 0.26, false, null);
+          const topY = g.y + 4.2 * (1 - g.openT);
+          resolveBox(g.x, topY, g.y, g.z, g.sx * 0.5, 0.28, false, null);
         }
       }
       // Solid Biome Props (trees, cacti, obelisks, ice crystals, coral)
@@ -1549,15 +1775,19 @@
       resolveCyl(goalPos[0] + 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.8, 0.30);
       resolveBox(goalPos[0], goalPos[1] + 4.0, goalPos[1] + 3.35, goalPos[2], 2.9, 0.26, false, null);
 
-      // Sweeping Obstacle Bumpers (push back without clipping!)
+      // Sweeping Obstacle Bumpers (damaging hazard + strong knockback!)
       for (const bp of bumpers) {
-        const hit = resolveCyl(bp.x, bp.z, bp.y, bp.y + 1.15, 0.72);
+        const hit = resolveCyl(bp.x, bp.z, bp.y, bp.y + 1.2, 0.74);
         if (hit) {
           const dx = ch.x - bp.x, dz = ch.z - bp.z, d = Math.hypot(dx, dz) || 1;
-          ch.vx = (dx / d) * 8.5;
-          ch.vz = (dz / d) * 8.5;
-          ch.vy = Math.max(ch.vy, 4.5);
-          SFX.bump();
+          ch.vx = (dx / d) * 11.2;
+          ch.vz = (dz / d) * 11.2;
+          ch.vy = Math.max(ch.vy, 5.4);
+          if (gameStarted && !courseWon && !courseLost && ch.invulnTimer <= 0) {
+            damageTeam(ch, "Slammed by a bumper!", false);
+          } else {
+            SFX.bump();
+          }
         }
       }
 
@@ -1566,7 +1796,7 @@
         const d = Math.hypot(ch.x - b.x, ch.z - b.z);
         if (d < 0.88 + PLAYER_R * 0.65 && ch.y >= b.y + 0.36 && ch.y <= b.y + 1.15 && ch.vy <= 2.0) {
           ch.y = Math.max(ch.y, b.y + 0.74);
-          ch.vy = 18.8; ch.grounded = false; ch.jumpsLeft = 1; ch.flipAngle = Math.PI * 2;
+          ch.vy = 19.6; ch.grounded = false; ch.jumpsLeft = 1; ch.flipAngle = Math.PI * 2;
           ch.squashY = 1.30; ch.squashXZ = 0.80; b.anim = 1.0;
           SFX.bounce();
           spawnParticles(b.x, b.y + 0.78, b.z, 14, currentBiome.bounceTint, 3.8, 4.2);
@@ -1596,18 +1826,32 @@
     ch.shadowY = bestShadowY;
 
     // Collectible Stars
-    for (const s of stars) {
-      if (s.collected) continue;
-      const dx = ch.x - s.x, dy = (ch.y + 0.95) - s.y, dz = ch.z - s.z;
-      if (dx*dx + dy*dy + dz*dz < 1.3 * 1.3) {
-        s.collected = true; starsCollected++;
-        SFX.star(starsCollected);
-        spawnParticles(s.x, s.y, s.z, 14, [1.0, 0.88, 0.25], 3.5, 3.2);
+    if (gameStarted && !courseWon && !courseLost) {
+      for (const s of stars) {
+        if (s.collected) continue;
+        const dx = ch.x - s.x, dy = (ch.y + 0.95) - s.y, dz = ch.z - s.z;
+        if (dx*dx + dy*dy + dz*dz < 1.25 * 1.25) {
+          s.collected = true; starsCollected++;
+          SFX.star(starsCollected);
+          spawnParticles(s.x, s.y, s.z, 14, [1.0, 0.88, 0.25], 3.5, 3.2);
+          if (starsCollected >= starQuota && !quotaAnnounced) {
+            quotaAnnounced = true;
+            SFX.quotaReady();
+            showToast(`★ Quota Reached (${starQuota}/${totalStars})! Summit Goal Pads Unlocked!`);
+          }
+        }
       }
     }
 
-    // Fall out -> Respawn
-    if (ch.y < -12) respawnChar(ch, true);
+    // Fall out -> Costs 1 Shared Heart & Respawn (or Lose!)
+    if (ch.y < -12) {
+      if (gameStarted && !courseWon && !courseLost) {
+        damageTeam(ch, `${ch.key === "girl" ? "Girl" : "Boy"} fell into the sky!`, true);
+        if (!courseLost) respawnChar(ch, false);
+      } else {
+        respawnChar(ch, false);
+      }
+    }
 
     ch.squashY += (1.0 - ch.squashY) * Math.min(1, 12 * dt);
     ch.squashXZ += (1.0 - ch.squashXZ) * Math.min(1, 12 * dt);
@@ -1617,7 +1861,23 @@
 
   function updatePhysics(dt) {
     simTime += dt;
-    if (!courseWon) levelTime += dt;
+    if (camShake > 0) camShake = Math.max(0, camShake - dt * 1.9);
+    if (earlySummitToastCd > 0) earlySummitToastCd = Math.max(0, earlySummitToastCd - dt);
+
+    // Countdown timer & final 10-second urgency tick
+    if (gameStarted && !courseWon && !courseLost) {
+      timeLeft = Math.max(0, timeLeft - dt);
+      if (timeLeft <= 10.0 && timeLeft > 0) {
+        const secInt = Math.ceil(timeLeft);
+        if (secInt !== lastTickSec) {
+          lastTickSec = secInt;
+          SFX.tick();
+        }
+      }
+      if (timeLeft <= 0) {
+        triggerLose("Time's Up!", "The sky clock ran out before both characters reached the Summit!");
+      }
+    }
 
     // Drift clouds safely outside playable corridor
     for (const c of clouds) {
@@ -1652,8 +1912,8 @@
             SFX.unlock();
             showToast(lv.msg);
             spawnParticles(lv.x, lv.y + 1.3, lv.z, 20, LINK_COLORS[lv.color], 3.8, 3.6);
-            // Save checkpoint for that character right beside the lever!
-            ch.spawn = [lv.x, lv.y + 0.1, lv.z + 1.2];
+            // Save checkpoint for that character right at the lever (safely behind sweeping bumpers)!
+            ch.spawn = [lv.x, lv.y + 0.1, lv.z];
           }
         }
       } else {
@@ -1661,7 +1921,8 @@
       }
     }
 
-    // Animate Platforms (Moving with phase, Drawbridges, Co-op Lifts, Crumbling Ledges)
+    // Animate Platforms (Moving with phase, Drawbridges, Co-op Lifts, Fast Crumbling Ledges)
+    const crumbleDur = currentBiome.crumbleTime || 0.55;
     for (const p of platforms) {
       const prevX = p.x, prevY = p.y, prevZ = p.z;
       if (p.move) {
@@ -1684,14 +1945,16 @@
                      || (chars.boy.grounded  && chars.boy.onPlatform  === p);
         if (!p.fallen) {
           if (stepped || p.crumbleTimer > 0) {
+            if (p.crumbleTimer === 0 && stepped && gameStarted) SFX.crumble();
             p.crumbleTimer += dt;
-            p.shakeX = Math.sin(simTime * 55.0) * 0.10;
-            if (p.crumbleTimer >= 0.85) {
+            p.shakeX = Math.sin(simTime * 68.0) * 0.13;
+            if (p.crumbleTimer >= crumbleDur) {
               p.fallen = true;
               p.crumbleTimer = 0;
-              p.respawnTimer = 2.6;
+              p.respawnTimer = 2.8;
               p.shakeX = 0;
-              spawnParticles(p.x, p.y - 0.2, p.z, 12, [0.95, 0.72, 0.42], 3.0, 1.5);
+              camShake = Math.max(camShake, 0.14);
+              spawnParticles(p.x, p.y - 0.2, p.z, 14, [0.98, 0.45, 0.32], 3.2, 1.6);
             }
           }
         } else {
@@ -1712,9 +1975,9 @@
       g.openT += (target - g.openT) * Math.min(1, 6.0 * dt);
     }
 
-    // Animate Sweeping Bumpers
+    // Animate Sweeping Bumpers (with phase support)
     for (const bp of bumpers) {
-      const s = Math.sin(simTime * bp.speed);
+      const s = Math.sin(simTime * bp.speed + (bp.phase || 0));
       bp.x = bp.baseX + (bp.ax || 0) * s;
       bp.z = bp.baseZ + (bp.az || 0) * s;
     }
@@ -1733,14 +1996,18 @@
       if (toastTimer <= 0) document.getElementById("toast-banner").style.opacity = "0";
     }
 
-    // Camera orbit keys
-    if (keys["KeyQ"]) camYaw += dt * 2.1;
-    if (keys["KeyE"]) camYaw -= dt * 2.1;
+    // Camera orbit keys (or slow ambient orbit on Title Screen)
+    if (!gameStarted) {
+      camYaw += dt * 0.22;
+    } else {
+      if (keys["KeyQ"]) camYaw += dt * 2.1;
+      if (keys["KeyE"]) camYaw -= dt * 2.1;
+    }
 
     // Gather inputs for Girl & Boy
     let gX = 0, gZ = 0, gDash = false;
     let bX = 0, bZ = 0, bDash = false;
-    if (!courseWon) {
+    if (gameStarted && !courseWon && !courseLost) {
       if (coop2P) {
         if (keys["KeyA"]) gX -= 1; if (keys["KeyD"]) gX += 1;
         if (keys["KeyW"]) gZ -= 1; if (keys["KeyS"]) gZ += 1;
@@ -1779,21 +2046,45 @@
     chars.girl.onGoalPad = Math.hypot(chars.girl.x - (goalPos[0] - 1.5), chars.girl.z - goalPos[2]) < 1.7 && Math.abs(chars.girl.y - goalPos[1]) < 1.8;
     chars.boy.onGoalPad  = Math.hypot(chars.boy.x  - (goalPos[0] + 1.5), chars.boy.z  - goalPos[2]) < 1.7 && Math.abs(chars.boy.y  - goalPos[1]) < 1.8;
 
-    if (!courseWon && chars.girl.onGoalPad && chars.boy.onGoalPad) {
+    const quotaMet = starsCollected >= starQuota;
+    if (gameStarted && !courseWon && !courseLost && (chars.girl.onGoalPad || chars.boy.onGoalPad) && !quotaMet && earlySummitToastCd <= 0) {
+      earlySummitToastCd = 2.6;
+      showToast(`Summit Locked! Collect ${starQuota - starsCollected} more ★ to unlock!`);
+    }
+
+    if (gameStarted && !courseWon && !courseLost && quotaMet && chars.girl.onGoalPad && chars.boy.onGoalPad) {
       courseWon = true;
       SFX.win();
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 42, LINK_COLORS.gold, 5.5, 6.2);
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.pink, 5.0, 5.5);
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.blue, 5.0, 5.5);
+
+      const score = starsCollected * 150 + Math.round(timeLeft * 20) + hearts * 300;
+      const rank = (hearts === MAX_HEARTS && starsCollected >= totalStars - 2 && timeLeft >= 20) || score >= 3400
+        ? "S"
+        : (hearts >= 2 && score >= 2500) ? "A"
+        : (score >= 1800) ? "B" : "C";
+      const rec = saveRecord(currentLevelIdx, score, rank);
+
       document.getElementById("win-title").textContent = `${currentBiome.name} Cleared!`;
+      const rankEl = document.getElementById("win-rank");
+      rankEl.textContent = rank;
+      rankEl.className = `rank-badge rank-${rank}`;
+      document.getElementById("win-score").textContent = score.toLocaleString();
+      document.getElementById("win-best").textContent = rec.isNewBest
+        ? "New Best Record!"
+        : `Best: ${rec.bestScore.toLocaleString()} (Rank ${rec.bestRank})`;
       document.getElementById("win-stars").textContent = `${starsCollected} / ${totalStars}`;
-      document.getElementById("win-time").textContent = formatTime(levelTime);
+      document.getElementById("win-time").textContent = formatTime(timeLeft);
+      document.getElementById("win-hearts").textContent = `${hearts} / ${MAX_HEARTS}`;
       document.getElementById("win-overlay").classList.remove("hidden");
     }
 
-    // Camera follow (tracks active character in Solo-Swap, or midpoint in 2P Co-op!)
+    // Camera follow (orbits start islands on Title Screen, tracks active character or midpoint in gameplay)
     let tx, ty, tz;
-    if (coop2P) {
+    if (!gameStarted) {
+      tx = 0; ty = 2.0; tz = -4.5;
+    } else if (coop2P) {
       tx = (chars.girl.x + chars.boy.x) * 0.5;
       ty = (chars.girl.y + chars.boy.y) * 0.5 + 1.6;
       tz = (chars.girl.z + chars.boy.z) * 0.5;
@@ -1824,7 +2115,7 @@
     gl.drawElements(gl.TRIANGLES, mesh.iCount, mesh.idxType, 0);
   }
 
-  function drawChibi(mesh, modelMat, boneMats) {
+  function drawChibi(mesh, modelMat, boneMats, hurtFlash = false) {
     gl.uniformMatrix4fv(cLoc.uModel, false, modelMat);
     gl.uniformMatrix4fv(cLoc.uBones, false, boneMats);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bPos);  gl.enableVertexAttribArray(cLoc.aPos);  gl.vertexAttribPointer(cLoc.aPos,  3, gl.FLOAT, false, 0, 0);
@@ -1839,17 +2130,22 @@
       gl.cullFace(gl.FRONT);
       gl.uniform1f(cLoc.uOutline, 0.0075);
       gl.uniform1i(cLoc.uShading, 2);
-      gl.uniform3fv(cLoc.uSolidColor, [0.07, 0.06, 0.055]);
+      gl.uniform3fv(cLoc.uSolidColor, hurtFlash ? [1.0, 0.25, 0.35] : [0.07, 0.06, 0.055]);
       gl.drawElements(gl.TRIANGLES, mesh.iCount, gl.UNSIGNED_SHORT, 0);
       gl.cullFace(gl.BACK);
     }
     gl.uniform1f(cLoc.uOutline, 0.0);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.0, 1.0);
-    gl.uniform1i(cLoc.uShading, shadingMode === "unlit" ? 4 : 0);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, mesh.tex);
-    gl.uniform1i(cLoc.uTex, 0);
+    if (hurtFlash) {
+      gl.uniform1i(cLoc.uShading, 2);
+      gl.uniform3fv(cLoc.uSolidColor, [1.0, 0.56, 0.62]);
+    } else {
+      gl.uniform1i(cLoc.uShading, shadingMode === "unlit" ? 4 : 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, mesh.tex);
+      gl.uniform1i(cLoc.uTex, 0);
+    }
     gl.drawElements(gl.TRIANGLES, mesh.iCount, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
@@ -1883,11 +2179,11 @@
     gl.uniform3fv(gl.getUniformLocation(skyProg, "uSunCol"), sky.sun);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // Camera with anti-clipping raycast
+    // Camera with anti-clipping raycast & hit shake
     const dirX = Math.sin(camYaw) * Math.cos(camPitch);
     const dirY = Math.sin(camPitch);
     const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
-    let effDist = coop2P ? Math.max(camDist, 14.5) : camDist;
+    let effDist = !gameStarted ? 16.5 : (coop2P ? Math.max(camDist, 14.5) : camDist);
     for (const p of platforms) {
       if (p.fallen || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
       const pad = 0.38;
@@ -1906,11 +2202,16 @@
       }
       if (hit && tmin > 0.35 && tmin < effDist) effDist = Math.max(2.0, tmin - 0.15);
     }
-    const camX = camTargetX + effDist * dirX;
-    const camY = camTargetY + effDist * dirY;
-    const camZ = camTargetZ + effDist * dirZ;
+    const shakeX = camShake > 0 ? Math.sin(simTime * 82.0) * camShake * 0.45 : 0;
+    const shakeY = camShake > 0 ? Math.cos(simTime * 96.0) * camShake * 0.35 : 0;
+    const lookX = camTargetX + shakeX;
+    const lookY = camTargetY + shakeY;
+    const lookZ = camTargetZ;
+    const camX = lookX + effDist * dirX;
+    const camY = lookY + effDist * dirY;
+    const camZ = lookZ + effDist * dirZ;
     const proj = mat4Perspective(45 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), 0.1, 240.0);
-    const view = mat4LookAt([camX, camY, camZ], [camTargetX, camTargetY, camTargetZ], [0, 1, 0]);
+    const view = mat4LookAt([camX, camY, camZ], [lookX, lookY, lookZ], [0, 1, 0]);
 
     // --- PASS 2: 3D BIOME WORLD & 20 PREFABS ---
     gl.enable(gl.DEPTH_TEST);
@@ -1928,7 +2229,7 @@
       const sz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
       let tint = p.color ? LINK_COLORS[p.color] : [1, 1, 1];
       if (p.crumble) {
-        tint = p.crumbleTimer > 0 ? [1.0, 0.52, 0.40] : [0.96, 0.88, 0.72];
+        tint = p.crumbleTimer > 0 ? [1.0, 0.36, 0.28] : [0.96, 0.88, 0.72];
       }
       drawWorldMesh(m, mat4TRS(p.x + (p.shakeX || 0), p.y, p.z, 0, 0, 0, p.sx, p.sy, sz), tint);
     }
@@ -1944,20 +2245,23 @@
     }
     for (const g of gates) {
       if (g.openT >= 0.98) continue;
-      const sy = 1.0 - g.openT;
+      const sy = (1.0 - g.openT) * 1.48;
       drawWorldMesh(PREFABS.energy_gate, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx, sy, 1), LINK_COLORS[g.color]);
     }
     for (const bp of bumpers) {
-      drawWorldMesh(PREFABS.hazard_bumper, mat4TRS(bp.x, bp.y, bp.z, simTime * 1.4, 0, 0, 1, 1, 1), currentBiome.bumperTint);
+      drawWorldMesh(PREFABS.hazard_bumper, mat4TRS(bp.x, bp.y, bp.z, simTime * 1.8, 0, 0, 1, 1, 1), currentBiome.bumperTint);
     }
     for (const b of bounces) {
       const sY = 1.0 + Math.sin(b.anim * Math.PI * 2) * 0.28 * b.anim;
       drawWorldMesh(PREFABS.bounce_pad, mat4TRS(b.x, b.y, b.z, 0, 0, 0, 1 / Math.sqrt(sY), sY, 1 / Math.sqrt(sY)), currentBiome.bounceTint);
     }
-    // Dual Goal Arch + Paired Girl (Pink) & Boy (Blue) Goal Pads
-    drawWorldMesh(PREFABS.goal_pad_arch, mat4TRS(goalPos[0], goalPos[1], goalPos[2], 0, 0, 0, 1, 1, 1));
-    drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] - 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.girl.onGoalPad ? 0.5 : 1.0, 1.15), chars.girl.onGoalPad ? [0.32, 0.96, 0.62] : LINK_COLORS.pink);
-    drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] + 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.boy.onGoalPad  ? 0.5 : 1.0, 1.15), chars.boy.onGoalPad  ? [0.32, 0.96, 0.62] : LINK_COLORS.blue);
+    // Dual Goal Arch + Paired Girl (Pink) & Boy (Blue) Goal Pads (dimmed until Star Quota met)
+    const quotaMet = starsCollected >= starQuota;
+    drawWorldMesh(PREFABS.goal_pad_arch, mat4TRS(goalPos[0], goalPos[1], goalPos[2], 0, 0, 0, 1, 1, 1), quotaMet ? [1, 1, 1] : [0.74, 0.76, 0.82]);
+    const gPadCol = !quotaMet ? [0.52, 0.54, 0.62] : (chars.girl.onGoalPad ? [0.32, 0.96, 0.62] : LINK_COLORS.pink);
+    const bPadCol = !quotaMet ? [0.52, 0.54, 0.62] : (chars.boy.onGoalPad  ? [0.32, 0.96, 0.62] : LINK_COLORS.blue);
+    drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] - 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.girl.onGoalPad ? 0.5 : 1.0, 1.15), gPadCol);
+    drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] + 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.boy.onGoalPad  ? 0.5 : 1.0, 1.15), bPadCol);
 
     for (const s of stars) {
       if (s.collected) continue;
@@ -1987,7 +2291,7 @@
         const alpha = Math.max(0.08, 0.36 - h * 0.03);
         drawWorldMesh(PREFABS.shadow, mat4TRS(ch.x, ch.shadowY + 0.015, ch.z, 0, 0, 0, rad, 1, rad), [1, 1, 1], alpha, 1.0);
       }
-      if (!coop2P && ch.key === activeChar) {
+      if (gameStarted && !coop2P && ch.key === activeChar) {
         const pulse = 1.0 + Math.sin(simTime * 5.0) * 0.08;
         drawWorldMesh(PREFABS.ring, mat4TRS(ch.x, ch.y + 0.04, ch.z, 0, 0, 0, pulse, 1, pulse), ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 0.85, 1.0);
       }
@@ -2016,7 +2320,8 @@
       const bones = computeSkinMatrices(mesh, ch.anim);
       const flipLift = ch.flipAngle > 0.001 ? 0.98 * (1.0 - Math.cos(ch.flipAngle)) : 0.0;
       const model = mat4TRS(ch.x, ch.y + flipLift, ch.z, ch.yaw, ch.flipAngle, 0, ch.squashXZ, ch.squashY, ch.squashXZ);
-      drawChibi(mesh, model, bones);
+      const hurtFlash = ch.invulnTimer > 0 && (Math.floor(ch.invulnTimer * 16) % 2 === 0);
+      drawChibi(mesh, model, bones, hurtFlash);
     }
 
     requestAnimationFrame(frame);
@@ -2066,6 +2371,9 @@
     netRole = role;
     activeChar = role === "host" ? "girl" : "boy";
     coop2P = false;
+    gameStarted = true;
+    document.getElementById("title-overlay").classList.add("hidden");
+    loadLevel(currentLevelIdx, false);
     syncCharButtons();
     const btn = document.getElementById("btn-online");
     btn.textContent = role === "host" ? `Live: ${netRoomCode} (Girl)` : `Live: ${netRoomCode} (Boy)`;
@@ -2079,9 +2387,20 @@
       if (!msg || typeof msg !== "object") return;
       if (msg.t === "state") {
         if (msg.lv !== undefined && msg.lv !== currentLevelIdx) {
-          loadLevel(msg.lv);
+          loadLevel(msg.lv, false);
         }
         remoteTarget = msg.p;
+        if (typeof msg.h === "number" && msg.h < hearts && !courseLost && !courseWon) {
+          hearts = msg.h;
+          triggerDamageFlash();
+          if (hearts <= 0) triggerLose("Out of Hearts!", "Your co-op team ran out of shared hearts!");
+        }
+        if (netRole === "guest" && typeof msg.tm === "number") {
+          timeLeft = msg.tm;
+        }
+        if (msg.lost && !courseLost && !courseWon) {
+          triggerLose(msg.lt || "Run Failed", msg.lr || "Your co-op run ended!");
+        }
         if (msg.levers) {
           msg.levers.forEach((act, i) => {
             if (act && levers[i] && !levers[i].active) {
@@ -2097,6 +2416,11 @@
             if (col && stars[i] && !stars[i].collected) {
               stars[i].collected = true;
               starsCollected++;
+              if (starsCollected >= starQuota && !quotaAnnounced) {
+                quotaAnnounced = true;
+                SFX.quotaReady();
+                showToast(`★ Quota Reached (${starQuota}/${totalStars})! Summit Goal Pads Unlocked!`);
+              }
             }
           });
         }
@@ -2183,6 +2507,11 @@
         netConn.send({
           t: "state",
           lv: currentLevelIdx,
+          h: hearts,
+          tm: +timeLeft.toFixed(2),
+          lost: courseLost,
+          lt: loseTitle,
+          lr: loseReason,
           p: {
             x: +lc.x.toFixed(3), y: +lc.y.toFixed(3), z: +lc.z.toFixed(3),
             vx: +lc.vx.toFixed(2), vy: +lc.vy.toFixed(2), vz: +lc.vz.toFixed(2),
@@ -2214,13 +2543,13 @@
 
   // Auto-join if opened with ?room=XXXX
   const urlRoom = new URLSearchParams(location.search).get("room");
+  loadLevel(0, true);
+  refreshTitleBadges();
   if (urlRoom) {
     document.getElementById("online-overlay").classList.remove("hidden");
     document.getElementById("join-code-input").value = urlRoom.toUpperCase();
     joinOnlineRoom(urlRoom);
   }
-
-  loadLevel(0);
   const loadingEl = document.getElementById("loading-overlay");
   loadingEl.style.opacity = "0";
   loadingEl.style.pointerEvents = "none";
