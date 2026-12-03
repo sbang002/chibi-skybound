@@ -762,8 +762,8 @@
     })(),
     tether_seg: (() => {
       const m = createMeshBuilder();
-      const segs = 6, r = 0.036;
-      const c1 = [1.0, 1.0, 1.0], c2 = [0.86, 0.86, 0.88];
+      const segs = 6, r = 0.0042;
+      const c1 = [1.0, 1.0, 1.0], c2 = [0.88, 0.88, 0.90];
       for (let i = 0; i < segs; i++) {
         const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
         const x0 = Math.cos(a0) * r, y0 = Math.sin(a0) * r;
@@ -775,11 +775,11 @@
     red_knot: (() => {
       const m = createMeshBuilder();
       const red = [0.96, 0.08, 0.14], bright = [1.0, 0.22, 0.26];
-      // Snug crimson finger band + tiny knot + two delicate trailing thread ends
-      m.addCylinder(0, 0, 0, 0.068, 0.068, 0.042, 10, bright, red, red);
-      m.addSphere(0, 0.01, 0.055, 0.042, 0.038, 0.038, 5, 8, bright);
-      m.addBox(-0.045, -0.045, 0.065, 0.024, 0.11, 0.024, bright, red, red);
-      m.addBox( 0.045, -0.045, 0.065, 0.024, 0.11, 0.024, bright, red, red);
+      // Delicate crimson finger thread loop + tiny knot + fine trailing thread ends
+      m.addCylinder(0, 0, 0, 0.036, 0.036, 0.012, 10, bright, red, red);
+      m.addSphere(0, 0.004, 0.032, 0.013, 0.012, 0.012, 5, 8, bright);
+      m.addBox(-0.016, -0.022, 0.036, 0.006, 0.048, 0.006, bright, red, red);
+      m.addBox( 0.016, -0.022, 0.036, 0.006, 0.048, 0.006, bright, red, red);
       return m.build();
     })(),
     resonance_crystal: (() => {
