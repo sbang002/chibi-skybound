@@ -1285,6 +1285,7 @@
   let tetherDist = 12.0;
   let tetherCharged = false;
   let tetherTaut = false;
+  let stringConnectBlend = 0.0;
   let rescueCooldown = 0;
   let windState = { phase: "calm", timer: 4.5, dir: 1 };
   let updraftState = { active: false, timer: 5.0 };
@@ -1596,6 +1597,7 @@
     tetherDist = 12.0;
     tetherCharged = false;
     tetherTaut = false;
+    stringConnectBlend = 0.0;
     tautToastCd = 0;
     windState = { phase: "calm", timer: 5.5, dir: 1 };
     updraftState = { active: false, timer: 4.5 };
@@ -2999,9 +3001,94 @@
         resolveStringNode(pts[i], i >= 2 && i <= NSEG - 2);
       }
 
+      // Determine each character's current/underlying platform so the string fades magically at platform edges
+      // and only visibly connects unbroken when Girl & Boy share the SAME platform (e.g., Summit Plaza!)
+      function findCharPlatform(ch) {
+        if (ch.onPlatform && !ch.onPlatform.fallen) return ch.onPlatform;
+        let best = null, bestY = -999;
+        for (const p of platforms) {
+          if (p.fallen) continue;
+          if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
+          const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
+          if (Math.abs(ch.x - p.x) <= p.sx * 0.5 + 0.35 && Math.abs(ch.z - p.z) <= curSz * 0.5 + 0.35) {
+            if (p.y <= ch.y + 0.35 && p.y >= ch.y - 4.8 && p.y > bestY) {
+              bestY = p.y;
+              best = p;
+            }
+          }
+        }
+        return best;
+      }
+      function smoothstep(e0, e1, x) {
+        const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+        return u * u * (3 - 2 * u);
+      }
+
+      const girlPlat = findCharPlatform(chars.girl);
+      const boyPlat  = findCharPlatform(chars.boy);
+      const samePlatform = !!(girlPlat && boyPlat && girlPlat === boyPlat);
+      stringConnectBlend += ((samePlatform ? 1.0 : 0.0) - stringConnectBlend) * Math.min(1, dt * 4.2);
+
+      // Enable alpha blending for smooth magical edge fading (depth test stays ON, depthMask OFF for soft fade)
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+
       for (let i = 1; i <= NSEG; i++) {
         const t = i / NSEG;
+        const tMid = (i - 0.5) / NSEG;
         const p0 = pts[i - 1], p1 = pts[i];
+        const mx = (p0[0] + p1[0]) * 0.5, my = (p0[1] + p1[1]) * 0.5, mz = (p0[2] + p1[2]) * 0.5;
+
+        let segAlpha = 1.0;
+        if (stringConnectBlend < 0.995) {
+          let girlA = 0.0, boyA = 0.0;
+          if (tMid < 0.48) {
+            const distG = Math.hypot(mx - gx, my - gy, mz - gz);
+            if (girlPlat) {
+              const curSz = girlPlat.prefab === "drawbridge" ? girlPlat.sz * girlPlat.ext : girlPlat.sz;
+              const edgeClear = Math.min(
+                girlPlat.sx * 0.5 - Math.abs(mx - girlPlat.x),
+                curSz * 0.5 - Math.abs(mz - girlPlat.z)
+              );
+              const platFade = smoothstep(-0.18, 1.15, edgeClear);
+              const fingerTip = smoothstep(0.48, 0.06, distG) * 0.9;
+              girlA = Math.max(platFade, fingerTip) * smoothstep(0.48, 0.36, tMid);
+            } else {
+              // Mid-air over chasm: short magical wispy thread trailing from finger
+              girlA = smoothstep(1.35, 0.08, distG);
+            }
+          }
+          if (tMid > 0.52) {
+            const distB = Math.hypot(mx - bx, my - by, mz - bz);
+            if (boyPlat) {
+              const curSz = boyPlat.prefab === "drawbridge" ? boyPlat.sz * boyPlat.ext : boyPlat.sz;
+              const edgeClear = Math.min(
+                boyPlat.sx * 0.5 - Math.abs(mx - boyPlat.x),
+                curSz * 0.5 - Math.abs(mz - boyPlat.z)
+              );
+              const platFade = smoothstep(-0.18, 1.15, edgeClear);
+              const fingerTip = smoothstep(0.48, 0.06, distB) * 0.9;
+              boyA = Math.max(platFade, fingerTip) * smoothstep(0.52, 0.64, tMid);
+            } else {
+              boyA = smoothstep(1.35, 0.08, distB);
+            }
+          }
+          const sepAlpha = Math.max(girlA, boyA);
+          segAlpha = sepAlpha + (1.0 - sepAlpha) * stringConnectBlend;
+        }
+
+        if (segAlpha < 0.015) continue;
+
+        // Subtle magical stardust shimmer where the string dissolves near platform edges
+        if (!samePlatform && segAlpha > 0.14 && segAlpha < 0.34 && Math.random() < 0.035) {
+          particles.push({
+            x: mx, y: my, z: mz,
+            vx: (Math.random() - 0.5) * 0.6, vy: 0.7 + Math.random() * 0.7, vz: (Math.random() - 0.5) * 0.6,
+            life: 0.35 + Math.random() * 0.25, maxLife: 0.6, scale: 0.22, col: [1.0, 0.32, 0.42],
+          });
+        }
+
         const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
         const slen = Math.hypot(dx, dy, dz) || 0.001;
         const horiz = Math.hypot(dx, dz) || 0.0001;
@@ -3009,27 +3096,31 @@
         const pitch = -Math.atan2(dy, horiz);
 
         let col, unlitAmt;
+        const fadeGlow = 1.0 - segAlpha;
         if (tetherTaut) {
           const fl = 0.5 + 0.5 * Math.sin(simTime * 26.0 + i);
-          col = [1.0, 0.06 + fl * 0.22, 0.10 + fl * 0.12];
+          col = [1.0, 0.06 + fl * 0.22 + fadeGlow * 0.22, 0.10 + fl * 0.12 + fadeGlow * 0.25];
           unlitAmt = 0.92;
         } else if (tetherCharged) {
           const fl = 0.5 + 0.5 * Math.sin(simTime * 12.0 - i * 0.65);
-          col = [1.0, 0.14 + fl * 0.36, 0.16 + fl * 0.18];
-          unlitAmt = 0.85;
+          col = [1.0, 0.14 + fl * 0.36 + fadeGlow * 0.20, 0.16 + fl * 0.18 + fadeGlow * 0.24];
+          unlitAmt = 0.88;
         } else {
           const sheen = 0.5 + 0.5 * Math.sin(t * Math.PI * 3.0 - simTime * 2.5);
-          col = [0.90 + sheen * 0.10, 0.06 + sheen * 0.07, 0.11 + sheen * 0.06];
-          unlitAmt = 0.55;
+          col = [0.92 + sheen * 0.08, 0.07 + sheen * 0.07 + fadeGlow * 0.25, 0.12 + sheen * 0.06 + fadeGlow * 0.28];
+          unlitAmt = 0.55 + fadeGlow * 0.45;
         }
         drawWorldMesh(
           PREFABS.tether_seg,
-          mat4TRS((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5, (p0[2] + p1[2]) * 0.5, yaw, pitch, 0, thick, thick, slen * 1.08),
+          mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08),
           col,
-          1.0,
+          segAlpha,
           unlitAmt
         );
       }
+
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
     }
 
     requestAnimationFrame(frame);
