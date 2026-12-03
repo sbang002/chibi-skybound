@@ -2866,21 +2866,143 @@
       drawWorldMesh(PREFABS.red_knot, mat4TRS(gx, gy, gz, chars.girl.yaw, 0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
       drawWorldMesh(PREFABS.red_knot, mat4TRS(bx, by, bz, chars.boy.yaw,  0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
 
-      // Silky 24-segment crimson Red String draping naturally from finger to finger
-      const NSEG = 24;
+      // Silky 32-segment crimson Red String with full 3D anti-clipping (ground, platforms, gates, props, bumpers & bodies)
+      const NSEG = 32;
+      const STR_PAD = 0.032;
       const sag = tetherTaut ? 0.04 : (tetherCharged ? 0.14 : Math.min(1.10, tetherDist * 0.068));
       const thick = tetherTaut ? 1.25 : (tetherCharged ? 1.15 + Math.sin(simTime * 14.0) * 0.12 : 0.92);
-      let px = gx, py = gy, pz = gz;
-      for (let i = 1; i <= NSEG; i++) {
+
+      // Build initial natural catenary + subtle breeze sway
+      const pts = new Array(NSEG + 1);
+      pts[0] = [gx, gy, gz];
+      pts[NSEG] = [bx, by, bz];
+      for (let i = 1; i < NSEG; i++) {
         const t = i / NSEG;
         const arch = Math.sin(Math.PI * t);
         const breeze = tetherTaut
-          ? Math.sin(simTime * 48.0 + t * 18.0) * 0.025 * arch
-          : Math.sin(simTime * 3.0 + t * 5.0) * 0.055 * arch;
-        const nx = gx + (bx - gx) * t;
-        const ny = gy + (by - gy) * t - arch * sag + breeze * 0.4;
-        const nz = gz + (bz - gz) * t + breeze;
-        const dx = nx - px, dy = ny - py, dz = nz - pz;
+          ? Math.sin(simTime * 48.0 + t * 18.0) * 0.022 * arch
+          : Math.sin(simTime * 3.0 + t * 5.0) * 0.050 * arch;
+        pts[i] = [
+          gx + (bx - gx) * t,
+          gy + (by - gy) * t - arch * sag + breeze * 0.35,
+          gz + (bz - gz) * t + breeze,
+        ];
+      }
+
+      function pushOutBox(pt, cx, topY, botY, cz, halfW, halfD, preferTop) {
+        const minX = cx - halfW, maxX = cx + halfW;
+        const minZ = cz - halfD, maxZ = cz + halfD;
+        if (pt[0] <= minX || pt[0] >= maxX || pt[1] <= botY || pt[1] >= topY || pt[2] <= minZ || pt[2] >= maxZ) return false;
+        const toTop = topY - pt[1];
+        if (preferTop && toTop <= 0.72) {
+          pt[1] = topY;
+          return true;
+        }
+        const toBot = pt[1] - botY;
+        const toL = pt[0] - minX, toR = maxX - pt[0];
+        const toBack = pt[2] - minZ, toFront = maxZ - pt[2];
+        let best = toTop, axis = 0;
+        if (toBot < best) { best = toBot; axis = 1; }
+        if (toL < best) { best = toL; axis = 2; }
+        if (toR < best) { best = toR; axis = 3; }
+        if (toBack < best) { best = toBack; axis = 4; }
+        if (toFront < best) { best = toFront; axis = 5; }
+        if (axis === 0) pt[1] = topY;
+        else if (axis === 1) pt[1] = botY;
+        else if (axis === 2) pt[0] = minX;
+        else if (axis === 3) pt[0] = maxX;
+        else if (axis === 4) pt[2] = minZ;
+        else pt[2] = maxZ;
+        return true;
+      }
+
+      function pushOutCyl(pt, cx, cz, botY, topY, r) {
+        if (pt[1] <= botY || pt[1] >= topY) return;
+        const dx = pt[0] - cx, dz = pt[2] - cz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < r * r) {
+          const d = Math.sqrt(d2) || 0.0001;
+          pt[0] = cx + (dx / d) * r;
+          pt[2] = cz + (dz / d) * r;
+        }
+      }
+
+      function resolveStringNode(pt, checkChars) {
+        // 1. All active ground/island/bridge/lift platforms (never clips the ground!)
+        for (const p of platforms) {
+          if (p.fallen) continue;
+          if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
+          const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
+          pushOutBox(pt, p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true);
+        }
+        // 2. Closed Energy Gates
+        for (const g of gates) {
+          if (g.openT < 0.85) {
+            pushOutBox(pt, g.x, g.y + 4.2 * (1 - g.openT) + STR_PAD, g.y - STR_PAD, g.z, g.sx * 0.5 + STR_PAD, 0.30, false);
+          }
+        }
+        // 3. Solid Biome Props (trees, cacti, obelisks, ice crystals, coral)
+        for (const pr of props) {
+          pushOutCyl(pt, pr.x, pr.z, pr.y, pr.y + 2.25 * pr.s, 0.46 * pr.s + STR_PAD);
+        }
+        // 4. Goal Arch Pillars & Overhead Beam
+        pushOutCyl(pt, goalPos[0] - 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.85, 0.34);
+        pushOutCyl(pt, goalPos[0] + 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.85, 0.34);
+        pushOutBox(pt, goalPos[0], goalPos[1] + 4.04, goalPos[1] + 3.32, goalPos[2], 2.94, 0.30, false);
+        // 5. Bounce Pads & Sweeping Bumpers
+        for (const b of bounces) {
+          pushOutCyl(pt, b.x, b.z, b.y, b.y + 0.84, 0.88);
+        }
+        for (const bp of bumpers) {
+          pushOutCyl(pt, bp.x, bp.z, bp.y, bp.y + 1.24, 0.78);
+        }
+        // 6. Girl & Boy torso/head bodies (interior nodes wrap smoothly around instead of cutting through)
+        if (checkChars) {
+          pushOutCyl(pt, chars.girl.x, chars.girl.z, chars.girl.y + 0.05, chars.girl.y + 1.90, 0.36);
+          pushOutCyl(pt, chars.boy.x,  chars.boy.z,  chars.boy.y  + 0.05, chars.boy.y  + 1.90, 0.36);
+        }
+      }
+
+      // Multi-pass relaxation + collision projection + cliff-corner midpoint protection
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 1; i < NSEG; i++) {
+          resolveStringNode(pts[i], i >= 2 && i <= NSEG - 2);
+        }
+        // Anti-corner-cutting midpoint check against platforms (prevents chords slicing sharp cliff lips)
+        for (let i = 0; i < NSEG; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
+          const ox = mid[0], oy = mid[1], oz = mid[2];
+          for (const p of platforms) {
+            if (p.fallen) continue;
+            if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
+            const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
+            if (pushOutBox(mid, p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true)) {
+              const dx = mid[0] - ox, dy = mid[1] - oy, dz = mid[2] - oz;
+              if (i > 0) { a[0] += dx; a[1] += dy; a[2] += dz; }
+              if (i + 1 < NSEG) { b[0] += dx; b[1] += dy; b[2] += dz; }
+            }
+          }
+        }
+        // Smooth bending between passes 0 and 1 (never after final collision pass!)
+        if (pass < 2) {
+          for (let i = 1; i < NSEG; i++) {
+            const prev = pts[i - 1], cur = pts[i], next = pts[i + 1];
+            cur[0] = cur[0] * 0.58 + (prev[0] + next[0]) * 0.21;
+            cur[1] = cur[1] * 0.58 + (prev[1] + next[1]) * 0.21;
+            cur[2] = cur[2] * 0.58 + (prev[2] + next[2]) * 0.21;
+          }
+        }
+      }
+      // Final strict ground & solid guarantee pass
+      for (let i = 1; i < NSEG; i++) {
+        resolveStringNode(pts[i], i >= 2 && i <= NSEG - 2);
+      }
+
+      for (let i = 1; i <= NSEG; i++) {
+        const t = i / NSEG;
+        const p0 = pts[i - 1], p1 = pts[i];
+        const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
         const slen = Math.hypot(dx, dy, dz) || 0.001;
         const horiz = Math.hypot(dx, dz) || 0.0001;
         const yaw = Math.atan2(dx, dz);
@@ -2902,12 +3024,11 @@
         }
         drawWorldMesh(
           PREFABS.tether_seg,
-          mat4TRS((px + nx) * 0.5, (py + ny) * 0.5, (pz + nz) * 0.5, yaw, pitch, 0, thick, thick, slen * 1.08),
+          mat4TRS((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5, (p0[2] + p1[2]) * 0.5, yaw, pitch, 0, thick, thick, slen * 1.08),
           col,
           1.0,
           unlitAmt
         );
-        px = nx; py = ny; pz = nz;
       }
     }
 
