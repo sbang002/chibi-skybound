@@ -159,7 +159,7 @@
         <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300">Tethered 3D Co-op Puzzle Platformer</div>
         <h1 class="text-3xl font-extrabold tracking-tight text-white">Chibi Skybound Co-op</h1>
         <p class="text-xs text-slate-300" style="margin:6px 0 0; line-height:1.45;">
-          Bound by a magical <b class="text-rose-400">Red String</b>: <b class="text-pink-300">Girl</b> slingshot-dashes &amp; shatters crystals (<b class="text-white">F</b>), <b class="text-sky-300">Boy</b> anchor-slams boulders &amp; shields hazards (<b class="text-white">F</b>). Push Crates, ride Wind Fans, sync Portals &amp; reunite at Shared Hubs!
+          Start in <b class="text-amber-300">two different biomes</b> bound by a magical <b class="text-rose-400">Red String</b>: <b class="text-pink-300">Girl</b> slingshot-dashes &amp; shatters crystals (<b class="text-white">F</b>), <b class="text-sky-300">Boy</b> anchor-slams boulders &amp; shields hazards (<b class="text-white">F</b>). Conquer <b>12 Sectors</b> (~20+ min) and converge into one shared biome at the Summit!
         </p>
       </div>
 
@@ -167,7 +167,7 @@
       <div class="flex flex-wrap items-center justify-center gap-1.5">
         <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-pink-300 border border-white/10">&#9889; F: Dash / Anchor Slam</span>
         <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 border border-white/10">&#128279; G: String Rescue</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-rose-300 border border-white/10">&#9829; 3 Hearts &middot; 4 Multi-Tier Stages</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-rose-300 border border-white/10">&#9829; 5 Hearts &middot; 12 Sectors &middot; 3 Hubs</span>
       </div>
 
       <!-- Mode Picker -->
@@ -177,44 +177,44 @@
         <button id="title-mode-online" class="hud-btn" type="button">Online 2P</button>
       </div>
 
-      <!-- Biome Picker Grid (Unique Signature Mechanics) -->
+      <!-- Dual-Biome Convergence Chapter Grid -->
       <div id="title-biomes" class="grid grid-cols-2 gap-2">
         <button class="biome-card active" data-title-level="0" type="button">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-bold text-white">1. Forest</span>
+            <span class="text-xs font-bold text-white">1. Forest &#8644; Desert</span>
             <span class="rank-badge" data-rank-badge="0">—</span>
           </div>
-          <div class="text-[11px] text-emerald-300 font-semibold" style="margin-top:2px;">Crates, Fans &amp; Toggle Hub</div>
-          <div class="text-[11px] text-slate-300">2:15 &middot; 12/18 &#9733;</div>
+          <div class="text-[11px] text-emerald-300 font-semibold" style="margin-top:2px;">Converge &rarr; Forest Oasis</div>
+          <div class="text-[11px] text-slate-300">12 Sectors &middot; 30:00</div>
         </button>
         <button class="biome-card" data-title-level="1" type="button">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-bold text-white">2. Desert</span>
+            <span class="text-xs font-bold text-white">2. Arctic &#8644; Ocean</span>
             <span class="rank-badge" data-rank-badge="1">—</span>
           </div>
-          <div class="text-[11px] text-amber-300 font-semibold" style="margin-top:2px;">Wind Gusts &amp; Warp Portals</div>
-          <div class="text-[11px] text-slate-300">2:15 &middot; 13/19 &#9733;</div>
+          <div class="text-[11px] text-sky-300 font-semibold" style="margin-top:2px;">Converge &rarr; Coral Reef</div>
+          <div class="text-[11px] text-slate-300">12 Sectors &middot; 30:00</div>
         </button>
         <button class="biome-card" data-title-level="2" type="button">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-bold text-white">3. Arctic</span>
+            <span class="text-xs font-bold text-white">3. Desert &#8644; Arctic</span>
             <span class="rank-badge" data-rank-badge="2">—</span>
           </div>
-          <div class="text-[11px] text-sky-300 font-semibold" style="margin-top:2px;">Ice Crates &amp; Frost Fans</div>
-          <div class="text-[11px] text-slate-300">2:15 &middot; 13/19 &#9733;</div>
+          <div class="text-[11px] text-amber-300 font-semibold" style="margin-top:2px;">Converge &rarr; Aurora Frost</div>
+          <div class="text-[11px] text-slate-300">12 Sectors &middot; 29:00</div>
         </button>
         <button class="biome-card" data-title-level="3" type="button">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-bold text-white">4. Ocean</span>
+            <span class="text-xs font-bold text-white">4. Forest &#8644; Ocean</span>
             <span class="rank-badge" data-rank-badge="3">—</span>
           </div>
-          <div class="text-[11px] text-pink-300 font-semibold" style="margin-top:2px;">Grand Finale Atoll Hub</div>
-          <div class="text-[11px] text-slate-300">2:25 &middot; 14/20 &#9733;</div>
+          <div class="text-[11px] text-pink-300 font-semibold" style="margin-top:2px;">Converge &rarr; Sunlit Sky</div>
+          <div class="text-[11px] text-slate-300">12 Sectors &middot; 28:00</div>
         </button>
       </div>
 
       <button id="btn-start-game" class="w-full py-3 rounded-2xl font-extrabold text-sm bg-amber-400 text-slate-950 cursor-pointer shadow-md" type="button">
-        Start Run &rarr;
+        Start 12-Sector Expedition &rarr;
       </button>
     </div>
   </div>
@@ -224,43 +224,46 @@
     <!-- Left: Biomes, Hearts, Star Quota, Countdown Timer -->
     <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center gap-2.5">
       <div class="flex items-center gap-1">
-        <button class="hud-btn active" data-level="0">1. Forest</button>
-        <button class="hud-btn" data-level="1">2. Desert</button>
-        <button class="hud-btn" data-level="2">3. Arctic</button>
-        <button class="hud-btn" data-level="3">4. Ocean</button>
+        <button class="hud-btn active" data-level="0">1. Forest&#8644;Desert</button>
+        <button class="hud-btn" data-level="1">2. Arctic&#8644;Ocean</button>
+        <button class="hud-btn" data-level="2">3. Desert&#8644;Arctic</button>
+        <button class="hud-btn" data-level="3">4. Forest&#8644;Ocean</button>
       </div>
       <div class="h-4 w-px bg-white/15"></div>
-      <div id="hud-hearts" class="flex items-center gap-1 text-base leading-none font-bold text-rose-400" title="Shared Team Hearts (Falls & Bumpers cost 1 heart)">
-        &#9829;&#9829;&#9829;
+      <div id="hud-hearts" class="flex items-center gap-1 text-base leading-none font-bold text-rose-400" title="Shared Team Hearts (Refilled at Convergence Hubs)">
+        &#9829;&#9829;&#9829;&#9829;&#9829;
       </div>
       <div class="h-4 w-px bg-white/15"></div>
       <div class="flex items-center gap-1.5" title="Collect enough stars to unlock the Summit Goal Pads">
         <span class="text-amber-400 text-base leading-none">&#9733;</span>
-        <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 16</span>
-        <span id="hud-star-req" class="text-[11px] font-bold text-slate-400">(10 req)</span>
+        <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 100</span>
+        <span id="hud-star-req" class="text-[11px] font-bold text-slate-400">(62 req)</span>
       </div>
       <div class="h-4 w-px bg-white/15"></div>
-      <span id="hud-time" class="font-mono font-bold text-xs text-slate-100 tabular-nums" title="Countdown Timer">1:50.0</span>
+      <span id="hud-time" class="font-mono font-bold text-xs text-slate-100 tabular-nums" title="Countdown Timer">30:00.0</span>
     </div>
 
     <!-- Right: Active Character, Co-op Mode, 3D Controls -->
     <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center gap-1.5">
       <button id="btn-char-girl" class="hud-btn active-pink" title="Girl — Spark Mover: F = Slingshot Dash (Tab / C)">Girl &#9889;</button>
-      <button id="btn-char-boy" class="hud-btn" title="Boy — Heavy Anchor: F = Anchor Stance (Tab / C)">Boy &#9875;</button>
+      <button id="btn-char-boy" class="hud-btn" title="Boy — Heavy Anchor: F = Anchor Slam (Tab / C)">Boy &#9875;</button>
       <button id="btn-coop" class="hud-btn" title="Toggle Solo-Swap vs 2P Local Co-op">Solo Swap</button>
       <button id="btn-online" class="hud-btn" title="Play Online 2-Player Co-op across two PCs/phones">Online 2P</button>
       <div class="h-4 w-px bg-white/15 mx-0.5"></div>
       <button id="btn-shading" class="hud-btn active-sky" title="Toggle Unlit Albedo vs 3-Point Lit (L)">Unlit</button>
       <button id="btn-outline" class="hud-btn active-sky" title="Toggle Ink Outline (O)">Ink</button>
       <button id="btn-sound" class="hud-btn active-sky" title="Toggle SFX (M)">SFX</button>
-      <button id="btn-reset" class="hud-btn" title="Restart biome (R)">Restart</button>
+      <button id="btn-reset" class="hud-btn" title="Restart chapter (R)">Restart</button>
       <button id="btn-title" class="hud-btn" title="Return to Title Screen">Menu</button>
     </div>
   </div>
 
-  <!-- Live Red String, Role Abilities & Biome Event Strip -->
+  <!-- Live Sector Convergence, Red String, Role Abilities & Biome Event Strip -->
   <div id="coop-banner" class="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 px-2">
     <div class="flex flex-wrap items-center justify-center gap-1.5">
+      <div id="hud-sector" class="glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-slate-100 whitespace-nowrap">
+        S1/12 &middot; &#127794;Forest &#8644; &#127964;Desert &rarr; &#127794;Forest (0%)
+      </div>
       <div id="hud-tether" class="glass-pill rounded-full px-3 py-1 text-[11px] font-mono font-bold text-rose-300 whitespace-nowrap">
         Red String 12.0m &middot; TIED
       </div>
@@ -271,11 +274,11 @@
         G: &#128279; Rescue Ready
       </div>
       <div id="hud-event" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap danger-pulse">
-        &#127786; SOLAR WIND!
+        &#127786; DESERT WIND!
       </div>
     </div>
     <div id="coop-hint" class="glass-pill rounded-full px-4 py-1 text-[11px] font-semibold text-slate-200 text-center whitespace-nowrap">
-      Slice floating Resonance Crystals with your Red String!
+      Start in two different biomes and converge across 12 Sectors!
     </div>
   </div>
 
@@ -312,13 +315,13 @@
   <!-- Course Failed / Lose Overlay -->
   <div id="lose-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-md">
     <div class="glass-pill animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-4 border-rose-400/40">
-      <div class="text-xs font-bold uppercase tracking-widest text-rose-400">Run Failed</div>
+      <div class="text-xs font-bold uppercase tracking-widest text-rose-400">Expedition Paused</div>
       <h2 id="lose-title" class="text-2xl font-extrabold text-white">Out of Hearts!</h2>
-      <p id="lose-reason" class="text-xs text-slate-300">Dodge sweeping bumpers, keep moving on crumbling ledges, and beat the clock!</p>
+      <p id="lose-reason" class="text-xs text-slate-300">Resume from your latest Sector Checkpoint or restart the chapter!</p>
       <div class="grid grid-cols-3 gap-2 py-2.5 px-3 bg-white/5 rounded-xl border border-white/10">
         <div>
           <div class="text-[11px] text-slate-400 uppercase">Stars</div>
-          <div id="lose-stars" class="text-base font-mono font-bold text-amber-300">0 / 16</div>
+          <div id="lose-stars" class="text-base font-mono font-bold text-amber-300">0 / 100</div>
         </div>
         <div>
           <div class="text-[11px] text-slate-400 uppercase">Time Left</div>
@@ -326,12 +329,15 @@
         </div>
         <div>
           <div class="text-[11px] text-slate-400 uppercase">Hearts</div>
-          <div id="lose-hearts" class="text-base font-mono font-bold text-rose-400">0 / 3</div>
+          <div id="lose-hearts" class="text-base font-mono font-bold text-rose-400">0 / 5</div>
         </div>
       </div>
-      <div class="flex gap-2">
-        <button id="btn-lose-title" class="flex-1 py-2.5 rounded-xl font-bold text-xs bg-white/10 text-white border border-white/15 cursor-pointer">Title</button>
-        <button id="btn-lose-retry" class="flex-1 py-2.5 rounded-xl font-extrabold text-xs bg-rose-500 text-white cursor-pointer">Try Again (R)</button>
+      <div class="space-y-2">
+        <button id="btn-lose-checkpoint" class="w-full py-2.5 rounded-xl font-extrabold text-xs bg-amber-400 text-slate-950 cursor-pointer">Resume Sector Checkpoint (-45s)</button>
+        <div class="flex gap-2">
+          <button id="btn-lose-title" class="flex-1 py-2 rounded-xl font-bold text-xs bg-white/10 text-white border border-white/15 cursor-pointer">Title</button>
+          <button id="btn-lose-retry" class="flex-1 py-2 rounded-xl font-extrabold text-xs bg-rose-500 text-white cursor-pointer">Restart Chapter (R)</button>
+        </div>
       </div>
     </div>
   </div>
