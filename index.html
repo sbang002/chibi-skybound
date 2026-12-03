@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chibi Skybound Co-op — 4 Biomes &amp; 20 Prefabs</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      user-select: none; -webkit-user-select: none; background: #4fa8e8;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .hidden { display: none !important; }
+    #game-wrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+    #glcanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    #glcanvas:active { cursor: grabbing; }
+
+    /* Zero-dependency layout & utility rules (replaces blocking Tailwind CDN JIT) */
+    .absolute { position: absolute; }
+    .relative { position: relative; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .top-3 { top: 12px; } .left-3 { left: 12px; } .right-3 { right: 12px; }
+    .top-16 { top: 64px; } .top-28 { top: 112px; } .bottom-3 { bottom: 12px; }
+    .bottom-5 { bottom: 20px; } .left-5 { left: 20px; } .right-5 { right: 20px; }
+    .left-1\/2 { left: 50%; } .-translate-x-1\/2 { transform: translateX(-50%); }
+    .z-20 { z-index: 20; } .z-30 { z-index: 30; } .z-40 { z-index: 40; }
+    .flex { display: flex; } .flex-col { flex-direction: column; } .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; } .items-center { align-items: center; } .items-start { align-items: flex-start; }
+    .items-end { align-items: flex-end; } .justify-center { justify-content: center; } .justify-between { justify-content: space-between; }
+    .gap-1 { gap: 4px; } .gap-1\.5 { gap: 6px; } .gap-2 { gap: 8px; } .gap-2\.5 { gap: 10px; } .gap-3 { gap: 12px; } .gap-6 { gap: 24px; }
+    .space-y-2 > * + * { margin-top: 8px; } .space-y-4 > * + * { margin-top: 16px; }
+    .w-full { width: 100%; } .max-w-sm { max-width: 384px; } .max-w-xl { max-width: 576px; }
+    .w-px { width: 1px; } .h-4 { height: 16px; } .mx-0\.5 { margin-left: 2px; margin-right: 2px; }
+    .w-28 { width: 112px; } .h-28 { height: 112px; } .w-11 { width: 44px; } .h-11 { height: 44px; }
+    .p-4 { padding: 16px; } .p-6 { padding: 24px; } .px-2 { padding-left: 8px; padding-right: 8px; }
+    .px-3 { padding-left: 12px; padding-right: 12px; } .px-4 { padding-left: 16px; padding-right: 16px; }
+    .px-7 { padding-left: 28px; padding-right: 28px; } .py-1\.5 { padding-top: 6px; padding-bottom: 6px; }
+    .py-2 { padding-top: 8px; padding-bottom: 8px; } .py-2\.5 { padding-top: 10px; padding-bottom: 10px; }
+    .py-5 { padding-top: 20px; padding-bottom: 20px; }
+    .rounded-xl { border-radius: 12px; } .rounded-2xl { border-radius: 16px; }
+    .rounded-3xl { border-radius: 24px; } .rounded-full { border-radius: 9999px; }
+    .text-center { text-align: center; } .whitespace-nowrap { white-space: nowrap; }
+    .text-\[11px\] { font-size: 11px; } .text-xs { font-size: 12px; } .text-base { font-size: 16px; }
+    .text-lg { font-size: 18px; } .text-2xl { font-size: 24px; margin: 0; }
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .font-semibold { font-weight: 600; } .font-bold { font-weight: 700; } .font-extrabold { font-weight: 800; }
+    .uppercase { text-transform: uppercase; } .tracking-tight { letter-spacing: -0.02em; }
+    .tracking-wide { letter-spacing: 0.025em; } .tracking-widest { letter-spacing: 0.1em; }
+    .leading-none { line-height: 1; } .opacity-0 { opacity: 0; } .cursor-pointer { cursor: pointer; }
+    .pointer-events-none { pointer-events: none; } .pointer-events-auto { pointer-events: auto; }
+    .transition-opacity { transition: opacity 300ms ease; } .transition-all { transition: all 300ms ease; }
+    .text-white { color: #ffffff; } .text-slate-100 { color: #f1f5f9; } .text-slate-200 { color: #e2e8f0; }
+    .text-slate-300 { color: #cbd5e1; } .text-slate-400 { color: #94a3b8; } .text-slate-950 { color: #020617; }
+    .text-amber-300 { color: #fcd34d; } .text-amber-400 { color: #fbbf24; }
+    .text-sky-300 { color: #7dd3fc; } .text-pink-300 { color: #f9a8d4; } .text-emerald-300 { color: #6ee7b7; }
+    .bg-slate-900\/75 { background: rgba(15, 23, 42, 0.75); } .bg-slate-950\/40 { background: rgba(2, 6, 23, 0.40); }
+    .bg-slate-900\/55 { background: rgba(15, 23, 42, 0.55); } .bg-white\/5 { background: rgba(255, 255, 255, 0.05); }
+    .bg-white\/10 { background: rgba(255, 255, 255, 0.10); } .bg-white\/15 { background: rgba(255, 255, 255, 0.15); }
+    .bg-white\/85 { background: rgba(255, 255, 255, 0.85); } .bg-amber-400 { background: #fbbf24; border: none; }
+    .bg-amber-400:hover { background: #fcd34d; }
+    .border { border-width: 1px; border-style: solid; } .border-2 { border-width: 2px; border-style: solid; }
+    .border-white\/10 { border-color: rgba(255, 255, 255, 0.10); } .border-white\/15 { border-color: rgba(255, 255, 255, 0.15); }
+    .border-white\/25 { border-color: rgba(255, 255, 255, 0.25); }
+    .backdrop-blur-md { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .shadow-md { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25); }
+
+    .glass-pill {
+      background: rgba(15, 22, 36, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.28);
+    }
+    .hud-btn {
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0; cursor: pointer; transition: all 140ms ease; white-space: nowrap;
+    }
+    .hud-btn:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+    .hud-btn.active { background: #f59e0b; color: #111827; border-color: #fbbf24; box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35); }
+    .hud-btn.active-sky { background: #38bdf8; color: #082f49; border-color: #7dd3fc; }
+    .hud-btn.active-pink { background: #fb7185; color: #ffffff; border-color: #fda4af; }
+    .hud-btn.active-emerald { background: #34d399; color: #064e3b; border-color: #6ee7b7; }
+
+    .touch-zone { display: none; }
+    @media (pointer: coarse) {
+      .touch-zone { display: flex; }
+      #controls-hint { display: none; }
+    }
+    .touch-btn {
+      width: 60px; height: 60px; border-radius: 999px; background: rgba(15, 22, 36, 0.72);
+      border: 2px solid rgba(255, 255, 255, 0.32); color: #fff; font-weight: 700; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; touch-action: none;
+    }
+    .touch-btn:active { transform: scale(0.92); background: rgba(245, 158, 11, 0.9); color: #111827; }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.9) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop { animation: popIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  </style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="glcanvas"></canvas>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-900/75 backdrop-blur-md text-white transition-opacity duration-300">
+    <div class="glass-pill rounded-2xl px-7 py-5 text-center space-y-2">
+      <div class="text-lg font-bold tracking-tight">Loading Chibi Skybound Co-op...</div>
+      <div id="loading-sub" class="text-xs text-slate-300">Unpacking 44-bone rigs, 6 animations &amp; 20 level prefabs</div>
+    </div>
+  </div>
+
+  <!-- Top HUD Bar -->
+  <div id="hud-top" class="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2">
+    <!-- Left: Biomes, Stars, Timer -->
+    <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center gap-2.5">
+      <div class="flex items-center gap-1">
+        <button class="hud-btn active" data-level="0">1. Forest</button>
+        <button class="hud-btn" data-level="1">2. Desert</button>
+        <button class="hud-btn" data-level="2">3. Arctic</button>
+        <button class="hud-btn" data-level="3">4. Ocean</button>
+      </div>
+      <div class="h-4 w-px bg-white/15"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="text-amber-400 text-base leading-none">&#9733;</span>
+        <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 12</span>
+      </div>
+      <div class="h-4 w-px bg-white/15"></div>
+      <span id="hud-time" class="font-mono font-bold text-xs text-slate-200 tabular-nums">0:00.0</span>
+    </div>
+
+    <!-- Right: Active Character, Co-op Mode, 3D Controls -->
+    <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center gap-1.5">
+      <button id="btn-char-girl" class="hud-btn active-pink" title="Control Girl (Tab / C)">Girl (L)</button>
+      <button id="btn-char-boy" class="hud-btn" title="Control Boy (Tab / C)">Boy (R)</button>
+      <button id="btn-coop" class="hud-btn" title="Toggle Solo-Swap vs 2P Local Co-op">Solo Swap</button>
+      <button id="btn-online" class="hud-btn" title="Play Online 2-Player Co-op across two PCs/phones">Online 2P</button>
+      <div class="h-4 w-px bg-white/15 mx-0.5"></div>
+      <button id="btn-shading" class="hud-btn active-sky" title="Toggle Unlit Albedo vs 3-Point Lit (L)">Unlit</button>
+      <button id="btn-outline" class="hud-btn active-sky" title="Toggle Ink Outline (O)">Ink</button>
+      <button id="btn-sound" class="hud-btn active-sky" title="Toggle SFX (M)">SFX</button>
+      <button id="btn-reset" class="hud-btn" title="Respawn active character (R)">Reset</button>
+    </div>
+  </div>
+
+  <!-- Co-op Objective & Link Status Pill -->
+  <div id="coop-banner" class="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-20 max-w-xl px-2">
+    <div id="coop-hint" class="glass-pill rounded-full px-4 py-1.5 text-xs font-semibold text-slate-100 text-center whitespace-nowrap">
+      Co-op: Help each other cross! Press Tab to switch Girl &amp; Boy.
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" class="pointer-events-none absolute top-28 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-300">
+    <div id="toast-text" class="glass-pill rounded-full px-4 py-1.5 text-xs font-bold tracking-wide text-amber-300"></div>
+  </div>
+
+  
+  <!-- Online 2P WebRTC Co-op Modal -->
+  <div id="online-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md">
+    <div class="glass-pill animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-4">
+      <div class="text-xs font-bold uppercase tracking-widest text-sky-300">WebRTC Peer-to-Peer Co-op</div>
+      <h2 class="text-2xl font-extrabold text-white">Online 2-Player Room</h2>
+      <p id="online-status" class="text-xs text-slate-300">Host a room as Girl (Left) or join a friend's room as Boy (Right).</p>
+      <div id="online-room-box" class="hidden space-y-2 p-4 bg-white/5 rounded-xl border border-white/10">
+        <div class="text-[11px] text-slate-400 uppercase">Room Code</div>
+        <div id="online-code-display" class="text-2xl font-mono font-extrabold text-amber-300 tracking-widest">----</div>
+        <button id="btn-copy-link" class="hud-btn active-sky w-full py-2">Copy Shareable Invite Link</button>
+      </div>
+      <div id="online-actions" class="space-y-2">
+        <button id="btn-host-room" class="w-full py-2.5 rounded-xl font-bold text-xs bg-amber-400 text-slate-950 cursor-pointer">Host Room (Play as Girl)</button>
+        <div class="flex gap-2">
+          <input id="join-code-input" type="text" maxlength="6" placeholder="Room code (e.g. AB12)" style="flex:1;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-family:monospace;font-size:13px;text-transform:uppercase;outline:none;" />
+          <button id="btn-join-room" class="hud-btn active-emerald px-4">Join (Boy)</button>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-leave-room" class="hidden flex-1 py-2 rounded-xl font-bold text-xs bg-white/10 text-pink-300 border border-white/15 cursor-pointer">Disconnect</button>
+        <button id="btn-close-online" class="flex-1 py-2 rounded-xl font-bold text-xs bg-white/10 text-white border border-white/15 cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Course Clear Overlay -->
+  <div id="win-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-[2px]">
+    <div class="glass-pill animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-4">
+      <div class="text-xs font-bold uppercase tracking-widest text-emerald-300">Teamwork Victory!</div>
+      <h2 id="win-title" class="text-2xl font-extrabold text-white">Biome Cleared!</h2>
+      <p class="text-xs text-slate-300">Girl &amp; Boy both reached the summit pads together!</p>
+      <div class="flex justify-center gap-6 py-2 bg-white/5 rounded-xl border border-white/10">
+        <div>
+          <div class="text-[11px] text-slate-400 uppercase">Stars</div>
+          <div id="win-stars" class="text-lg font-mono font-bold text-amber-300">12 / 12</div>
+        </div>
+        <div class="w-px bg-white/15"></div>
+        <div>
+          <div class="text-[11px] text-slate-400 uppercase">Time</div>
+          <div id="win-time" class="text-lg font-mono font-bold text-sky-300">0:42.0</div>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-replay" class="flex-1 py-2.5 rounded-xl font-bold text-xs bg-white/10 hover:bg-white/20 text-white border border-white/15 cursor-pointer">Replay</button>
+        <button id="btn-next-course" class="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer">Next Biome &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Controls Hint (Desktop) -->
+  <div id="controls-hint" class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20">
+    <div id="controls-hint-text" class="glass-pill rounded-full px-4 py-1.5 text-[11px] text-slate-200 flex items-center gap-3 whitespace-nowrap">
+      <span><b class="text-amber-300">WASD</b> Move</span>
+      <span><b class="text-amber-300">Space</b> 2x Jump</span>
+      <span><b class="text-amber-300">Shift</b> Run</span>
+      <span><b class="text-pink-300">Tab</b> Switch Girl/Boy</span>
+      <span><b class="text-amber-300">Drag / Q·E</b> Camera</span>
+      <span><b class="text-amber-300">F</b> Emote</span>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Controls -->
+  <div class="touch-zone absolute bottom-5 left-5 right-5 z-20 items-end justify-between pointer-events-none">
+    <div id="joy-base" class="pointer-events-auto relative w-28 h-28 rounded-full bg-slate-900/55 border-2 border-white/25 flex items-center justify-center" style="touch-action:none;">
+      <div id="joy-knob" class="w-11 h-11 rounded-full bg-white/85 shadow-md"></div>
+    </div>
+    <div class="pointer-events-auto flex items-center gap-2.5">
+      <button id="touch-swap" class="touch-btn" style="background:rgba(251,113,133,0.82);">SWAP</button>
+      <button id="touch-dash" class="touch-btn">RUN</button>
+      <button id="touch-jump" class="touch-btn" style="width:70px;height:70px;background:rgba(245,158,11,0.88);color:#111827;">JUMP</button>
+    </div>
+  </div>
+</div>
+
+  <script src="game.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,2233 @@
+(async function() {
+  const canvas = document.getElementById("glcanvas");
+  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" })
+          || canvas.getContext("webgl", { antialias: true, alpha: false });
+  if (!gl) {
+    document.getElementById("loading-sub").textContent = "WebGL is not available in this browser.";
+    return;
+  }
+
+  const isWebGL2 = (typeof WebGL2RenderingContext !== "undefined") && (gl instanceof WebGL2RenderingContext);
+  const anisoExt = gl.getExtension("EXT_texture_filter_anisotropic")
+                || gl.getExtension("MOZ_EXT_texture_filter_anisotropic")
+                || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
+  const maxAniso = anisoExt ? Math.min(16, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+  const texInternalFmt = isWebGL2 ? gl.SRGB8_ALPHA8 : gl.RGBA;
+
+  // =========================================================================
+  // 1. MATRIX MATH
+  // =========================================================================
+  function mat4Perspective(fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+  function mat4LookAt(eye, center, up) {
+    let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+    let zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
+    let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+    let xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xy /= xl; xz /= xl;
+    let yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+      -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+      -(zx*eye[0]+zy*eye[1]+zz*eye[2]),
+      1
+    ]);
+  }
+  function mat4TRS(tx, ty, tz, yaw, pitch, roll, sx, sy, sz) {
+    const cy = Math.cos(yaw), syw = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const r00 = cy * cr + syw * sp * sr;
+    const r01 = -cy * sr + syw * sp * cr;
+    const r02 = syw * cp;
+    const r10 = cp * sr;
+    const r11 = cp * cr;
+    const r12 = -sp;
+    const r20 = -syw * cr + cy * sp * sr;
+    const r21 = syw * sr + cy * sp * cr;
+    const r22 = cy * cp;
+    return new Float32Array([
+      r00 * sx, r10 * sx, r20 * sx, 0,
+      r01 * sy, r11 * sy, r21 * sy, 0,
+      r02 * sz, r12 * sz, r22 * sz, 0,
+      tx, ty, tz, 1
+    ]);
+  }
+  function mat4Mul(a, b, out) {
+    out = out || new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c*4], b1 = b[c*4+1], b2 = b[c*4+2], b3 = b[c*4+3];
+      out[c*4]   = a[0]*b0 + a[4]*b1 + a[8]*b2  + a[12]*b3;
+      out[c*4+1] = a[1]*b0 + a[5]*b1 + a[9]*b2  + a[13]*b3;
+      out[c*4+2] = a[2]*b0 + a[6]*b1 + a[10]*b2 + a[14]*b3;
+      out[c*4+3] = a[3]*b0 + a[7]*b1 + a[11]*b2 + a[15]*b3;
+    }
+    return out;
+  }
+  function mat4FromTRSQuat(t, q, s) {
+    const x = q[0], y = q[1], z = q[2], w = q[3];
+    const x2 = x + x, y2 = y + y, z2 = z + z;
+    const xx = x * x2, xy = x * y2, xz = x * z2;
+    const yy = y * y2, yz = y * z2, zz = z * z2;
+    const wx = w * x2, wy = w * y2, wz = w * z2;
+    const sx = s[0], sy = s[1], sz = s[2];
+    return new Float32Array([
+      (1 - (yy + zz)) * sx, (xy + wz) * sx,       (xz - wy) * sx,       0,
+      (xy - wz) * sy,       (1 - (xx + zz)) * sy, (yz + wx) * sy,       0,
+      (xz + wy) * sz,       (yz - wx) * sz,       (1 - (xx + yy)) * sz, 0,
+      t[0],                 t[1],                 t[2],                 1
+    ]);
+  }
+
+  // =========================================================================
+  // 2. SHADERS: BIOME SKY DOME + 44-BONE CHIBI RENDERER + BIOME WORLD SHADER
+  // =========================================================================
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function createProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  // --- A. Biome Sky Backdrop Shader ---
+  const skyProg = createProgram(
+    `attribute vec2 aPos;
+     varying vec2 vUv;
+     void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.9999, 1.0); }`,
+    `precision highp float;
+     varying vec2 vUv;
+     uniform float uPitch;
+     uniform float uYaw;
+     uniform vec3 uSkyBot;
+     uniform vec3 uSkyMid;
+     uniform vec3 uSkyTop;
+     uniform vec3 uSunCol;
+     void main() {
+       float h = clamp(vUv.y - uPitch * 0.42, 0.0, 1.0);
+       vec3 col = mix(uSkyBot, uSkyMid, smoothstep(0.0, 0.45, h));
+       col = mix(col, uSkyTop, smoothstep(0.35, 1.0, h));
+       float sunX = fract((uYaw / 6.283185) + 0.14);
+       float dx = abs(vUv.x - sunX);
+       dx = min(dx, 1.0 - dx);
+       float sunDist = length(vec2(dx * 1.6, h - 0.72));
+       col += uSunCol * smoothstep(0.36, 0.0, sunDist) * 0.36;
+       col += (uSunCol * 0.6 + vec3(0.4)) * smoothstep(0.055, 0.024, sunDist) * 0.85;
+       col = mix(uSkyBot * 1.05, col, smoothstep(0.0, 0.14, vUv.y));
+       gl_FragColor = vec4(col, 1.0);
+     }`
+  );
+  const skyQuadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+
+  // --- B. Chibi Character Shader (44-Bone GPU Skinning + Exact Unlit/Lit + Ink Outline) ---
+  const chibiProg = createProgram(
+    `attribute vec3 aPos;
+     attribute vec3 aNrm;
+     attribute vec2 aUv;
+     attribute float aOw;
+     attribute vec4 aBIdx;
+     attribute vec4 aBWgt;
+     uniform mat4 uProj;
+     uniform mat4 uView;
+     uniform mat4 uModel;
+     uniform mat4 uBones[44];
+     uniform float uOutline;
+     varying vec3 vNrm;
+     varying vec3 vWorldPos;
+     varying vec2 vUv;
+     void main() {
+       mat4 skin = uBones[int(aBIdx.x)] * aBWgt.x
+                 + uBones[int(aBIdx.y)] * aBWgt.y
+                 + uBones[int(aBIdx.z)] * aBWgt.z
+                 + uBones[int(aBIdx.w)] * aBWgt.w;
+       vec4 sp = skin * vec4(aPos, 1.0);
+       vec3 sn = normalize(mat3(skin) * aNrm);
+       float off = uOutline > 0.0 ? (aOw > 0.5 ? uOutline : -0.005) : 0.0;
+       vec4 wp = uModel * vec4(sp.xyz + sn * off, 1.0);
+       vWorldPos = wp.xyz;
+       vNrm = normalize(mat3(uModel) * sn);
+       vUv = aUv;
+       gl_Position = uProj * uView * wp;
+     }`,
+    `precision highp float;
+     varying vec3 vNrm;
+     varying vec3 vWorldPos;
+     varying vec2 vUv;
+     uniform sampler2D uTex;
+     uniform int uShading; // 0=lit, 2=solid(outline), 4=unlit_albedo
+     uniform int uTexLinear;
+     uniform vec3 uSolidColor;
+     uniform vec3 uCamPos;
+     vec3 srgbToLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
+     vec3 linearToSrgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
+     vec3 acesFilmic(vec3 x) {
+       const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+       return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+     }
+     void main() {
+       if (uShading == 2) { gl_FragColor = vec4(uSolidColor, 1.0); return; }
+       vec3 texRaw = texture2D(uTex, vUv).rgb;
+       if (uShading == 4) {
+         gl_FragColor = vec4((uTexLinear == 1) ? linearToSrgb(texRaw) : texRaw, 1.0);
+         return;
+       }
+       vec3 albedo = (uTexLinear == 1) ? texRaw : srgbToLinear(texRaw);
+       vec3 N = normalize(vNrm);
+       vec3 V = normalize(uCamPos - vWorldPos);
+       vec3 L1 = normalize(vec3(0.55, 0.72, 0.80));
+       vec3 L2 = normalize(vec3(-0.75, 0.40, 0.55));
+       vec3 L3 = normalize(vec3(0.0, 0.55, -0.90));
+       float hemi = 0.5 + 0.5 * N.y;
+       vec3 ambient = mix(vec3(0.28, 0.29, 0.32), vec3(0.42, 0.43, 0.45), hemi);
+       float d1 = max(dot(N, L1), 0.0) * 0.44;
+       float d2 = max(dot(N, L2), 0.0) * 0.19;
+       float d3 = max(dot(N, L3), 0.0) * 0.16;
+       vec3 H1 = normalize(L1 + V);
+       float spec = pow(max(dot(N, H1), 0.0), 32.0) * 0.045;
+       float fres = pow(1.0 - max(dot(N, V), 0.0), 3.5) * 0.03;
+       vec3 linCol = albedo * (ambient + d1 + d2 + d3) + vec3(spec + fres);
+       gl_FragColor = vec4(linearToSrgb(acesFilmic(linCol * 1.12)), 1.0);
+     }`
+  );
+  const cLoc = {
+    aPos: gl.getAttribLocation(chibiProg, "aPos"),
+    aNrm: gl.getAttribLocation(chibiProg, "aNrm"),
+    aUv: gl.getAttribLocation(chibiProg, "aUv"),
+    aOw: gl.getAttribLocation(chibiProg, "aOw"),
+    aBIdx: gl.getAttribLocation(chibiProg, "aBIdx"),
+    aBWgt: gl.getAttribLocation(chibiProg, "aBWgt"),
+    uProj: gl.getUniformLocation(chibiProg, "uProj"),
+    uView: gl.getUniformLocation(chibiProg, "uView"),
+    uModel: gl.getUniformLocation(chibiProg, "uModel"),
+    uBones: gl.getUniformLocation(chibiProg, "uBones[0]"),
+    uTex: gl.getUniformLocation(chibiProg, "uTex"),
+    uShading: gl.getUniformLocation(chibiProg, "uShading"),
+    uOutline: gl.getUniformLocation(chibiProg, "uOutline"),
+    uTexLinear: gl.getUniformLocation(chibiProg, "uTexLinear"),
+    uSolidColor: gl.getUniformLocation(chibiProg, "uSolidColor"),
+    uCamPos: gl.getUniformLocation(chibiProg, "uCamPos"),
+  };
+
+  // --- C. Stylized Biome World Shader ---
+  const worldProg = createProgram(
+    `attribute vec3 aPos;
+     attribute vec3 aNrm;
+     attribute vec3 aCol;
+     uniform mat4 uProj;
+     uniform mat4 uView;
+     uniform mat4 uModel;
+     varying vec3 vNrm;
+     varying vec3 vCol;
+     varying vec3 vWorldPos;
+     void main() {
+       vec4 wp = uModel * vec4(aPos, 1.0);
+       vWorldPos = wp.xyz;
+       vNrm = normalize(mat3(uModel) * aNrm);
+       vCol = aCol;
+       gl_Position = uProj * uView * wp;
+     }`,
+    `precision highp float;
+     varying vec3 vNrm;
+     varying vec3 vCol;
+     varying vec3 vWorldPos;
+     uniform vec3 uCamPos;
+     uniform vec3 uTint;
+     uniform vec3 uFogCol;
+     uniform float uAlpha;
+     uniform float uUnlit;
+     void main() {
+       vec3 base = vCol * uTint;
+       if (uUnlit > 0.5) {
+         gl_FragColor = vec4(base, uAlpha);
+         return;
+       }
+       vec3 N = normalize(vNrm);
+       vec3 V = normalize(uCamPos - vWorldPos);
+       vec3 L = normalize(vec3(0.45, 0.85, 0.35));
+       float diff = smoothstep(-0.25, 0.85, dot(N, L)) * 0.44;
+       float hemi = 0.5 + 0.5 * N.y;
+       vec3 amb = mix(vec3(0.50, 0.54, 0.64), vec3(0.76, 0.80, 0.84), hemi);
+       float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.14;
+       vec3 col = base * (amb + diff) + vec3(0.95, 0.98, 1.0) * rim;
+       float dist = length(uCamPos - vWorldPos);
+       float fog = smoothstep(60.0, 170.0, dist);
+       col = mix(col, uFogCol, fog * 0.85);
+       gl_FragColor = vec4(col, uAlpha);
+     }`
+  );
+  const wLoc = {
+    aPos: gl.getAttribLocation(worldProg, "aPos"),
+    aNrm: gl.getAttribLocation(worldProg, "aNrm"),
+    aCol: gl.getAttribLocation(worldProg, "aCol"),
+    uProj: gl.getUniformLocation(worldProg, "uProj"),
+    uView: gl.getUniformLocation(worldProg, "uView"),
+    uModel: gl.getUniformLocation(worldProg, "uModel"),
+    uCamPos: gl.getUniformLocation(worldProg, "uCamPos"),
+    uTint: gl.getUniformLocation(worldProg, "uTint"),
+    uFogCol: gl.getUniformLocation(worldProg, "uFogCol"),
+    uAlpha: gl.getUniformLocation(worldProg, "uAlpha"),
+    uUnlit: gl.getUniformLocation(worldProg, "uUnlit"),
+  };
+
+  // =========================================================================
+  // 3. UNPACK RIGGED & ANIMATED CHIBI CHARACTERS (2-BYTE ALIGNED)
+  // =========================================================================
+  async function fetchGunzip(url) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error("Failed to load " + url + " (" + resp.status + ")");
+    const ab = await new Response(resp.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    return new Uint8Array(ab);
+  }
+
+  async function loadChibiStatic(key, meta) {
+    const [raw, animRaw] = await Promise.all([
+      fetchGunzip(`assets/${key}.bin.gz`),
+      fetchGunzip(`assets/${key}_anims.json.gz`),
+    ]);
+    const vCount = meta.vCount, iCount = meta.iCount;
+    let off = 0;
+    const posQ = new Uint16Array(raw.buffer, off, vCount * 3); off += vCount * 6;
+    const uvQ  = new Uint16Array(raw.buffer, off, vCount * 2); off += vCount * 4;
+    const idx  = new Uint16Array(raw.buffer, off, iCount);     off += iCount * 2;
+    const nrmQ = new Int8Array(raw.buffer, off, vCount * 3);   off += vCount * 3;
+    const jQ   = new Uint8Array(raw.buffer, off, vCount * 4);  off += vCount * 4;
+    const wQ   = new Uint8Array(raw.buffer, off, vCount * 4);  off += vCount * 4;
+    const owQ  = new Uint8Array(raw.buffer, off, vCount);      off += vCount;
+
+    const pos  = new Float32Array(vCount * 3);
+    const nrm  = new Float32Array(vCount * 3);
+    const uv   = new Float32Array(vCount * 2);
+    const bIdx = new Float32Array(vCount * 4);
+    const bWgt = new Float32Array(vCount * 4);
+    const ow   = new Float32Array(vCount);
+    const [mx, my, mz] = meta.pMin;
+    const [sx, sy, sz] = meta.pScale;
+    const inv16 = 1.0 / 65535.0, inv7 = 1.0 / 127.0, inv8 = 1.0 / 255.0;
+    for (let i = 0; i < vCount; i++) {
+      const i3 = i * 3, i2 = i * 2, i4 = i * 4;
+      pos[i3]     = mx + posQ[i3]   * inv16 * sx;
+      pos[i3+1]   = my + posQ[i3+1] * inv16 * sy;
+      pos[i3+2]   = mz + posQ[i3+2] * inv16 * sz;
+      nrm[i3]     = nrmQ[i3]   * inv7;
+      nrm[i3+1]   = nrmQ[i3+1] * inv7;
+      nrm[i3+2]   = nrmQ[i3+2] * inv7;
+      uv[i2]      = uvQ[i2]    * inv16;
+      uv[i2+1]    = uvQ[i2+1]  * inv16;
+      bIdx[i4]    = jQ[i4];   bIdx[i4+1] = jQ[i4+1];
+      bIdx[i4+2]  = jQ[i4+2]; bIdx[i4+3] = jQ[i4+3];
+      bWgt[i4]    = wQ[i4]   * inv8; bWgt[i4+1] = wQ[i4+1] * inv8;
+      bWgt[i4+2]  = wQ[i4+2] * inv8; bWgt[i4+3] = wQ[i4+3] * inv8;
+      ow[i]       = owQ[i];
+    }
+
+    const bPos  = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bPos);  gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+    const bNrm  = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bNrm);  gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.STATIC_DRAW);
+    const bUv   = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bUv);   gl.bufferData(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW);
+    const bBIdx = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bBIdx); gl.bufferData(gl.ARRAY_BUFFER, bIdx, gl.STATIC_DRAW);
+    const bBWgt = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bBWgt); gl.bufferData(gl.ARRAY_BUFFER, bWgt, gl.STATIC_DRAW);
+    const bOw   = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bOw);   gl.bufferData(gl.ARRAY_BUFFER, ow, gl.STATIC_DRAW);
+    const bIdxE = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bIdxE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+
+    const anims = JSON.parse(new TextDecoder().decode(animRaw));
+    const skin = {
+      parents: meta.skin.parents,
+      restT: meta.skin.restT,
+      restR: meta.skin.restR,
+      restS: meta.skin.restS,
+      ibm: meta.skin.ibm.map((m) => new Float32Array(m)),
+    };
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, texInternalFmt, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([220, 210, 200, 255]));
+    const img = new Image();
+    img.onload = () => {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, texInternalFmt, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (anisoExt && maxAniso > 1) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+    };
+    img.src = `assets/${key}.webp`;
+
+    return { bPos, bNrm, bUv, bBIdx, bBWgt, bOw, bIdx: bIdxE, iCount, tex, skin, anims };
+  }
+
+  const metaResp = await fetch("assets/meta.json");
+  if (!metaResp.ok) throw new Error("Failed to load assets/meta.json");
+  const META = await metaResp.json();
+  const [girlMesh, boyMesh] = await Promise.all([
+    loadChibiStatic("girl", META.girl),
+    loadChibiStatic("boy", META.boy),
+  ]);
+  const chibiMeshes = { girl: girlMesh, boy: boyMesh };
+
+  // --- Skeletal Animation Evaluator (glTF 2.0 TRS + Quaternion + Cross-Fade) ---
+  const NUM_BONES = 44;
+  function sampleRigPose(mesh, clipName, timeSec) {
+    const skin = mesh.skin;
+    const T = skin.restT.map((v) => [v[0], v[1], v[2]]);
+    const R = skin.restR.map((v) => [v[0], v[1], v[2], v[3]]);
+    const S = skin.restS.map((v) => [v[0], v[1], v[2]]);
+    const clip = mesh.anims[clipName] || mesh.anims.Idle;
+    if (!clip) return { T, R, S };
+    let u = timeSec / clip.dur;
+    u = u - Math.floor(u);
+    const f = u * clip.n;
+    const f0 = Math.floor(f);
+    const f1 = Math.min(clip.n, f0 + 1);
+    const w = f - f0;
+    for (const k in clip.T) {
+      const a = clip.T[k], bi = +k;
+      T[bi][0] = a[f0*3]   * (1 - w) + a[f1*3]   * w;
+      T[bi][1] = a[f0*3+1] * (1 - w) + a[f1*3+1] * w;
+      T[bi][2] = a[f0*3+2] * (1 - w) + a[f1*3+2] * w;
+    }
+    for (const k in clip.S) {
+      const a = clip.S[k], bi = +k;
+      S[bi][0] = a[f0*3]   * (1 - w) + a[f1*3]   * w;
+      S[bi][1] = a[f0*3+1] * (1 - w) + a[f1*3+1] * w;
+      S[bi][2] = a[f0*3+2] * (1 - w) + a[f1*3+2] * w;
+    }
+    for (const k in clip.R) {
+      const a = clip.R[k], bi = +k;
+      let ax = a[f0*4], ay = a[f0*4+1], az = a[f0*4+2], aw = a[f0*4+3];
+      let bx = a[f1*4], by = a[f1*4+1], bz = a[f1*4+2], bw = a[f1*4+3];
+      if (ax*bx + ay*by + az*bz + aw*bw < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; }
+      let rx = ax*(1-w) + bx*w, ry = ay*(1-w) + by*w, rz = az*(1-w) + bz*w, rw = aw*(1-w) + bw*w;
+      const rl = Math.hypot(rx, ry, rz, rw) || 1;
+      R[bi][0] = rx/rl; R[bi][1] = ry/rl; R[bi][2] = rz/rl; R[bi][3] = rw/rl;
+    }
+    return { T, R, S };
+  }
+  function createAnimController(initialClip = "Idle") {
+    return { clip: initialClip, prevClip: initialClip, time: 0, prevTime: 0, blend: 1.0, blendDur: 0.14 };
+  }
+  function updateAnimController(ctrl, desiredClip, dt, speedScale = 1.0) {
+    if (desiredClip !== ctrl.clip) {
+      ctrl.prevClip = ctrl.clip;
+      ctrl.prevTime = ctrl.time;
+      ctrl.clip = desiredClip;
+      ctrl.time = 0;
+      ctrl.blend = 0.0;
+    }
+    ctrl.time += dt * speedScale;
+    ctrl.prevTime += dt;
+    if (ctrl.blend < 1.0) ctrl.blend = Math.min(1.0, ctrl.blend + dt / ctrl.blendDur);
+  }
+  const skinTmpWorld = new Array(NUM_BONES);
+  const skinTmpMat = new Float32Array(16);
+  function computeSkinMatrices(mesh, ctrl) {
+    const pose = sampleRigPose(mesh, ctrl.clip, ctrl.time);
+    if (ctrl.blend < 1.0 && ctrl.prevClip !== ctrl.clip) {
+      const prev = sampleRigPose(mesh, ctrl.prevClip, ctrl.prevTime);
+      const sm = ctrl.blend * ctrl.blend * (3 - 2 * ctrl.blend);
+      for (let i = 0; i < NUM_BONES; i++) {
+        for (let k = 0; k < 3; k++) {
+          pose.T[i][k] = prev.T[i][k] * (1 - sm) + pose.T[i][k] * sm;
+          pose.S[i][k] = prev.S[i][k] * (1 - sm) + pose.S[i][k] * sm;
+        }
+        let ax = prev.R[i][0], ay = prev.R[i][1], az = prev.R[i][2], aw = prev.R[i][3];
+        let bx = pose.R[i][0], by = pose.R[i][1], bz = pose.R[i][2], bw = pose.R[i][3];
+        if (ax*bx + ay*by + az*bz + aw*bw < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; }
+        let rx = ax*(1-sm) + bx*sm, ry = ay*(1-sm) + by*sm, rz = az*(1-sm) + bz*sm, rw = aw*(1-sm) + bw*sm;
+        const rl = Math.hypot(rx, ry, rz, rw) || 1;
+        pose.R[i][0] = rx/rl; pose.R[i][1] = ry/rl; pose.R[i][2] = rz/rl; pose.R[i][3] = rw/rl;
+      }
+    }
+    const out = new Float32Array(NUM_BONES * 16);
+    const parents = mesh.skin.parents;
+    const ibms = mesh.skin.ibm;
+    for (let i = 0; i < NUM_BONES; i++) {
+      const local = mat4FromTRSQuat(pose.T[i], pose.R[i], pose.S[i]);
+      const p = parents[i];
+      skinTmpWorld[i] = (p >= 0) ? mat4Mul(skinTmpWorld[p], local) : local;
+      mat4Mul(skinTmpWorld[i], ibms[i], skinTmpMat);
+      out.set(skinTmpMat, i * 16);
+    }
+    return out;
+  }
+
+  // =========================================================================
+  // 4. 20 DISTINCT 3D COURSE PREFABS (MODULAR MESH LIBRARY)
+  // =========================================================================
+  function createMeshBuilder() {
+    const pos = [], nrm = [], col = [], idx = [];
+    function pushTri(p0, p1, p2, c) {
+      const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
+      const vx = p2[0]-p0[0], vy = p2[1]-p0[1], vz = p2[2]-p0[2];
+      let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const base = pos.length / 3;
+      pos.push(...p0, ...p1, ...p2);
+      nrm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      col.push(...c, ...c, ...c);
+      idx.push(base, base + 1, base + 2);
+    }
+    function addQuad(p0, p1, p2, p3, c) { pushTri(p0, p1, p2, c); pushTri(p0, p2, p3, c); }
+    function addBox(cx, cy, cz, sx, sy, sz, cTop, cSide, cBot) {
+      const x0 = cx - sx/2, x1 = cx + sx/2, y0 = cy - sy/2, y1 = cy + sy/2, z0 = cz - sz/2, z1 = cz + sz/2;
+      cSide = cSide || cTop; cBot = cBot || cSide;
+      addQuad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0], cTop);
+      addQuad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1], cBot);
+      addQuad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1], cSide);
+      addQuad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0], cSide);
+      addQuad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1], cSide);
+      addQuad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0], cSide);
+    }
+    function addTaperedBox(cx, cy, cz, sx, sy, sz, taper, cTop, cSide, cBot) {
+      const x0 = cx - sx/2, x1 = cx + sx/2, z0 = cz - sz/2, z1 = cz + sz/2;
+      const bx0 = cx - sx*taper/2, bx1 = cx + sx*taper/2, bz0 = cz - sz*taper/2, bz1 = cz + sz*taper/2;
+      const y0 = cy - sy/2, y1 = cy + sy/2;
+      addQuad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0], cTop);
+      addQuad([bx0,y0,bz0],[bx1,y0,bz0],[bx1,y0,bz1],[bx0,y0,bz1], cBot);
+      addQuad([bx0,y0,bz1],[bx1,y0,bz1],[x1,y1,z1],[x0,y1,z1], cSide);
+      addQuad([bx1,y0,bz0],[bx0,y0,bz0],[x0,y1,z0],[x1,y1,z0], cSide);
+      addQuad([bx1,y0,bz1],[bx1,y0,bz0],[x1,y1,z0],[x1,y1,z1], cSide);
+      addQuad([bx0,y0,bz0],[bx0,y0,bz1],[x0,y1,z1],[x0,y1,z0], cSide);
+    }
+    function addCylinder(cx, cy, cz, rTop, rBot, h, segs, cTop, cSide, cBot) {
+      const y0 = cy - h/2, y1 = cy + h/2;
+      cSide = cSide || cTop; cBot = cBot || cSide;
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const t0 = [cx + c0*rTop, y1, cz + s0*rTop], t1 = [cx + c1*rTop, y1, cz + s1*rTop];
+        const b0 = [cx + c0*rBot, y0, cz + s0*rBot], b1 = [cx + c1*rBot, y0, cz + s1*rBot];
+        if (rTop > 0.001) pushTri([cx, y1, cz], t1, t0, cTop);
+        if (rBot > 0.001) pushTri([cx, y0, cz], b0, b1, cBot);
+        addQuad(b0, b1, t1, t0, cSide);
+      }
+    }
+    function addSphere(cx, cy, cz, rx, ry, rz, rings, segs, c) {
+      for (let r = 0; r < rings; r++) {
+        const p0 = (r / rings) * Math.PI, p1 = ((r + 1) / rings) * Math.PI;
+        for (let s = 0; s < segs; s++) {
+          const t0 = (s / segs) * Math.PI * 2, t1 = ((s + 1) / segs) * Math.PI * 2;
+          const pt = (p, t) => [cx + Math.sin(p)*Math.cos(t)*rx, cy + Math.cos(p)*ry, cz + Math.sin(p)*Math.sin(t)*rz];
+          const a = pt(p0, t0), b = pt(p0, t1), d = pt(p1, t0), e = pt(p1, t1);
+          if (r > 0) pushTri(a, b, e, c);
+          if (r < rings - 1) pushTri(a, e, d, c);
+        }
+      }
+    }
+    function build() {
+      const bPos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bPos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+      const bNrm = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bNrm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(nrm), gl.STATIC_DRAW);
+      const bCol = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bCol); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(col), gl.STATIC_DRAW);
+      const useU32 = (pos.length / 3) > 65535;
+      const bIdx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bIdx);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, useU32 ? new Uint32Array(idx) : new Uint16Array(idx), gl.STATIC_DRAW);
+      return { bPos, bNrm, bCol, bIdx, iCount: idx.length, idxType: useU32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+    }
+    return { pushTri, addQuad, addBox, addTaperedBox, addCylinder, addSphere, build };
+  }
+
+  // Build all 20 named prefabs (+ star, cloud, shadow, particle helpers)
+  const PREFABS = {
+    // 1. Forest Grass Island
+    grass_island: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, -0.11, 0, 1, 0.22, 1, [0.38, 0.80, 0.42], [0.30, 0.68, 0.35], [0.30, 0.68, 0.35]);
+      m.addTaperedBox(0, -0.61, 0, 0.94, 0.78, 0.94, 0.62, [0.74, 0.52, 0.34], [0.66, 0.46, 0.30], [0.50, 0.34, 0.22]);
+      return m.build();
+    })(),
+    // 2. Desert Sandstone Island
+    sand_island: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, -0.12, 0, 1, 0.24, 1, [0.96, 0.82, 0.50], [0.88, 0.70, 0.40], [0.82, 0.62, 0.34]);
+      m.addTaperedBox(0, -0.62, 0, 0.93, 0.76, 0.93, 0.65, [0.84, 0.56, 0.32], [0.76, 0.48, 0.26], [0.60, 0.36, 0.20]);
+      return m.build();
+    })(),
+    // 3. Arctic Glacier Ice Island
+    ice_island: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, -0.11, 0, 1, 0.22, 1, [0.88, 0.96, 1.0], [0.70, 0.88, 0.98], [0.58, 0.80, 0.95]);
+      m.addTaperedBox(0, -0.61, 0, 0.94, 0.78, 0.94, 0.54, [0.56, 0.82, 0.96], [0.42, 0.72, 0.92], [0.30, 0.58, 0.84]);
+      return m.build();
+    })(),
+    // 4. Ocean Coral Reef Island
+    coral_island: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, -0.11, 0, 1, 0.22, 1, [0.98, 0.90, 0.68], [0.92, 0.80, 0.54], [0.82, 0.70, 0.46]);
+      m.addTaperedBox(0, -0.61, 0, 0.94, 0.78, 0.94, 0.62, [0.24, 0.74, 0.78], [0.18, 0.62, 0.68], [0.14, 0.46, 0.56]);
+      return m.build();
+    })(),
+    // 5. Timber Wood Bridge
+    wood_bridge: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, -0.14, 0, 1, 0.28, 1, [0.84, 0.62, 0.38], [0.70, 0.48, 0.26], [0.56, 0.36, 0.18]);
+      return m.build();
+    })(),
+    // 6. Retractable Co-op Drawbridge (tinted by owner color)
+    drawbridge: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, -0.13, 0, 1, 0.26, 1, [0.96, 0.96, 0.98], [0.82, 0.84, 0.90], [0.68, 0.70, 0.78]);
+      m.addBox(0, -0.29, 0, 0.84, 0.08, 0.88, [1.0, 0.88, 0.45], [0.95, 0.78, 0.30], [0.95, 0.78, 0.30]);
+      return m.build();
+    })(),
+    // 7. Moving Hover Platform
+    mover_platform: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, -0.14, 0, 1, 0.28, 1, [0.50, 0.82, 0.98], [0.34, 0.64, 0.88], [0.24, 0.46, 0.72]);
+      m.addBox(0, -0.32, 0, 0.76, 0.10, 0.76, [0.99, 0.84, 0.36], [0.95, 0.72, 0.25], [0.95, 0.72, 0.25]);
+      return m.build();
+    })(),
+    // 8. Co-op Powered Lift
+    coop_lift: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, -0.14, 0, 1, 0.28, 1, [0.96, 0.95, 0.98], [0.84, 0.84, 0.90], [0.70, 0.72, 0.80]);
+      m.addCylinder(0, -0.38, 0, 0.30, 0.22, 0.26, 12, [1.0, 0.84, 0.32], [0.94, 0.72, 0.22], [0.86, 0.60, 0.16]);
+      return m.build();
+    })(),
+    // 9. Bounce Pad (Mushroom / Spring)
+    bounce_pad: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.20, 0, 0.36, 0.44, 0.40, 14, [0.98, 0.95, 0.88], [0.94, 0.90, 0.82], [0.86, 0.80, 0.72]);
+      m.addSphere(0, 0.46, 0, 0.86, 0.34, 0.86, 7, 16, [1, 1, 1]);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        m.addSphere(Math.cos(a)*0.52, 0.60, Math.sin(a)*0.52, 0.13, 0.08, 0.13, 4, 8, [1.0, 0.98, 0.90]);
+      }
+      return m.build();
+    })(),
+    // 10. Co-op Pressure Plate
+    pressure_plate: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.06, 0, 0.96, 1.05, 0.12, 16, [0.24, 0.28, 0.36], [0.18, 0.22, 0.30], [0.14, 0.18, 0.24]);
+      m.addCylinder(0, 0.16, 0, 0.78, 0.82, 0.12, 16, [1, 1, 1], [0.85, 0.85, 0.90], [0.75, 0.75, 0.82]);
+      return m.build();
+    })(),
+    // 11. Co-op Crystal Lever / Switch
+    coop_lever: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.18, 0, 0.34, 0.42, 0.36, 10, [0.36, 0.40, 0.48], [0.28, 0.32, 0.40], [0.22, 0.25, 0.32]);
+      m.addBox(0, 0.82, 0, 0.14, 1.0, 0.14, [0.92, 0.94, 0.98], [0.82, 0.86, 0.92], [0.72, 0.76, 0.82]);
+      m.addSphere(0, 1.38, 0, 0.28, 0.28, 0.28, 6, 10, [1, 1, 1]);
+      return m.build();
+    })(),
+    // 12. Co-op Energy Gate
+    energy_gate: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, 1.4, 0, 1, 2.8, 0.36, [1, 1, 1], [0.92, 0.94, 1.0], [0.8, 0.84, 0.92]);
+      m.addBox(-0.48, 1.45, 0, 0.14, 2.95, 0.46, [0.28, 0.32, 0.42], [0.22, 0.26, 0.34], [0.18, 0.20, 0.28]);
+      m.addBox( 0.48, 1.45, 0, 0.14, 2.95, 0.46, [0.28, 0.32, 0.42], [0.22, 0.26, 0.34], [0.18, 0.20, 0.28]);
+      return m.build();
+    })(),
+    // 13. Sweeping Obstacle Bumper (Log / Boulder / Ice Block / Buoy)
+    hazard_bumper: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, 0.55, 0, 1.35, 1.05, 1.05, [1, 1, 1], [0.88, 0.88, 0.92], [0.76, 0.76, 0.82]);
+      m.addSphere(-0.55, 0.55, 0, 0.28, 0.28, 0.28, 5, 8, [0.98, 0.84, 0.26]);
+      m.addSphere( 0.55, 0.55, 0, 0.28, 0.28, 0.28, 5, 8, [0.98, 0.84, 0.26]);
+      return m.build();
+    })(),
+    // 14. Forest Pine Tree
+    pine_tree: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.55, 0, 0.14, 0.22, 1.1, 8, [0.56, 0.38, 0.24], [0.50, 0.34, 0.20], [0.42, 0.28, 0.16]);
+      m.addCylinder(0, 1.25, 0, 0.10, 0.88, 0.95, 10, [0.26, 0.68, 0.36], [0.22, 0.62, 0.32], [0.18, 0.50, 0.26]);
+      m.addCylinder(0, 1.88, 0, 0.06, 0.66, 0.82, 10, [0.34, 0.76, 0.42], [0.28, 0.70, 0.36], [0.22, 0.58, 0.30]);
+      return m.build();
+    })(),
+    // 15. Forest Blossom Tree
+    blossom_tree: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.55, 0, 0.13, 0.20, 1.1, 8, [0.54, 0.36, 0.26], [0.48, 0.32, 0.22], [0.42, 0.26, 0.18]);
+      m.addSphere(0, 1.50, 0, 0.80, 0.64, 0.80, 6, 12, [0.99, 0.70, 0.80]);
+      m.addSphere(0.32, 1.76, 0.18, 0.44, 0.38, 0.44, 5, 10, [1.0, 0.82, 0.90]);
+      return m.build();
+    })(),
+    // 16. Desert Saguaro Cactus
+    cactus_pillar: (() => {
+      const m = createMeshBuilder();
+      const g1 = [0.28, 0.70, 0.38], g2 = [0.22, 0.60, 0.32];
+      m.addCylinder(0, 1.05, 0, 0.24, 0.28, 2.1, 10, g1, g2, g2);
+      m.addSphere(0, 2.10, 0, 0.24, 0.22, 0.24, 5, 10, g1);
+      m.addBox(0.38, 1.15, 0, 0.42, 0.22, 0.22, g1, g2, g2);
+      m.addCylinder(0.52, 1.48, 0, 0.15, 0.16, 0.68, 8, g1, g2, g2);
+      m.addBox(-0.36, 0.90, 0, 0.38, 0.20, 0.20, g1, g2, g2);
+      m.addCylinder(-0.48, 1.24, 0, 0.14, 0.15, 0.62, 8, g1, g2, g2);
+      return m.build();
+    })(),
+    // 17. Desert Pyramid Obelisk
+    pyramid_obelisk: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, 1.0, 0, 0.95, 2.0, 0.95, 0.52, [0.94, 0.78, 0.48], [0.84, 0.64, 0.38], [0.70, 0.50, 0.28]);
+      m.addTaperedBox(0, 2.25, 0, 0.50, 0.52, 0.50, 0.02, [1.0, 0.84, 0.30], [0.96, 0.76, 0.24], [0.88, 0.66, 0.20]);
+      return m.build();
+    })(),
+    // 18. Arctic Ice Crystal Spire
+    ice_crystal: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 1.05, 0, 0.04, 0.42, 2.1, 6, [0.86, 0.96, 1.0], [0.54, 0.84, 0.98], [0.38, 0.72, 0.94]);
+      m.addCylinder(0.32, 0.62, 0.18, 0.03, 0.24, 1.24, 6, [0.90, 0.98, 1.0], [0.64, 0.88, 1.0], [0.46, 0.76, 0.96]);
+      m.addCylinder(-0.28, 0.52, -0.14, 0.03, 0.22, 1.04, 6, [0.90, 0.98, 1.0], [0.60, 0.86, 0.98], [0.42, 0.74, 0.94]);
+      return m.build();
+    })(),
+    // 19. Ocean Coral Reef Formation
+    coral_arch: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.65, 0, 0.22, 0.34, 1.3, 8, [0.99, 0.48, 0.56], [0.94, 0.40, 0.48], [0.82, 0.32, 0.40]);
+      m.addSphere(0.36, 1.25, 0.10, 0.32, 0.28, 0.30, 5, 10, [1.0, 0.60, 0.42]);
+      m.addSphere(-0.34, 1.15, -0.10, 0.28, 0.26, 0.28, 5, 10, [0.99, 0.50, 0.68]);
+      m.addSphere(0, 1.48, 0, 0.34, 0.30, 0.34, 5, 10, [1.0, 0.68, 0.48]);
+      return m.build();
+    })(),
+    // 20. Dual Summit Goal Arch
+    goal_pad_arch: (() => {
+      const m = createMeshBuilder();
+      const pillar = [0.98, 0.96, 0.92], gold = [1.0, 0.82, 0.28], pink = [0.99, 0.52, 0.66];
+      m.addCylinder(-2.6, 1.75, 0, 0.22, 0.28, 3.5, 10, gold, pillar, gold);
+      m.addCylinder( 2.6, 1.75, 0, 0.22, 0.28, 3.5, 10, gold, pillar, gold);
+      m.addBox(0, 3.56, 0, 5.8, 0.36, 0.46, gold, pink, gold);
+      m.addBox(0, 3.86, 0, 3.0, 0.24, 0.34, [1.0, 0.92, 0.44], gold, gold);
+      m.addSphere(-2.6, 3.82, 0, 0.30, 0.30, 0.30, 6, 10, gold);
+      m.addSphere( 2.6, 3.82, 0, 0.30, 0.30, 0.30, 6, 10, gold);
+      return m.build();
+    })(),
+    // Auxiliary meshes (collectible star, clouds, drop shadow, particles, selection ring)
+    star: (() => {
+      const m = createMeshBuilder();
+      const pts = 5, rOut = 0.46, rIn = 0.21, zMid = 0.14;
+      for (let i = 0; i < pts * 2; i++) {
+        const a0 = (i / (pts * 2)) * Math.PI * 2 + Math.PI / 2;
+        const a1 = ((i + 1) / (pts * 2)) * Math.PI * 2 + Math.PI / 2;
+        const r0 = i % 2 === 0 ? rOut : rIn, r1 = i % 2 === 0 ? rIn : rOut;
+        const p0 = [Math.cos(a0)*r0, Math.sin(a0)*r0, 0], p1 = [Math.cos(a1)*r1, Math.sin(a1)*r1, 0];
+        m.pushTri([0, 0, zMid], p0, p1, i % 2 === 0 ? [1.0, 0.94, 0.45] : [1.0, 0.84, 0.18]);
+        m.pushTri([0, 0, -zMid], p1, p0, [1.0, 0.84, 0.18]);
+      }
+      return m.build();
+    })(),
+    cloud: (() => {
+      const m = createMeshBuilder();
+      const w = [0.99, 0.99, 1.0];
+      m.addSphere(0, 0, 0, 1.4, 0.72, 0.95, 6, 12, w);
+      m.addSphere(-1.0, -0.1, 0.1, 0.95, 0.58, 0.80, 5, 10, w);
+      m.addSphere(1.05, -0.12, -0.05, 0.92, 0.56, 0.78, 5, 10, w);
+      m.addSphere(0.25, 0.40, 0.1, 0.82, 0.55, 0.72, 5, 10, w);
+      return m.build();
+    })(),
+    shadow: (() => {
+      const m = createMeshBuilder();
+      for (let i = 0; i < 24; i++) {
+        const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2;
+        m.pushTri([0,0,0], [Math.cos(a1),0,Math.sin(a1)], [Math.cos(a0),0,Math.sin(a0)], [0.06, 0.09, 0.15]);
+      }
+      return m.build();
+    })(),
+    ring: (() => {
+      const m = createMeshBuilder();
+      const rIn = 0.58, rOut = 0.74;
+      for (let i = 0; i < 24; i++) {
+        const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2;
+        m.addQuad(
+          [Math.cos(a0)*rIn, 0, Math.sin(a0)*rIn],
+          [Math.cos(a0)*rOut, 0, Math.sin(a0)*rOut],
+          [Math.cos(a1)*rOut, 0, Math.sin(a1)*rOut],
+          [Math.cos(a1)*rIn, 0, Math.sin(a1)*rIn],
+          [1, 1, 1]
+        );
+      }
+      return m.build();
+    })(),
+    particle: (() => {
+      const m = createMeshBuilder();
+      m.addSphere(0, 0, 0, 0.22, 0.22, 0.22, 4, 6, [1, 1, 1]);
+      return m.build();
+    })(),
+  };
+
+  // =========================================================================
+  // 5. PROCEDURAL WEB AUDIO SYNTHESIZER
+  // =========================================================================
+  let audioCtx = null;
+  let soundEnabled = true;
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  function playTone(freq, freqEnd, dur, type = "sine", vol = 0.12, delay = 0) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (freqEnd !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t0 + dur);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+  const SFX = {
+    jump: () => playTone(330, 640, 0.13, "sine", 0.10),
+    doubleJump: () => { playTone(520, 880, 0.12, "triangle", 0.10); playTone(780, 1180, 0.12, "sine", 0.07, 0.05); },
+    bounce: () => { playTone(220, 920, 0.24, "sine", 0.14); playTone(440, 1120, 0.16, "triangle", 0.08, 0.04); },
+    star: (c = 0) => { const b = 660 * Math.pow(1.05, Math.min(c, 12)); playTone(b, b*1.25, 0.12, "triangle", 0.12); playTone(b*1.5, b*1.5, 0.15, "sine", 0.09, 0.06); },
+    unlock: () => { [440, 554, 659, 880].forEach((f, i) => playTone(f, f, 0.16, "triangle", 0.11, i * 0.06)); },
+    plateOn: () => playTone(420, 620, 0.12, "sine", 0.10),
+    bump: () => playTone(180, 90, 0.16, "sawtooth", 0.08),
+    swap: () => { playTone(480, 740, 0.09, "sine", 0.09); playTone(740, 980, 0.09, "triangle", 0.07, 0.05); },
+    fall: () => playTone(300, 110, 0.26, "sawtooth", 0.06),
+    win: () => { [523, 659, 784, 1046, 987, 1046, 1318].forEach((f, i) => playTone(f, f, 0.22, "triangle", 0.13, i * 0.09)); },
+  };
+
+  // =========================================================================
+  // 6. 4 BIOME CO-OP LEVELS (FOREST, DESERT, ARCTIC, OCEAN)
+  // =========================================================================
+  // Color helpers for co-op links:
+  //   pink = Girl triggers -> unlocks Boy's path
+  //   blue = Boy triggers  -> unlocks Girl's path
+  const LINK_COLORS = {
+    pink: [1.0, 0.44, 0.64],
+    blue: [0.32, 0.78, 1.0],
+    gold: [1.0, 0.84, 0.24],
+  };
+
+  const LEVELS = [
+    // =====================================================================
+    // LEVEL 1: FOREST CANOPY (Harder Multi-Stage Co-op)
+    // =====================================================================
+    {
+      name: "1. Forest Canopy",
+      biome: "forest",
+      friction: 40.0,
+      sky: { bot: [0.84, 0.96, 0.99], mid: [0.46, 0.79, 0.97], top: [0.22, 0.56, 0.90], sun: [1.0, 0.95, 0.76], fog: [0.78, 0.92, 0.99] },
+      bounceTint: [0.98, 0.38, 0.50],
+      bumperTint: [0.58, 0.38, 0.22],
+      spawnGirl: [-6.0, 0.1, 0],
+      spawnBoy:  [ 6.0, 0.1, 0],
+      goal: [0, 9.6, -74],
+      hint: "Forest Co-op: Stay on your side! Crumbling ledges, narrow beams & 4 co-op unlocks to reach the summit!",
+      platforms: [
+        // Start islands
+        { x: -6.0, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "grass_island" },
+        { x:  6.0, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "grass_island" },
+        // Stage 1: Girl crosses crumbling step -> narrow wood beam -> Pink Lever 1 (Boy's Drawbridge)
+        { x: -6.0, y: 0.7, z: -7.0, sx: 3.0, sy: 0.55, sz: 3.0, prefab: "grass_island", crumble: true },
+        { x: -6.0, y: 1.2, z: -13.5, sx: 4.8, sy: 1.0, sz: 4.8, prefab: "grass_island" },
+        // Stage 1 Boy: Retractable Drawbridge -> Moving Platform -> Sweeping Log Island (Blue Plate 1 -> Girl Gate)
+        { x:  6.0, y: 0.9, z: -8.0, sx: 2.6, sy: 0.35, sz: 7.4, prefab: "drawbridge", linkId: "f_bridge1", color: "pink" },
+        { x:  6.0, y: 1.5, z: -15.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 2.2, ay: 0, az: 0, speed: 1.65 } },
+        { x:  6.0, y: 2.0, z: -23.5, sx: 5.2, sy: 1.0, sz: 7.2, prefab: "grass_island" },
+        // Stage 2 Girl: Narrow timber beam -> Gated Canopy (Blue Gate) -> Bounce Mushroom -> High Crumble -> Pink Lever 2 (Boy Lift)
+        { x: -6.0, y: 1.6, z: -20.5, sx: 2.0, sy: 0.30, sz: 6.4, prefab: "wood_bridge" },
+        { x: -6.0, y: 2.0, z: -28.0, sx: 4.8, sy: 1.0, sz: 6.0, prefab: "grass_island" },
+        { x: -6.0, y: 6.2, z: -36.5, sx: 3.2, sy: 0.55, sz: 3.2, prefab: "grass_island", crumble: true },
+        { x: -6.0, y: 6.8, z: -43.5, sx: 5.0, sy: 1.0, sz: 5.2, prefab: "grass_island" },
+        // Stage 2 Boy: Crumbling bridge -> Co-op Canopy Lift (powered by Girl Pink Lever 2) -> High Canopy -> Blue Lever 2 (Girl Final Drawbridge)
+        { x:  6.0, y: 2.3, z: -31.0, sx: 2.8, sy: 0.55, sz: 3.0, prefab: "grass_island", crumble: true },
+        { x:  6.0, y: 2.5, z: -38.0, sx: 4.0, sy: 0.42, sz: 4.2, prefab: "coop_lift", linkId: "f_lift2", liftY: 4.8, color: "pink" },
+        { x:  6.0, y: 7.5, z: -46.5, sx: 5.0, sy: 1.0, sz: 6.6, prefab: "grass_island" },
+        // Stage 3: Opposing movers + Girl's Final Drawbridge + Narrow Summit Approaches
+        { x: -6.0, y: 7.4, z: -51.5, sx: 2.6, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: "f_bridge3", color: "blue" },
+        { x: -5.2, y: 8.2, z: -59.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.8, phase: 0 } },
+        { x: -3.8, y: 9.0, z: -66.5, sx: 2.6, sy: 0.55, sz: 3.0, prefab: "grass_island", crumble: true },
+        { x:  5.4, y: 8.2, z: -55.0, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.8, phase: 3.14 } },
+        { x:  4.2, y: 9.0, z: -63.0, sx: 2.0, sy: 0.30, sz: 6.8, prefab: "wood_bridge" },
+        // Dual Forest Summit Plaza
+        { x: 0, y: 9.6, z: -74.0, sx: 10.6, sy: 1.4, sz: 8.8, prefab: "grass_island" },
+      ],
+      levers: [
+        { x: -6.0, y: 1.2, z: -14.2, linkId: "f_bridge1", color: "pink", msg: "Girl extended Boy's Forest Drawbridge!" },
+        { x: -6.0, y: 6.8, z: -44.2, linkId: "f_lift2",   color: "pink", msg: "Girl powered Boy's Canopy Lift!" },
+        { x:  6.0, y: 7.5, z: -48.0, linkId: "f_bridge3", color: "blue", msg: "Boy extended Girl's Treetop Drawbridge!" },
+      ],
+      plates: [
+        { x: 6.0, y: 2.0, z: -25.4, linkId: "f_gate1", color: "blue", msg: "Boy opened Girl's Canopy Gate!" },
+      ],
+      gates: [
+        { x: -6.0, y: 2.0, z: -27.2, sx: 4.6, linkId: "f_gate1", color: "blue" },
+      ],
+      bounces: [
+        { x: -6.0, y: 2.0, z: -29.8 },
+      ],
+      bumpers: [
+        { x:  6.0, y: 2.0, z: -22.0, ax: 2.1, az: 0, speed: 2.5 },
+        { x:  6.0, y: 7.5, z: -45.5, ax: 2.0, az: 0, speed: 2.6 },
+      ],
+      stars: [
+        [-6.0, 2.2, -7.0], [-6.0, 2.6, -13.5], [6.0, 2.3, -8.0], [6.0, 3.0, -15.5],
+        [6.0, 3.4, -22.0], [-6.0, 3.0, -20.5], [-6.0, 6.2, -33.0], [-6.0, 7.6, -36.5],
+        [-6.0, 8.2, -43.5], [6.0, 3.7, -31.0], [6.0, 8.0, -38.0], [6.0, 8.9, -46.5],
+        [-6.0, 8.8, -51.5], [-5.2, 9.6, -59.5], [5.4, 9.6, -55.0], [0, 11.2, -71.5],
+      ],
+      props: [
+        { prefab: "blossom_tree", x: -7.6, y: 0, z: 1.8, s: 1.0 },
+        { prefab: "pine_tree",    x:  7.6, y: 0, z: 1.8, s: 1.0 },
+        { prefab: "pine_tree",    x: -7.4, y: 1.2, z: -15.0, s: 0.85 },
+        { prefab: "blossom_tree", x: -7.5, y: 6.8, z: -45.2, s: 0.9 },
+        { prefab: "pine_tree",    x:  7.5, y: 7.5, z: -49.0, s: 0.9 },
+        { prefab: "blossom_tree", x: -4.2, y: 9.6, z: -76.8, s: 1.15 },
+        { prefab: "pine_tree",    x:  4.2, y: 9.6, z: -76.8, s: 1.15 },
+      ],
+    },
+
+    // =====================================================================
+    // LEVEL 2: SUNLIT DESERT (Harder Multi-Stage Co-op)
+    // =====================================================================
+    {
+      name: "2. Sunlit Desert",
+      biome: "desert",
+      friction: 38.0,
+      sky: { bot: [0.99, 0.84, 0.62], mid: [0.96, 0.64, 0.42], top: [0.46, 0.42, 0.72], sun: [1.0, 0.90, 0.56], fog: [0.96, 0.78, 0.58] },
+      bounceTint: [0.98, 0.66, 0.22],
+      bumperTint: [0.76, 0.48, 0.24],
+      spawnGirl: [-6.2, 0.1, 0],
+      spawnBoy:  [ 6.2, 0.1, 0],
+      goal: [0, 10.6, -76],
+      hint: "Desert Co-op: Crumbling mesas, sweeping boulders, vertical lifts & 4 temple unlocks!",
+      platforms: [
+        { x: -6.2, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "sand_island" },
+        { x:  6.2, y: 0, z: 0, sx: 5.2, sy: 1.0, sz: 5.6, prefab: "sand_island" },
+        // Stage 1 Boy: Crumbling mesa -> Canyon Island (Blue Lever 1 -> Girl Drawbridge 1)
+        { x:  6.2, y: 0.8, z: -7.2, sx: 2.9, sy: 0.55, sz: 2.9, prefab: "sand_island", crumble: true },
+        { x:  6.2, y: 1.4, z: -14.0, sx: 4.8, sy: 1.0, sz: 5.0, prefab: "sand_island" },
+        // Stage 1 Girl: Drawbridge -> Moving Sandstone -> Sweeping Boulder Mesa (Pink Plate 1 -> Boy Gate 1)
+        { x: -6.2, y: 1.0, z: -8.2, sx: 2.5, sy: 0.35, sz: 7.4, prefab: "drawbridge", linkId: "d_bridge1", color: "blue" },
+        { x: -6.2, y: 1.6, z: -16.0, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 2.2, ay: 0, az: 0, speed: 1.75 } },
+        { x: -6.2, y: 2.2, z: -24.0, sx: 5.4, sy: 1.0, sz: 7.4, prefab: "sand_island" },
+        // Stage 2 Boy: Narrow bridge -> Gated Temple (Pink Gate) -> Vertical Mover -> High Temple (Blue Lever 2 -> Girl Lift)
+        { x:  6.2, y: 1.8, z: -21.0, sx: 2.0, sy: 0.30, sz: 6.4, prefab: "wood_bridge" },
+        { x:  6.2, y: 2.2, z: -28.5, sx: 4.8, sy: 1.0, sz: 6.0, prefab: "sand_island" },
+        { x:  6.2, y: 4.8, z: -36.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 0, ay: 2.2, az: 0, speed: 1.55 } },
+        { x:  6.2, y: 7.4, z: -44.5, sx: 5.2, sy: 1.0, sz: 6.2, prefab: "sand_island" },
+        // Stage 2 Girl: Bounce Pad -> High Crumble -> Co-op Lift (Boy Blue Lever 2) -> Sandstone Citadel (Pink Lever 2 -> Boy Final Bridge)
+        { x: -6.2, y: 6.2, z: -33.0, sx: 3.2, sy: 0.55, sz: 3.2, prefab: "sand_island", crumble: true },
+        { x: -6.2, y: 6.6, z: -40.5, sx: 4.0, sy: 0.42, sz: 4.2, prefab: "coop_lift", linkId: "d_lift2", liftY: 3.2, color: "blue" },
+        { x: -6.2, y: 9.8, z: -49.0, sx: 5.2, sy: 1.0, sz: 6.2, prefab: "sand_island" },
+        // Stage 3: Final High-Altitude Gauntlet
+        { x:  6.2, y: 8.2, z: -53.0, sx: 2.5, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: "d_bridge3", color: "pink" },
+        { x:  5.2, y: 9.2, z: -61.5, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 1.85 } },
+        { x:  3.8, y: 10.0, z: -68.5, sx: 2.6, sy: 0.55, sz: 3.0, prefab: "sand_island", crumble: true },
+        { x: -5.2, y: 10.0, z: -58.0, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 0, ay: 0, az: 2.4, speed: 1.7 } },
+        { x: -3.8, y: 10.3, z: -66.5, sx: 2.0, sy: 0.30, sz: 6.6, prefab: "wood_bridge" },
+        // Desert Pyramid Summit
+        { x: 0, y: 10.6, z: -76.0, sx: 11.0, sy: 1.5, sz: 9.0, prefab: "sand_island" },
+      ],
+      levers: [
+        { x:  6.2, y: 1.4, z: -14.8, linkId: "d_bridge1", color: "blue", msg: "Boy extended Girl's Desert Drawbridge!" },
+        { x:  6.2, y: 7.4, z: -45.5, linkId: "d_lift2",   color: "blue", msg: "Boy powered Girl's Sandstone Lift!" },
+        { x: -6.2, y: 9.8, z: -50.2, linkId: "d_bridge3", color: "pink", msg: "Girl extended Boy's Pyramid Drawbridge!" },
+      ],
+      plates: [
+        { x: -6.2, y: 2.2, z: -25.8, linkId: "d_gate1", color: "pink", msg: "Girl opened Boy's Temple Gate!" },
+      ],
+      gates: [
+        { x: 6.2, y: 2.2, z: -27.8, sx: 4.6, linkId: "d_gate1", color: "pink" },
+      ],
+      bounces: [
+        { x: -6.2, y: 2.2, z: -27.0 },
+      ],
+      bumpers: [
+        { x: -6.2, y: 2.2, z: -22.4, ax: 2.2, az: 0, speed: 2.5 },
+        { x:  6.2, y: 7.4, z: -43.2, ax: 2.1, az: 0, speed: 2.6 },
+        { x: -6.2, y: 9.8, z: -47.6, ax: 2.1, az: 0, speed: 2.6 },
+      ],
+      stars: [
+        [6.2, 2.2, -7.2], [6.2, 2.8, -14.0], [-6.2, 2.4, -8.2], [-6.2, 3.0, -16.0],
+        [-6.2, 3.6, -22.5], [6.2, 3.2, -21.0], [6.2, 6.8, -36.5], [6.2, 8.8, -44.5],
+        [-6.2, 7.6, -33.0], [-6.2, 9.8, -40.5], [-6.2, 11.2, -49.0], [6.2, 9.6, -53.0],
+        [5.2, 10.6, -61.5], [-5.2, 11.4, -58.0], [-3.8, 11.7, -66.5], [0, 12.2, -73.5],
+      ],
+      props: [
+        { prefab: "cactus_pillar",   x: -7.8, y: 0, z: 1.8, s: 1.0 },
+        { prefab: "pyramid_obelisk", x:  7.8, y: 0, z: 1.8, s: 1.0 },
+        { prefab: "cactus_pillar",   x:  7.6, y: 1.4, z: -15.6, s: 0.9 },
+        { prefab: "pyramid_obelisk", x:  7.6, y: 7.4, z: -46.8, s: 0.9 },
+        { prefab: "cactus_pillar",   x: -7.6, y: 9.8, z: -51.4, s: 0.9 },
+        { prefab: "pyramid_obelisk", x: -4.4, y: 10.6, z: -78.8, s: 1.2 },
+        { prefab: "cactus_pillar",   x:  4.4, y: 10.6, z: -78.8, s: 1.15 },
+      ],
+    },
+
+    // =====================================================================
+    // LEVEL 3: ARCTIC GLACIER (Slippery Ice + Complex Precision)
+    // =====================================================================
+    {
+      name: "3. Arctic Glacier",
+      biome: "arctic",
+      friction: 9.5, // true slippery glacier ice!
+      sky: { bot: [0.68, 0.92, 0.98], mid: [0.28, 0.64, 0.86], top: [0.12, 0.22, 0.48], sun: [0.82, 0.96, 1.0], fog: [0.66, 0.88, 0.96] },
+      bounceTint: [0.42, 0.86, 1.0],
+      bumperTint: [0.58, 0.86, 0.98],
+      spawnGirl: [-6.2, 0.1, 0],
+      spawnBoy:  [ 6.2, 0.1, 0],
+      goal: [0, 11.0, -76],
+      hint: "Arctic Co-op (Slippery Ice!): Control your momentum across crumbling ice, bumpers & 4 glacier unlocks!",
+      platforms: [
+        { x: -6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "ice_island" },
+        { x:  6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "ice_island" },
+        // Stage 1 Girl: Crumbling ice -> Sliding Ice Block Island (Pink Lever 1 -> Boy Ice Gate 1)
+        { x: -6.2, y: 0.7, z: -7.5, sx: 3.1, sy: 0.55, sz: 3.1, prefab: "ice_island", crumble: true },
+        { x: -6.2, y: 1.2, z: -15.5, sx: 5.4, sy: 1.0, sz: 7.2, prefab: "ice_island" },
+        // Stage 1 Boy: Gated Glacier (Pink Gate) -> Snow-Spring Bounce -> High Ice Ledge -> Mover -> Ice Shelf (Blue Plate 1 -> Girl Lift)
+        { x:  6.2, y: 1.2, z: -10.5, sx: 5.0, sy: 1.0, sz: 7.4, prefab: "ice_island" },
+        { x:  6.2, y: 5.6, z: -20.5, sx: 4.8, sy: 1.0, sz: 5.0, prefab: "ice_island" },
+        { x:  6.2, y: 6.2, z: -28.5, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 2.1, ay: 0, az: 0, speed: 1.6 } },
+        { x:  6.2, y: 6.8, z: -37.0, sx: 5.4, sy: 1.0, sz: 6.4, prefab: "ice_island" },
+        // Stage 2 Girl: Ice Mover -> Crumble -> Co-op Ice Lift (Boy Blue Plate 1) -> High Glacier (Pink Lever 2 -> Boy Drawbridge 2)
+        { x: -6.2, y: 1.6, z: -24.0, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 2.0, ay: 0, az: 0, speed: 1.65 } },
+        { x: -6.2, y: 2.0, z: -31.5, sx: 3.2, sy: 0.55, sz: 3.2, prefab: "ice_island", crumble: true },
+        { x: -6.2, y: 2.2, z: -38.5, sx: 4.2, sy: 0.42, sz: 4.4, prefab: "coop_lift", linkId: "a_lift1", liftY: 5.2, color: "blue" },
+        { x: -6.2, y: 7.6, z: -47.0, sx: 5.4, sy: 1.0, sz: 6.4, prefab: "ice_island" },
+        // Stage 3 Boy: Drawbridge (Girl Pink Lever 2) -> Snow-Spring Bounce -> Blue Lever 2 (Girl Final Drawbridge)
+        { x:  6.2, y: 7.2, z: -46.0, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "a_bridge2", color: "pink" },
+        { x:  6.2, y: 7.8, z: -54.5, sx: 4.8, sy: 1.0, sz: 5.4, prefab: "ice_island" },
+        { x:  4.2, y: 10.4, z: -64.5, sx: 3.4, sy: 0.38, sz: 3.4, prefab: "mover_platform", move: { ax: 1.5, ay: 0, az: 0, speed: 1.75 } },
+        // Stage 3 Girl: Final Drawbridge (Boy Blue Lever 2) -> Crumble -> Summit
+        { x: -5.4, y: 8.6, z: -56.0, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "a_bridge3", color: "blue" },
+        { x: -4.2, y: 9.8, z: -65.0, sx: 3.2, sy: 0.55, sz: 3.4, prefab: "ice_island", crumble: true },
+        // Aurora Summit Plaza
+        { x: 0, y: 11.0, z: -76.0, sx: 11.2, sy: 1.5, sz: 9.0, prefab: "ice_island" },
+      ],
+      levers: [
+        { x: -6.2, y: 1.2, z: -17.4, linkId: "a_gate1",   color: "pink", msg: "Girl opened Boy's Glacier Gate!" },
+        { x: -6.2, y: 7.6, z: -48.5, linkId: "a_bridge2", color: "pink", msg: "Girl extended Boy's Glacier Drawbridge!" },
+        { x:  6.2, y: 7.8, z: -54.8, linkId: "a_bridge3", color: "blue", msg: "Boy extended Girl's Aurora Drawbridge!" },
+      ],
+      plates: [
+        { x: 6.2, y: 6.8, z: -37.5, linkId: "a_lift1", color: "blue", msg: "Boy raised Girl's Ice Lift!" },
+      ],
+      gates: [
+        { x: 6.2, y: 1.2, z: -10.5, sx: 4.6, linkId: "a_gate1", color: "pink" },
+      ],
+      bounces: [
+        { x: 6.2, y: 1.2, z: -13.0 },
+        { x: 6.2, y: 7.8, z: -56.2 },
+      ],
+      bumpers: [
+        { x: -6.2, y: 1.2, z: -14.2, ax: 2.1, az: 0, speed: 2.2 },
+        { x:  6.2, y: 6.8, z: -35.4, ax: 2.1, az: 0, speed: 2.3 },
+        { x: -6.2, y: 7.6, z: -45.6, ax: 2.1, az: 0, speed: 2.4 },
+      ],
+      stars: [
+        [-6.2, 2.1, -7.5], [-6.2, 2.6, -15.5], [6.2, 2.6, -10.5], [6.2, 5.4, -16.5],
+        [6.2, 7.0, -20.5], [6.2, 7.6, -28.5], [6.2, 8.2, -37.0], [-6.2, 3.0, -24.0],
+        [-6.2, 3.4, -31.5], [-6.2, 7.8, -38.5], [-6.2, 9.0, -47.0], [6.2, 8.6, -46.0],
+        [6.2, 9.2, -54.5], [-5.4, 10.0, -56.0], [4.2, 11.8, -64.5], [0, 12.6, -73.5],
+      ],
+      props: [
+        { prefab: "ice_crystal", x: -7.8, y: 0, z: 2.0, s: 1.05 },
+        { prefab: "ice_crystal", x:  7.8, y: 0, z: 2.0, s: 1.05 },
+        { prefab: "ice_crystal", x:  7.6, y: 5.6, z: -22.0, s: 0.9 },
+        { prefab: "ice_crystal", x: -7.8, y: 7.6, z: -49.2, s: 0.95 },
+        { prefab: "ice_crystal", x:  7.8, y: 7.8, z: -56.5, s: 0.9 },
+        { prefab: "ice_crystal", x: -4.5, y: 11.0, z: -78.8, s: 1.25 },
+        { prefab: "ice_crystal", x:  4.5, y: 11.0, z: -78.8, s: 1.25 },
+      ],
+    },
+
+    // =====================================================================
+    // LEVEL 4: TROPICAL OCEAN (Grand Finale Multi-Stage Co-op!)
+    // =====================================================================
+    {
+      name: "4. Tropical Ocean",
+      biome: "ocean",
+      friction: 40.0,
+      sky: { bot: [0.76, 0.97, 0.96], mid: [0.22, 0.78, 0.92], top: [0.10, 0.46, 0.82], sun: [1.0, 0.96, 0.72], fog: [0.68, 0.93, 0.95] },
+      bounceTint: [0.20, 0.88, 0.84],
+      bumperTint: [0.98, 0.42, 0.36],
+      spawnGirl: [-6.2, 0.1, 0],
+      spawnBoy:  [ 6.2, 0.1, 0],
+      goal: [0, 11.6, -78],
+      hint: "Ocean Finale: Crumbling sandbars, reef ferries, geyser chains & 4 co-op unlocks to reach the Atoll!",
+      platforms: [
+        { x: -6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "coral_island" },
+        { x:  6.2, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: "coral_island" },
+        // Stage 1 Boy: Crumbling sandbar -> Reef 1 (Buoy Bumper + Blue Lever 1 -> Girl Ocean Lift)
+        { x:  6.2, y: 0.8, z: -7.5, sx: 2.9, sy: 0.55, sz: 2.9, prefab: "coral_island", crumble: true },
+        { x:  6.2, y: 1.3, z: -15.5, sx: 5.4, sy: 1.0, sz: 6.8, prefab: "coral_island" },
+        // Stage 1 Girl: Reef Ferry -> Co-op Ocean Lift (Boy Blue Lever 1) -> Upper Atoll -> Geyser Bounce -> High Reef (Pink Plate 1 -> Boy Bridge & Gate!)
+        { x: -6.2, y: 0.9, z: -9.0, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 0, ay: 0, az: 2.2, speed: 1.6 } },
+        { x: -6.2, y: 1.3, z: -17.5, sx: 4.2, sy: 0.42, sz: 4.4, prefab: "coop_lift", linkId: "o_lift1", liftY: 4.8, color: "blue" },
+        { x: -6.2, y: 6.2, z: -26.0, sx: 5.0, sy: 1.0, sz: 5.4, prefab: "coral_island" },
+        { x: -6.2, y: 10.2, z: -36.0, sx: 5.4, sy: 1.0, sz: 6.6, prefab: "coral_island" },
+        // Stage 2 Boy: Drawbridge (Girl Pink Plate 1) -> Gated Reef -> Geyser Bounce -> High Sandbar -> Blue Lever 2 (Girl Final Drawbridge)
+        { x:  6.2, y: 1.6, z: -24.5, sx: 2.5, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "o_bridge1", color: "pink" },
+        { x:  6.2, y: 2.0, z: -33.5, sx: 5.0, sy: 1.0, sz: 6.4, prefab: "coral_island" },
+        { x:  6.2, y: 6.6, z: -43.0, sx: 3.1, sy: 0.55, sz: 3.1, prefab: "coral_island", crumble: true },
+        { x:  6.2, y: 7.4, z: -50.5, sx: 5.4, sy: 1.0, sz: 6.2, prefab: "coral_island" },
+        // Stage 3 Girl: Crumbling sandbar -> Drawbridge (Boy Blue Lever 2) -> High Coral -> Pink Lever 2 (Boy Final Lift!)
+        { x: -6.2, y: 10.4, z: -44.0, sx: 3.0, sy: 0.55, sz: 3.0, prefab: "coral_island", crumble: true },
+        { x: -6.2, y: 10.6, z: -52.5, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: "o_bridge2", color: "blue" },
+        { x: -5.4, y: 10.8, z: -61.0, sx: 4.8, sy: 1.0, sz: 5.4, prefab: "coral_island" },
+        { x: -3.8, y: 11.2, z: -68.5, sx: 3.1, sy: 0.38, sz: 3.1, prefab: "mover_platform", move: { ax: 1.4, ay: 0, az: 0, speed: 1.85 } },
+        // Stage 3 Boy: Co-op Final Lift (Girl Pink Lever 2) -> Narrow Ferry -> Summit
+        { x:  5.8, y: 7.6, z: -59.5, sx: 4.2, sy: 0.42, sz: 4.2, prefab: "coop_lift", linkId: "o_lift3", liftY: 3.8, color: "pink" },
+        { x:  4.0, y: 11.4, z: -68.0, sx: 2.0, sy: 0.30, sz: 6.8, prefab: "wood_bridge" },
+        // Grand Ocean Atoll Summit
+        { x: 0, y: 11.6, z: -78.0, sx: 11.4, sy: 1.5, sz: 9.2, prefab: "coral_island" },
+      ],
+      levers: [
+        { x:  6.2, y: 1.3, z: -17.4, linkId: "o_lift1",   color: "blue", msg: "Boy activated Girl's Ocean Lift!" },
+        { x:  6.2, y: 7.4, z: -51.8, linkId: "o_bridge2", color: "blue", msg: "Boy extended Girl's Coral Drawbridge!" },
+        { x: -5.4, y: 10.8, z: -62.2, linkId: "o_lift3",  color: "pink", msg: "Girl powered Boy's Final Atoll Lift!" },
+      ],
+      plates: [
+        { x: -6.2, y: 10.2, z: -37.2, linkId: "o_bridge1", color: "pink", msg: "Girl unlocked Boy's Coral Drawbridge & Gate!" },
+      ],
+      gates: [
+        { x: 6.2, y: 2.0, z: -32.6, sx: 4.6, linkId: "o_bridge1", color: "pink" },
+      ],
+      bounces: [
+        { x: -6.2, y: 6.2, z: -27.6 },
+        { x:  6.2, y: 2.0, z: -35.6 },
+      ],
+      bumpers: [
+        { x:  6.2, y: 1.3, z: -14.2, ax: 2.1, az: 0, speed: 2.5 },
+        { x: -6.2, y: 10.2, z: -34.6, ax: 2.1, az: 0, speed: 2.6 },
+        { x:  6.2, y: 7.4, z: -49.2, ax: 2.1, az: 0, speed: 2.6 },
+      ],
+      stars: [
+        [6.2, 2.2, -7.5], [6.2, 2.7, -15.5], [-6.2, 2.3, -9.0], [-6.2, 6.2, -17.5],
+        [-6.2, 7.6, -26.0], [-6.2, 11.6, -36.0], [6.2, 3.0, -24.5], [6.2, 3.4, -33.5],
+        [6.2, 8.0, -43.0], [6.2, 8.8, -50.5], [-6.2, 11.8, -44.0], [-6.2, 12.0, -52.5],
+        [-5.4, 12.2, -61.0], [5.8, 12.2, -59.5], [-3.8, 12.6, -68.5], [0, 13.2, -75.5],
+      ],
+      props: [
+        { prefab: "coral_arch", x: -7.8, y: 0, z: 2.0, s: 1.05 },
+        { prefab: "coral_arch", x:  7.8, y: 0, z: 2.0, s: 1.05 },
+        { prefab: "coral_arch", x: -7.6, y: 6.2, z: -27.5, s: 0.9 },
+        { prefab: "coral_arch", x:  7.8, y: 7.4, z: -52.5, s: 0.95 },
+        { prefab: "coral_arch", x: -7.0, y: 10.8, z: -62.5, s: 0.9 },
+        { prefab: "coral_arch", x: -4.5, y: 11.6, z: -80.8, s: 1.2 },
+        { prefab: "coral_arch", x:  4.5, y: 11.6, z: -80.8, s: 1.2 },
+      ],
+    },
+  ];
+
+  // Non-clipping drifting clouds (strictly below or outside the playable corridor)
+  const clouds = [];
+  for (let i = 0; i < 24; i++) {
+    if (i < 12) {
+      clouds.push({ x: (Math.random() - 0.5) * 125, y: -11.5 + Math.random() * 4.5, z: 18 - Math.random() * 110, s: 2.0 + Math.random() * 2.4, speed: 0.35 + Math.random() * 0.65, band: "sea" });
+    } else {
+      const side = (i % 2 === 0) ? 1 : -1;
+      clouds.push({ x: side * (30 + Math.random() * 34), y: 2.0 + Math.random() * 22, z: 16 - Math.random() * 105, s: 1.8 + Math.random() * 2.2, speed: 0.25 + Math.random() * 0.5, band: side > 0 ? "right" : "left" });
+    }
+  }
+
+  // =========================================================================
+  // 7. DUAL-CHARACTER CO-OP STATE
+  // =========================================================================
+  let activeChar = "girl"; // "girl" | "boy"
+  let coop2P = false;      // false = Solo-Swap (WASD + Tab), true = 2P Local (WASD=Girl, Arrows+Enter=Boy)
+  let shadingMode = "unlit";
+  let showOutline = true;
+  let courseWon = false;
+  let currentLevelIdx = 0;
+  let levelTime = 0;
+  let starsCollected = 0;
+  let totalStars = 12;
+
+  let platforms = [];
+  let levers = [];
+  let plates = [];
+  let gates = [];
+  let bounces = [];
+  let bumpers = [];
+  let stars = [];
+  let props = [];
+  let particles = [];
+  let linkState = {};
+  let goalPos = [0, 6.2, -52];
+  let currentBiome = LEVELS[0];
+
+  function createCharacter(key) {
+    return {
+      key,
+      x: 0, y: 0.5, z: 0,
+      vx: 0, vy: 0, vz: 0,
+      yaw: Math.PI,
+      grounded: false,
+      coyoteTimer: 0,
+      jumpBuffer: 0,
+      jumpsLeft: 2,
+      flipAngle: 0,
+      squashY: 1,
+      squashXZ: 1,
+      shadowY: 0,
+      onPlatform: null,
+      spawn: [0, 0.1, 0],
+      anim: createAnimController("Idle"),
+      emoteTimer: 0,
+      onGoalPad: false,
+      dashing: false,
+    };
+  }
+  const chars = {
+    girl: createCharacter("girl"),
+    boy:  createCharacter("boy"),
+  };
+
+  let camYaw = 0.0;
+  let camPitch = 0.34;
+  let camDist = 10.5;
+  let camTargetX = -5.5, camTargetY = 1.6, camTargetZ = 0;
+
+  let toastTimer = 0;
+  function showToast(msg) {
+    const el = document.getElementById("toast-banner");
+    document.getElementById("toast-text").textContent = msg;
+    el.style.opacity = "1";
+    toastTimer = 2.4;
+  }
+
+  function spawnParticles(x, y, z, count, color, speed = 3.5, up = 2.5) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * speed;
+      particles.push({
+        x, y, z,
+        vx: Math.cos(a) * r, vy: up * (0.4 + Math.random() * 0.9), vz: Math.sin(a) * r,
+        life: 0.45 + Math.random() * 0.45, maxLife: 0.9, scale: 0.45 + Math.random() * 0.65, col: color,
+      });
+    }
+  }
+
+  function respawnChar(ch, playSfx = true) {
+    ch.x = ch.spawn[0]; ch.y = ch.spawn[1] + 0.6; ch.z = ch.spawn[2];
+    ch.vx = 0; ch.vy = 0; ch.vz = 0;
+    ch.grounded = false; ch.jumpsLeft = 2; ch.flipAngle = 0;
+    ch.squashY = 1.15; ch.squashXZ = 0.9;
+    if (playSfx) SFX.fall();
+    spawnParticles(ch.x, ch.y + 0.8, ch.z, 10, ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 2.5, 2.0);
+  }
+
+  function loadLevel(idx) {
+    currentLevelIdx = idx;
+    const lv = LEVELS[idx];
+    currentBiome = lv;
+    courseWon = false;
+    levelTime = 0;
+    starsCollected = 0;
+    particles = [];
+    linkState = {};
+    goalPos = [...lv.goal];
+
+    platforms = lv.platforms.map((p) => ({
+      ...p,
+      baseX: p.x, baseY: p.y, baseZ: p.z,
+      dx: 0, dy: 0, dz: 0,
+      ext: p.prefab === "drawbridge" ? 0.0 : 1.0,
+      liftT: 0.0,
+      crumbleTimer: 0,
+      respawnTimer: 0,
+      fallen: false,
+      shakeX: 0,
+    }));
+    levers = lv.levers.map((l) => ({ ...l, active: false }));
+    plates = lv.plates.map((pl) => ({ ...pl, pressed: false, wasPressed: false }));
+    gates  = lv.gates.map((g) => ({ ...g, openT: 0.0 }));
+    bounces = lv.bounces.map((b) => ({ ...b, anim: 0 }));
+    bumpers = lv.bumpers.map((bp) => ({ ...bp, baseX: bp.x, baseZ: bp.z }));
+    stars = lv.stars.map((s) => ({ x: s[0], y: s[1], z: s[2], collected: false, phase: Math.random() * 6.28 }));
+    props = lv.props.map((pr) => ({ ...pr }));
+    totalStars = stars.length;
+
+    chars.girl.spawn = [...lv.spawnGirl];
+    chars.boy.spawn  = [...lv.spawnBoy];
+    respawnChar(chars.girl, false);
+    respawnChar(chars.boy, false);
+
+    activeChar = "girl";
+    syncCharButtons();
+    camYaw = 0.0;
+    camPitch = 0.34;
+    camTargetX = chars.girl.x; camTargetY = chars.girl.y + 1.5; camTargetZ = chars.girl.z;
+
+    document.querySelectorAll("[data-level]").forEach((b) => b.classList.toggle("active", Number(b.dataset.level) === idx));
+    document.getElementById("coop-hint").textContent = lv.hint;
+    document.getElementById("win-overlay").classList.add("hidden");
+    updateHud();
+  }
+
+  function syncCharButtons() {
+    document.getElementById("btn-char-girl").classList.toggle("active-pink", activeChar === "girl" || coop2P);
+    document.getElementById("btn-char-boy").classList.toggle("active-sky", activeChar === "boy" || coop2P);
+    const cb = document.getElementById("btn-coop");
+    cb.textContent = coop2P ? "2P Co-op" : "Solo Swap";
+    cb.classList.toggle("active-emerald", coop2P);
+    document.getElementById("controls-hint-text").innerHTML = coop2P
+      ? `<span><b class="text-pink-300">Girl:</b> WASD + Space</span><span><b class="text-sky-300">Boy:</b> Arrows + Enter</span><span><b class="text-amber-300">Drag / Q·E</b> Camera</span>`
+      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-amber-300">Shift</b> Run</span><span><b class="text-pink-300">Tab</b> Switch Girl/Boy</span><span><b class="text-amber-300">Drag / Q·E</b> Camera</span><span><b class="text-amber-300">F</b> Emote</span>`;
+  }
+
+  function switchActiveChar(target) {
+    activeChar = target || (activeChar === "girl" ? "boy" : "girl");
+    syncCharButtons();
+    SFX.swap();
+    const ch = chars[activeChar];
+    spawnParticles(ch.x, ch.y + 1.0, ch.z, 12, activeChar === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 3.0, 2.5);
+    showToast(activeChar === "girl" ? "Controlling Girl (Left Path)" : "Controlling Boy (Right Path)");
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    return `${m}:${(sec % 60).toFixed(1).padStart(4, "0")}`;
+  }
+  function updateHud() {
+    document.getElementById("hud-stars").textContent = `${starsCollected} / ${totalStars}`;
+    document.getElementById("hud-time").textContent = formatTime(levelTime);
+  }
+
+  // =========================================================================
+  // 8. INPUT HANDLING (SOLO-SWAP + 2P LOCAL CO-OP + MOUSE ORBIT + TOUCH)
+  // =========================================================================
+  const keys = {};
+  window.addEventListener("keydown", (e) => {
+    const k = e.code;
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(k)) e.preventDefault();
+    if (!keys[k]) {
+      if (k === "Space") {
+        (coop2P ? chars.girl : chars[activeChar]).jumpBuffer = 0.14;
+      } else if (k === "Enter" || k === "Numpad0") {
+        (coop2P ? chars.boy : chars[activeChar]).jumpBuffer = 0.14;
+      } else if (k === "Tab" || k === "KeyC") {
+        switchActiveChar();
+      } else if (k === "KeyR") {
+        respawnChar(chars[activeChar], false);
+      } else if (k === "KeyL") {
+        toggleShading();
+      } else if (k === "KeyO") {
+        toggleOutline();
+      } else if (k === "KeyM") {
+        toggleSound();
+      } else if (k === "KeyF") {
+        const ch = chars[activeChar];
+        ch.emoteTimer = 1.35;
+        SFX.swap();
+        spawnParticles(ch.x, ch.y + 1.5, ch.z, 10, [1.0, 0.85, 0.45], 2.4, 2.2);
+      }
+    }
+    keys[k] = true;
+  });
+  window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+  let dragging = false, lastX = 0, lastY = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    camYaw -= (e.clientX - lastX) * 0.0065;
+    camPitch = Math.max(0.08, Math.min(1.10, camPitch + (e.clientY - lastY) * 0.0055));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  canvas.addEventListener("pointerup", () => { dragging = false; });
+  canvas.addEventListener("pointercancel", () => { dragging = false; });
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    camDist = Math.max(5.0, Math.min(20.0, camDist * (1 + e.deltaY * 0.001)));
+  }, { passive: false });
+
+  // Touch virtual joystick
+  let joyX = 0, joyY = 0, touchDash = false;
+  const joyBase = document.getElementById("joy-base");
+  const joyKnob = document.getElementById("joy-knob");
+  let joyPid = null;
+  joyBase.addEventListener("pointerdown", (e) => { joyPid = e.pointerId; joyBase.setPointerCapture(e.pointerId); updateJoy(e); });
+  joyBase.addEventListener("pointermove", (e) => { if (e.pointerId === joyPid) updateJoy(e); });
+  joyBase.addEventListener("pointerup", () => { joyPid = null; joyX = 0; joyY = 0; joyKnob.style.transform = ""; });
+  joyBase.addEventListener("pointercancel", () => { joyPid = null; joyX = 0; joyY = 0; joyKnob.style.transform = ""; });
+  function updateJoy(e) {
+    const r = joyBase.getBoundingClientRect();
+    let dx = (e.clientX - (r.left + r.width/2)) / (r.width * 0.38);
+    let dy = (e.clientY - (r.top + r.height/2)) / (r.height * 0.38);
+    const len = Math.hypot(dx, dy);
+    if (len > 1) { dx /= len; dy /= len; }
+    joyX = dx; joyY = dy;
+    joyKnob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
+  }
+  document.getElementById("touch-jump").addEventListener("pointerdown", (e) => { e.preventDefault(); chars[activeChar].jumpBuffer = 0.14; });
+  document.getElementById("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); touchDash = true; });
+  document.getElementById("touch-dash").addEventListener("pointerup", () => { touchDash = false; });
+  document.getElementById("touch-swap").addEventListener("pointerdown", (e) => { e.preventDefault(); switchActiveChar(); });
+
+  function toggleShading() {
+    shadingMode = shadingMode === "unlit" ? "lit" : "unlit";
+    const b = document.getElementById("btn-shading");
+    b.textContent = shadingMode === "unlit" ? "Unlit" : "Lit";
+    b.classList.toggle("active-sky", shadingMode === "unlit");
+  }
+  function toggleOutline() {
+    showOutline = !showOutline;
+    document.getElementById("btn-outline").classList.toggle("active-sky", showOutline);
+  }
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    document.getElementById("btn-sound").classList.toggle("active-sky", soundEnabled);
+  }
+
+  document.getElementById("btn-char-girl").addEventListener("click", () => switchActiveChar("girl"));
+  document.getElementById("btn-char-boy").addEventListener("click", () => switchActiveChar("boy"));
+  document.getElementById("btn-coop").addEventListener("click", () => { coop2P = !coop2P; syncCharButtons(); showToast(coop2P ? "2P Co-op: WASD=Girl, Arrows+Enter=Boy" : "Solo Swap: WASD + Tab to switch"); });
+  document.getElementById("btn-shading").addEventListener("click", toggleShading);
+  document.getElementById("btn-outline").addEventListener("click", toggleOutline);
+  document.getElementById("btn-sound").addEventListener("click", toggleSound);
+  document.getElementById("btn-reset").addEventListener("click", () => respawnChar(chars[activeChar], false));
+  document.getElementById("btn-replay").addEventListener("click", () => loadLevel(currentLevelIdx));
+  document.getElementById("btn-next-course").addEventListener("click", () => loadLevel((currentLevelIdx + 1) % LEVELS.length));
+  document.querySelectorAll("[data-level]").forEach((b) => b.addEventListener("click", () => loadLevel(Number(b.dataset.level))));
+
+  // =========================================================================
+  // 9. CO-OP PHYSICS, MECHANISMS & ANTI-CLIPPING SOLVER
+  // =========================================================================
+  let simTime = 0;
+  const PLAYER_R = 0.54;
+  const PLAYER_H = 1.98;
+
+  function stepCharacter(ch, inX, inZ, dashing, dt) {
+    const inLen = Math.hypot(inX, inZ);
+    if (inLen > 1) { inX /= inLen; inZ /= inLen; }
+    const sinC = Math.sin(camYaw), cosC = Math.cos(camYaw);
+    const moveX = inX * cosC + inZ * sinC;
+    const moveZ = -inX * sinC + inZ * cosC;
+
+    ch.dashing = dashing;
+    const maxSpeed = dashing ? 10.2 : 6.8;
+    const accel = ch.grounded ? currentBiome.friction : 20.0;
+    const blend = Math.min(1, accel * dt);
+    ch.vx += (moveX * maxSpeed - ch.vx) * blend;
+    ch.vz += (moveZ * maxSpeed - ch.vz) * blend;
+
+    const hSpeed = Math.hypot(ch.vx, ch.vz);
+    if (hSpeed > 0.35) {
+      const targetYaw = Math.atan2(ch.vx, ch.vz);
+      let diff = targetYaw - ch.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      ch.yaw += diff * Math.min(1, 14 * dt);
+      if (ch.grounded && dashing && Math.random() < 0.3) {
+        spawnParticles(ch.x, ch.y + 0.15, ch.z, 1, [0.95, 0.96, 1.0], 1.1, 0.8);
+      }
+    }
+
+    if (ch.grounded && ch.onPlatform) {
+      ch.x += ch.onPlatform.dx;
+      ch.y += ch.onPlatform.dy;
+      ch.z += ch.onPlatform.dz;
+    }
+
+    if (ch.grounded) { ch.coyoteTimer = 0.12; ch.jumpsLeft = 2; }
+    else ch.coyoteTimer = Math.max(0, ch.coyoteTimer - dt);
+    if (ch.jumpBuffer > 0) ch.jumpBuffer = Math.max(0, ch.jumpBuffer - dt);
+
+    if (!courseWon && ch.jumpBuffer > 0) {
+      if (ch.coyoteTimer > 0) {
+        ch.vy = 11.8; ch.grounded = false; ch.coyoteTimer = 0; ch.jumpsLeft = 1; ch.jumpBuffer = 0;
+        ch.squashY = 1.22; ch.squashXZ = 0.86;
+        SFX.jump();
+        spawnParticles(ch.x, ch.y + 0.08, ch.z, 6, [0.96, 0.96, 0.98], 2.0, 1.3);
+      } else if (ch.jumpsLeft > 0) {
+        ch.vy = 11.0; ch.jumpsLeft = 0; ch.jumpBuffer = 0; ch.flipAngle = Math.PI * 2;
+        ch.squashY = 1.20; ch.squashXZ = 0.86;
+        SFX.doubleJump();
+        spawnParticles(ch.x, ch.y + 0.3, ch.z, 10, [1.0, 0.88, 0.40], 3.0, 1.8);
+      }
+    }
+
+    const prevY = ch.y;
+    ch.vy = Math.max(-28.0, ch.vy - 28.0 * dt);
+    ch.x += ch.vx * dt;
+    ch.y += ch.vy * dt;
+    ch.z += ch.vz * dt;
+
+    // 3-Axis Anti-Clipping Collision Solver
+    const wasGrounded = ch.grounded;
+    ch.grounded = false;
+    ch.onPlatform = null;
+    let bestShadowY = -999;
+
+    function resolveBox(cx, topY, botY, cz, halfW, halfD, isPlat, platRef) {
+      const nearX = Math.max(cx - halfW, Math.min(ch.x, cx + halfW));
+      const nearZ = Math.max(cz - halfD, Math.min(ch.z, cz + halfD));
+      const dx = ch.x - nearX, dz = ch.z - nearZ;
+      const d2 = dx * dx + dz * dz;
+      if (isPlat && Math.abs(ch.x - cx) <= halfW + 0.35 && Math.abs(ch.z - cz) <= halfD + 0.35) {
+        if (topY <= ch.y + 0.15 && topY > bestShadowY) bestShadowY = topY;
+      }
+      if (d2 >= PLAYER_R * PLAYER_R) return;
+
+      if (ch.vy <= 0 && prevY >= topY - 0.24 && ch.y <= topY + 0.05) {
+        if (Math.abs(ch.x - cx) <= halfW + 0.38 && Math.abs(ch.z - cz) <= halfD + 0.38) {
+          ch.y = topY;
+          if (!wasGrounded && ch.vy < -4.5) {
+            ch.squashY = 0.80; ch.squashXZ = 1.14;
+            spawnParticles(ch.x, ch.y + 0.05, ch.z, 5, [0.92, 0.94, 0.90], 1.8, 1.1);
+          }
+          ch.vy = 0; ch.grounded = true;
+          if (isPlat) { ch.onPlatform = platRef; bestShadowY = topY; }
+          return;
+        }
+      }
+      if (ch.vy > 0 && prevY + PLAYER_H <= botY + 0.28 && ch.y + PLAYER_H >= botY) {
+        ch.y = botY - PLAYER_H; ch.vy = 0; return;
+      }
+      if (ch.y < topY - 0.06 && ch.y + PLAYER_H > botY + 0.04) {
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2), push = PLAYER_R - d, nx = dx / d, nz = dz / d;
+          ch.x += nx * push; ch.z += nz * push;
+          const vn = ch.vx * nx + ch.vz * nz;
+          if (vn < 0) { ch.vx -= vn * nx; ch.vz -= vn * nz; }
+        } else {
+          const penX = halfW + PLAYER_R - Math.abs(ch.x - cx);
+          const penZ = halfD + PLAYER_R - Math.abs(ch.z - cz);
+          if (penX < penZ) { const s = ch.x >= cx ? 1 : -1; ch.x += s * penX; if (ch.vx * s < 0) ch.vx = 0; }
+          else { const s = ch.z >= cz ? 1 : -1; ch.z += s * penZ; if (ch.vz * s < 0) ch.vz = 0; }
+        }
+      }
+    }
+
+    function resolveCyl(cx, cz, baseY, topY, objR) {
+      if (ch.y >= topY - 0.04 || ch.y + PLAYER_H <= baseY + 0.04) return false;
+      const dx = ch.x - cx, dz = ch.z - cz, minD = PLAYER_R + objR, d2 = dx*dx + dz*dz;
+      if (d2 < minD * minD) {
+        const d = Math.sqrt(d2) || 0.0001, nx = dx / d, nz = dz / d, push = minD - d;
+        ch.x += nx * push; ch.z += nz * push;
+        const vn = ch.vx * nx + ch.vz * nz;
+        if (vn < 0) { ch.vx -= vn * nx; ch.vz -= vn * nz; }
+        return true;
+      }
+      return false;
+    }
+
+    for (let iter = 0; iter < 2; iter++) {
+      for (const p of platforms) {
+        if (p.fallen) continue;
+        if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
+        const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
+        resolveBox(p.x, p.y, p.y - p.sy, p.z, p.sx * 0.5, curSz * 0.5, true, p);
+      }
+      // Solid Energy Gates when closed
+      for (const g of gates) {
+        if (g.openT < 0.85) {
+          const topY = g.y + 2.8 * (1 - g.openT);
+          resolveBox(g.x, topY, g.y, g.z, g.sx * 0.5, 0.26, false, null);
+        }
+      }
+      // Solid Biome Props (trees, cacti, obelisks, ice crystals, coral)
+      for (const pr of props) {
+        resolveCyl(pr.x, pr.z, pr.y, pr.y + 2.2 * pr.s, 0.44 * pr.s);
+      }
+      // Goal Arch Pillars + Overhead Beam
+      resolveCyl(goalPos[0] - 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.8, 0.30);
+      resolveCyl(goalPos[0] + 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.8, 0.30);
+      resolveBox(goalPos[0], goalPos[1] + 4.0, goalPos[1] + 3.35, goalPos[2], 2.9, 0.26, false, null);
+
+      // Sweeping Obstacle Bumpers (push back without clipping!)
+      for (const bp of bumpers) {
+        const hit = resolveCyl(bp.x, bp.z, bp.y, bp.y + 1.15, 0.72);
+        if (hit) {
+          const dx = ch.x - bp.x, dz = ch.z - bp.z, d = Math.hypot(dx, dz) || 1;
+          ch.vx = (dx / d) * 8.5;
+          ch.vz = (dz / d) * 8.5;
+          ch.vy = Math.max(ch.vy, 4.5);
+          SFX.bump();
+        }
+      }
+
+      // Bounce Pads
+      for (const b of bounces) {
+        const d = Math.hypot(ch.x - b.x, ch.z - b.z);
+        if (d < 0.88 + PLAYER_R * 0.65 && ch.y >= b.y + 0.36 && ch.y <= b.y + 1.15 && ch.vy <= 2.0) {
+          ch.y = Math.max(ch.y, b.y + 0.74);
+          ch.vy = 18.8; ch.grounded = false; ch.jumpsLeft = 1; ch.flipAngle = Math.PI * 2;
+          ch.squashY = 1.30; ch.squashXZ = 0.80; b.anim = 1.0;
+          SFX.bounce();
+          spawnParticles(b.x, b.y + 0.78, b.z, 14, currentBiome.bounceTint, 3.8, 4.2);
+        } else {
+          resolveCyl(b.x, b.z, b.y, b.y + 0.52, 0.74);
+        }
+      }
+
+      // Invisible Center Divider Wall (x = 0) blocking characters from crossing into the other's course
+      // Opens up once they reach the shared Summit Plaza (z <= goalPos[2] + 4.8)
+      if (ch.z > goalPos[2] + 4.8) {
+        if (ch.key === "girl" && ch.x > -PLAYER_R) {
+          ch.x = -PLAYER_R;
+          if (ch.vx > 0) {
+            if (ch.vx > 2.2) spawnParticles(-0.08, ch.y + 1.0, ch.z, 3, LINK_COLORS.pink, 1.4, 1.2);
+            ch.vx = 0;
+          }
+        } else if (ch.key === "boy" && ch.x < PLAYER_R) {
+          ch.x = PLAYER_R;
+          if (ch.vx < 0) {
+            if (ch.vx < -2.2) spawnParticles(0.08, ch.y + 1.0, ch.z, 3, LINK_COLORS.blue, 1.4, 1.2);
+            ch.vx = 0;
+          }
+        }
+      }
+    }
+    ch.shadowY = bestShadowY;
+
+    // Collectible Stars
+    for (const s of stars) {
+      if (s.collected) continue;
+      const dx = ch.x - s.x, dy = (ch.y + 0.95) - s.y, dz = ch.z - s.z;
+      if (dx*dx + dy*dy + dz*dz < 1.3 * 1.3) {
+        s.collected = true; starsCollected++;
+        SFX.star(starsCollected);
+        spawnParticles(s.x, s.y, s.z, 14, [1.0, 0.88, 0.25], 3.5, 3.2);
+      }
+    }
+
+    // Fall out -> Respawn
+    if (ch.y < -12) respawnChar(ch, true);
+
+    ch.squashY += (1.0 - ch.squashY) * Math.min(1, 12 * dt);
+    ch.squashXZ += (1.0 - ch.squashXZ) * Math.min(1, 12 * dt);
+    if (ch.flipAngle > 0) ch.flipAngle = Math.max(0, ch.flipAngle - dt * 13.5);
+    if (ch.emoteTimer > 0) ch.emoteTimer = Math.max(0, ch.emoteTimer - dt);
+  }
+
+  function updatePhysics(dt) {
+    simTime += dt;
+    if (!courseWon) levelTime += dt;
+
+    // Drift clouds safely outside playable corridor
+    for (const c of clouds) {
+      if (c.band === "sea") { c.x += c.speed * dt; if (c.x > 68) c.x = -68; }
+      else { c.z += c.speed * dt; if (c.z > 22) c.z = -96; }
+    }
+
+    // Evaluate Co-op Pressure Plates (held down by either character!)
+    for (const pl of plates) {
+      pl.wasPressed = pl.pressed;
+      pl.pressed = false;
+      for (const ch of [chars.girl, chars.boy]) {
+        if (Math.hypot(ch.x - pl.x, ch.z - pl.z) < 1.15 && Math.abs(ch.y - pl.y) < 0.8) {
+          pl.pressed = true;
+        }
+      }
+      linkState[pl.linkId] = !!pl.pressed;
+      if (pl.pressed && !pl.wasPressed) {
+        SFX.plateOn();
+        showToast(pl.msg);
+        spawnParticles(pl.x, pl.y + 0.3, pl.z, 12, LINK_COLORS[pl.color], 3.0, 2.8);
+      }
+    }
+
+    // Evaluate Co-op Levers (permanent toggle on touch!)
+    for (const lv of levers) {
+      if (!lv.active) {
+        for (const ch of [chars.girl, chars.boy]) {
+          if (Math.hypot(ch.x - lv.x, ch.z - lv.z) < 1.35 && Math.abs(ch.y - lv.y) < 1.6) {
+            lv.active = true;
+            linkState[lv.linkId] = true;
+            SFX.unlock();
+            showToast(lv.msg);
+            spawnParticles(lv.x, lv.y + 1.3, lv.z, 20, LINK_COLORS[lv.color], 3.8, 3.6);
+            // Save checkpoint for that character right beside the lever!
+            ch.spawn = [lv.x, lv.y + 0.1, lv.z + 1.2];
+          }
+        }
+      } else {
+        linkState[lv.linkId] = true;
+      }
+    }
+
+    // Animate Platforms (Moving with phase, Drawbridges, Co-op Lifts, Crumbling Ledges)
+    for (const p of platforms) {
+      const prevX = p.x, prevY = p.y, prevZ = p.z;
+      if (p.move) {
+        const s = Math.sin(simTime * p.move.speed + (p.move.phase || 0));
+        p.x = p.baseX + (p.move.ax || 0) * s;
+        p.y = p.baseY + (p.move.ay || 0) * s;
+        p.z = p.baseZ + (p.move.az || 0) * s;
+      }
+      if (p.prefab === "drawbridge") {
+        const target = linkState[p.linkId] ? 1.0 : 0.0;
+        p.ext += (target - p.ext) * Math.min(1, 5.0 * dt);
+      }
+      if (p.prefab === "coop_lift") {
+        const target = linkState[p.linkId] ? 1.0 : 0.0;
+        p.liftT += (target - p.liftT) * Math.min(1, 2.6 * dt);
+        p.y = p.baseY + p.liftY * p.liftT;
+      }
+      if (p.crumble) {
+        const stepped = (chars.girl.grounded && chars.girl.onPlatform === p)
+                     || (chars.boy.grounded  && chars.boy.onPlatform  === p);
+        if (!p.fallen) {
+          if (stepped || p.crumbleTimer > 0) {
+            p.crumbleTimer += dt;
+            p.shakeX = Math.sin(simTime * 55.0) * 0.10;
+            if (p.crumbleTimer >= 0.85) {
+              p.fallen = true;
+              p.crumbleTimer = 0;
+              p.respawnTimer = 2.6;
+              p.shakeX = 0;
+              spawnParticles(p.x, p.y - 0.2, p.z, 12, [0.95, 0.72, 0.42], 3.0, 1.5);
+            }
+          }
+        } else {
+          p.respawnTimer -= dt;
+          if (p.respawnTimer <= 0) {
+            p.fallen = false;
+            p.crumbleTimer = 0;
+            spawnParticles(p.x, p.y, p.z, 8, [0.95, 0.98, 1.0], 2.2, 1.8);
+          }
+        }
+      }
+      p.dx = p.x - prevX; p.dy = p.y - prevY; p.dz = p.z - prevZ;
+    }
+
+    // Animate Energy Gates
+    for (const g of gates) {
+      const target = linkState[g.linkId] ? 1.0 : 0.0;
+      g.openT += (target - g.openT) * Math.min(1, 6.0 * dt);
+    }
+
+    // Animate Sweeping Bumpers
+    for (const bp of bumpers) {
+      const s = Math.sin(simTime * bp.speed);
+      bp.x = bp.baseX + (bp.ax || 0) * s;
+      bp.z = bp.baseZ + (bp.az || 0) * s;
+    }
+
+    // Animate Bounce Pads & Particles
+    for (const b of bounces) if (b.anim > 0) b.anim = Math.max(0, b.anim - dt * 3.5);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) { particles.splice(i, 1); continue; }
+      pt.vy -= 9.8 * dt;
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
+    }
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) document.getElementById("toast-banner").style.opacity = "0";
+    }
+
+    // Camera orbit keys
+    if (keys["KeyQ"]) camYaw += dt * 2.1;
+    if (keys["KeyE"]) camYaw -= dt * 2.1;
+
+    // Gather inputs for Girl & Boy
+    let gX = 0, gZ = 0, gDash = false;
+    let bX = 0, bZ = 0, bDash = false;
+    if (!courseWon) {
+      if (coop2P) {
+        if (keys["KeyA"]) gX -= 1; if (keys["KeyD"]) gX += 1;
+        if (keys["KeyW"]) gZ -= 1; if (keys["KeyS"]) gZ += 1;
+        gDash = !!keys["ShiftLeft"];
+        if (keys["ArrowLeft"]) bX -= 1; if (keys["ArrowRight"]) bX += 1;
+        if (keys["ArrowUp"])   bZ -= 1; if (keys["ArrowDown"])  bZ += 1;
+        bDash = !!keys["ShiftRight"];
+      } else {
+        let ax = 0, az = 0;
+        if (keys["KeyA"] || keys["ArrowLeft"])  ax -= 1;
+        if (keys["KeyD"] || keys["ArrowRight"]) ax += 1;
+        if (keys["KeyW"] || keys["ArrowUp"])    az -= 1;
+        if (keys["KeyS"] || keys["ArrowDown"])  az += 1;
+        ax += joyX; az += joyY;
+        const dsh = !!(keys["ShiftLeft"] || keys["ShiftRight"] || touchDash);
+        if (activeChar === "girl") { gX = ax; gZ = az; gDash = dsh; }
+        else { bX = ax; bZ = az; bDash = dsh; }
+      }
+    }
+
+    stepCharacter(chars.girl, gX, gZ, gDash, dt);
+    stepCharacter(chars.boy,  bX, bZ, bDash, dt);
+
+    // Girl vs Boy solid separation (never clip into each other!)
+    const dx = chars.girl.x - chars.boy.x, dz = chars.girl.z - chars.boy.z;
+    const minSep = PLAYER_R * 2.0;
+    const d2 = dx*dx + dz*dz;
+    if (d2 < minSep * minSep && Math.abs(chars.girl.y - chars.boy.y) < PLAYER_H) {
+      const d = Math.sqrt(d2) || 0.001, push = (minSep - d) * 0.5;
+      const nx = dx / d, nz = dz / d;
+      chars.girl.x += nx * push; chars.girl.z += nz * push;
+      chars.boy.x  -= nx * push; chars.boy.z  -= nz * push;
+    }
+
+    // Check Dual Summit Goal Pads (Girl Pad = goalPos.x - 1.5, Boy Pad = goalPos.x + 1.5)
+    chars.girl.onGoalPad = Math.hypot(chars.girl.x - (goalPos[0] - 1.5), chars.girl.z - goalPos[2]) < 1.7 && Math.abs(chars.girl.y - goalPos[1]) < 1.8;
+    chars.boy.onGoalPad  = Math.hypot(chars.boy.x  - (goalPos[0] + 1.5), chars.boy.z  - goalPos[2]) < 1.7 && Math.abs(chars.boy.y  - goalPos[1]) < 1.8;
+
+    if (!courseWon && chars.girl.onGoalPad && chars.boy.onGoalPad) {
+      courseWon = true;
+      SFX.win();
+      spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 42, LINK_COLORS.gold, 5.5, 6.2);
+      spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.pink, 5.0, 5.5);
+      spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.blue, 5.0, 5.5);
+      document.getElementById("win-title").textContent = `${currentBiome.name} Cleared!`;
+      document.getElementById("win-stars").textContent = `${starsCollected} / ${totalStars}`;
+      document.getElementById("win-time").textContent = formatTime(levelTime);
+      document.getElementById("win-overlay").classList.remove("hidden");
+    }
+
+    // Camera follow (tracks active character in Solo-Swap, or midpoint in 2P Co-op!)
+    let tx, ty, tz;
+    if (coop2P) {
+      tx = (chars.girl.x + chars.boy.x) * 0.5;
+      ty = (chars.girl.y + chars.boy.y) * 0.5 + 1.6;
+      tz = (chars.girl.z + chars.boy.z) * 0.5;
+    } else {
+      const ch = chars[activeChar];
+      tx = ch.x; ty = ch.y + 1.5; tz = ch.z;
+    }
+    const follow = Math.min(1, 8.5 * dt);
+    camTargetX += (tx - camTargetX) * follow;
+    camTargetY += (ty - camTargetY) * follow;
+    camTargetZ += (tz - camTargetZ) * follow;
+
+    updateHud();
+  }
+
+  // =========================================================================
+  // 10. RENDERING PASSES
+  // =========================================================================
+  function drawWorldMesh(mesh, modelMat, tint = [1, 1, 1], alpha = 1.0, unlit = 0.0) {
+    gl.uniformMatrix4fv(wLoc.uModel, false, modelMat);
+    gl.uniform3fv(wLoc.uTint, tint);
+    gl.uniform1f(wLoc.uAlpha, alpha);
+    gl.uniform1f(wLoc.uUnlit, unlit);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bPos); gl.enableVertexAttribArray(wLoc.aPos); gl.vertexAttribPointer(wLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bNrm); gl.enableVertexAttribArray(wLoc.aNrm); gl.vertexAttribPointer(wLoc.aNrm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bCol); gl.enableVertexAttribArray(wLoc.aCol); gl.vertexAttribPointer(wLoc.aCol, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.bIdx);
+    gl.drawElements(gl.TRIANGLES, mesh.iCount, mesh.idxType, 0);
+  }
+
+  function drawChibi(mesh, modelMat, boneMats) {
+    gl.uniformMatrix4fv(cLoc.uModel, false, modelMat);
+    gl.uniformMatrix4fv(cLoc.uBones, false, boneMats);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bPos);  gl.enableVertexAttribArray(cLoc.aPos);  gl.vertexAttribPointer(cLoc.aPos,  3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bNrm);  gl.enableVertexAttribArray(cLoc.aNrm);  gl.vertexAttribPointer(cLoc.aNrm,  3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bUv);   gl.enableVertexAttribArray(cLoc.aUv);   gl.vertexAttribPointer(cLoc.aUv,   2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bOw);   gl.enableVertexAttribArray(cLoc.aOw);   gl.vertexAttribPointer(cLoc.aOw,   1, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bBIdx); gl.enableVertexAttribArray(cLoc.aBIdx); gl.vertexAttribPointer(cLoc.aBIdx, 4, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bBWgt); gl.enableVertexAttribArray(cLoc.aBWgt); gl.vertexAttribPointer(cLoc.aBWgt, 4, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.bIdx);
+
+    if (showOutline) {
+      gl.cullFace(gl.FRONT);
+      gl.uniform1f(cLoc.uOutline, 0.0075);
+      gl.uniform1i(cLoc.uShading, 2);
+      gl.uniform3fv(cLoc.uSolidColor, [0.07, 0.06, 0.055]);
+      gl.drawElements(gl.TRIANGLES, mesh.iCount, gl.UNSIGNED_SHORT, 0);
+      gl.cullFace(gl.BACK);
+    }
+    gl.uniform1f(cLoc.uOutline, 0.0);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1.0, 1.0);
+    gl.uniform1i(cLoc.uShading, shadingMode === "unlit" ? 4 : 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, mesh.tex);
+    gl.uniform1i(cLoc.uTex, 0);
+    gl.drawElements(gl.TRIANGLES, mesh.iCount, gl.UNSIGNED_SHORT, 0);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+  }
+
+  let lastT = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    updatePhysics(dt);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.floor(canvas.clientWidth * dpr), ch = Math.floor(canvas.clientHeight * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+
+    // --- PASS 1: BIOME SKY DOME ---
+    const sky = currentBiome.sky;
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.useProgram(skyProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
+    const skyPosLoc = gl.getAttribLocation(skyProg, "aPos");
+    gl.enableVertexAttribArray(skyPosLoc);
+    gl.vertexAttribPointer(skyPosLoc, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(gl.getUniformLocation(skyProg, "uPitch"), camPitch);
+    gl.uniform1f(gl.getUniformLocation(skyProg, "uYaw"), camYaw);
+    gl.uniform3fv(gl.getUniformLocation(skyProg, "uSkyBot"), sky.bot);
+    gl.uniform3fv(gl.getUniformLocation(skyProg, "uSkyMid"), sky.mid);
+    gl.uniform3fv(gl.getUniformLocation(skyProg, "uSkyTop"), sky.top);
+    gl.uniform3fv(gl.getUniformLocation(skyProg, "uSunCol"), sky.sun);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // Camera with anti-clipping raycast
+    const dirX = Math.sin(camYaw) * Math.cos(camPitch);
+    const dirY = Math.sin(camPitch);
+    const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
+    let effDist = coop2P ? Math.max(camDist, 14.5) : camDist;
+    for (const p of platforms) {
+      if (p.fallen || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
+      const pad = 0.38;
+      const minX = p.x - p.sx*0.5 - pad, maxX = p.x + p.sx*0.5 + pad;
+      const minY = p.y - p.sy - pad,     maxY = p.y + pad*0.5;
+      const minZ = p.z - p.sz*0.5 - pad, maxZ = p.z + p.sz*0.5 + pad;
+      let tmin = 0.0, tmax = effDist, hit = true;
+      for (const [o, d, b0, b1] of [[camTargetX, dirX, minX, maxX], [camTargetY, dirY, minY, maxY], [camTargetZ, dirZ, minZ, maxZ]]) {
+        if (Math.abs(d) < 1e-6) { if (o < b0 || o > b1) { hit = false; break; } }
+        else {
+          let t1 = (b0 - o) / d, t2 = (b1 - o) / d;
+          if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+          tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+          if (tmin > tmax) { hit = false; break; }
+        }
+      }
+      if (hit && tmin > 0.35 && tmin < effDist) effDist = Math.max(2.0, tmin - 0.15);
+    }
+    const camX = camTargetX + effDist * dirX;
+    const camY = camTargetY + effDist * dirY;
+    const camZ = camTargetZ + effDist * dirZ;
+    const proj = mat4Perspective(45 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), 0.1, 240.0);
+    const view = mat4LookAt([camX, camY, camZ], [camTargetX, camTargetY, camTargetZ], [0, 1, 0]);
+
+    // --- PASS 2: 3D BIOME WORLD & 20 PREFABS ---
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.useProgram(worldProg);
+    gl.uniformMatrix4fv(wLoc.uProj, false, proj);
+    gl.uniformMatrix4fv(wLoc.uView, false, view);
+    gl.uniform3fv(wLoc.uCamPos, [camX, camY, camZ]);
+    gl.uniform3fv(wLoc.uFogCol, sky.fog);
+
+    for (const p of platforms) {
+      if (p.fallen || (p.prefab === "drawbridge" && p.ext < 0.04)) continue;
+      const m = PREFABS[p.prefab] || PREFABS.grass_island;
+      const sz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
+      let tint = p.color ? LINK_COLORS[p.color] : [1, 1, 1];
+      if (p.crumble) {
+        tint = p.crumbleTimer > 0 ? [1.0, 0.52, 0.40] : [0.96, 0.88, 0.72];
+      }
+      drawWorldMesh(m, mat4TRS(p.x + (p.shakeX || 0), p.y, p.z, 0, 0, 0, p.sx, p.sy, sz), tint);
+    }
+    for (const lv of levers) {
+      const tilt = lv.active ? 0.55 : -0.35;
+      const col = lv.active ? [0.32, 0.96, 0.62] : LINK_COLORS[lv.color];
+      drawWorldMesh(PREFABS.coop_lever, mat4TRS(lv.x, lv.y, lv.z, 0, 0, tilt, 1, 1, 1), col);
+    }
+    for (const pl of plates) {
+      const sy = pl.pressed ? 0.45 : 1.0;
+      const col = pl.pressed ? [0.32, 0.96, 0.62] : LINK_COLORS[pl.color];
+      drawWorldMesh(PREFABS.pressure_plate, mat4TRS(pl.x, pl.y, pl.z, 0, 0, 0, 1, sy, 1), col);
+    }
+    for (const g of gates) {
+      if (g.openT >= 0.98) continue;
+      const sy = 1.0 - g.openT;
+      drawWorldMesh(PREFABS.energy_gate, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx, sy, 1), LINK_COLORS[g.color]);
+    }
+    for (const bp of bumpers) {
+      drawWorldMesh(PREFABS.hazard_bumper, mat4TRS(bp.x, bp.y, bp.z, simTime * 1.4, 0, 0, 1, 1, 1), currentBiome.bumperTint);
+    }
+    for (const b of bounces) {
+      const sY = 1.0 + Math.sin(b.anim * Math.PI * 2) * 0.28 * b.anim;
+      drawWorldMesh(PREFABS.bounce_pad, mat4TRS(b.x, b.y, b.z, 0, 0, 0, 1 / Math.sqrt(sY), sY, 1 / Math.sqrt(sY)), currentBiome.bounceTint);
+    }
+    // Dual Goal Arch + Paired Girl (Pink) & Boy (Blue) Goal Pads
+    drawWorldMesh(PREFABS.goal_pad_arch, mat4TRS(goalPos[0], goalPos[1], goalPos[2], 0, 0, 0, 1, 1, 1));
+    drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] - 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.girl.onGoalPad ? 0.5 : 1.0, 1.15), chars.girl.onGoalPad ? [0.32, 0.96, 0.62] : LINK_COLORS.pink);
+    drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] + 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.boy.onGoalPad  ? 0.5 : 1.0, 1.15), chars.boy.onGoalPad  ? [0.32, 0.96, 0.62] : LINK_COLORS.blue);
+
+    for (const s of stars) {
+      if (s.collected) continue;
+      drawWorldMesh(PREFABS.star, mat4TRS(s.x, s.y + Math.sin(simTime * 3.2 + s.phase) * 0.18, s.z, simTime * 2.2 + s.phase, 0, 0, 1, 1, 1));
+    }
+    for (const pr of props) {
+      const m = PREFABS[pr.prefab] || PREFABS.pine_tree;
+      const sway = (pr.prefab === "pine_tree" || pr.prefab === "blossom_tree") ? Math.sin(simTime * 1.4 + pr.x) * 0.03 : 0;
+      drawWorldMesh(m, mat4TRS(pr.x, pr.y, pr.z, 0, 0, sway, pr.s, pr.s, pr.s));
+    }
+    for (const cl of clouds) {
+      drawWorldMesh(PREFABS.cloud, mat4TRS(cl.x, cl.y, cl.z, 0, 0, 0, cl.s, cl.s, cl.s));
+    }
+    for (const pt of particles) {
+      const sc = pt.scale * Math.max(0.05, pt.life / pt.maxLife);
+      drawWorldMesh(PREFABS.particle, mat4TRS(pt.x, pt.y, pt.z, 0, 0, 0, sc, sc, sc), pt.col, 1.0, 1.0);
+    }
+
+    // Drop Shadows + Active Selection Ring
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    for (const ch of [chars.girl, chars.boy]) {
+      if (ch.shadowY > -500) {
+        const h = Math.max(0, ch.y - ch.shadowY);
+        const rad = Math.max(0.18, 0.56 - h * 0.045);
+        const alpha = Math.max(0.08, 0.36 - h * 0.03);
+        drawWorldMesh(PREFABS.shadow, mat4TRS(ch.x, ch.shadowY + 0.015, ch.z, 0, 0, 0, rad, 1, rad), [1, 1, 1], alpha, 1.0);
+      }
+      if (!coop2P && ch.key === activeChar) {
+        const pulse = 1.0 + Math.sin(simTime * 5.0) * 0.08;
+        drawWorldMesh(PREFABS.ring, mat4TRS(ch.x, ch.y + 0.04, ch.z, 0, 0, 0, pulse, 1, pulse), ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 0.85, 1.0);
+      }
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    // --- PASS 3: BOTH RIGGED & SKELETALLY ANIMATED CHIBI CHARACTERS ---
+    gl.useProgram(chibiProg);
+    gl.uniformMatrix4fv(cLoc.uProj, false, proj);
+    gl.uniformMatrix4fv(cLoc.uView, false, view);
+    gl.uniform3fv(cLoc.uCamPos, [camX, camY, camZ]);
+    gl.uniform1i(cLoc.uTexLinear, isWebGL2 ? 1 : 0);
+
+    for (const ch of [chars.girl, chars.boy]) {
+      const speed = Math.hypot(ch.vx, ch.vz);
+      let clip = "Idle", scale = 1.0;
+      if (courseWon) { clip = "Action"; }
+      else if (!ch.grounded) { clip = ch.vy > -4.5 ? "Jump" : "Fall"; scale = 1.15; }
+      else if (speed > 0.25 && ch.dashing) { clip = "Run"; scale = Math.max(0.95, speed / 9.0); }
+      else if (speed > 0.25) { clip = "Walk"; scale = Math.max(0.85, speed / 5.5); }
+      else if (ch.emoteTimer > 0) { clip = "Action"; }
+      updateAnimController(ch.anim, clip, dt, scale);
+
+      const mesh = chibiMeshes[ch.key];
+      const bones = computeSkinMatrices(mesh, ch.anim);
+      const flipLift = ch.flipAngle > 0.001 ? 0.98 * (1.0 - Math.cos(ch.flipAngle)) : 0.0;
+      const model = mat4TRS(ch.x, ch.y + flipLift, ch.z, ch.yaw, ch.flipAngle, 0, ch.squashXZ, ch.squashY, ch.squashXZ);
+      drawChibi(mesh, model, bones);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+
+  // =========================================================================
+  // 11. ONLINE 2-PLAYER WEBRTC CO-OP (PeerJS Room Codes & Shareable Links)
+  // =========================================================================
+  let netRole = null; // null | "host" (Girl) | "guest" (Boy)
+  let netPeer = null;
+  let netConn = null;
+  let netRoomCode = "";
+  let netSendAccum = 0;
+  let remoteTarget = null;
+
+  function loadPeerJS() {
+    if (window.Peer) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
+      s.onload = resolve;
+      s.onerror = () => reject(new Error("Could not load PeerJS signaling library."));
+      document.head.appendChild(s);
+    });
+  }
+
+  function setOnlineStatus(txt) {
+    document.getElementById("online-status").textContent = txt;
+  }
+
+  function disconnectOnline() {
+    if (netConn) { try { netConn.close(); } catch (e) {} netConn = null; }
+    if (netPeer) { try { netPeer.destroy(); } catch (e) {} netPeer = null; }
+    netRole = null;
+    remoteTarget = null;
+    document.getElementById("btn-online").textContent = "Online 2P";
+    document.getElementById("btn-online").classList.remove("active-emerald");
+    document.getElementById("online-room-box").classList.add("hidden");
+    document.getElementById("online-actions").classList.remove("hidden");
+    document.getElementById("btn-leave-room").classList.add("hidden");
+    setOnlineStatus("Host a room as Girl (Left) or join a friend's room as Boy (Right).");
+  }
+
+  function wireConnection(conn, role) {
+    netConn = conn;
+    netRole = role;
+    activeChar = role === "host" ? "girl" : "boy";
+    coop2P = false;
+    syncCharButtons();
+    const btn = document.getElementById("btn-online");
+    btn.textContent = role === "host" ? `Live: ${netRoomCode} (Girl)` : `Live: ${netRoomCode} (Boy)`;
+    btn.classList.add("active-emerald");
+    document.getElementById("btn-leave-room").classList.remove("hidden");
+    document.getElementById("online-overlay").classList.add("hidden");
+    showToast(role === "host" ? "Partner joined as Boy! Play together!" : "Connected as Boy! Help Girl reach the summit!");
+    SFX.unlock();
+
+    conn.on("data", (msg) => {
+      if (!msg || typeof msg !== "object") return;
+      if (msg.t === "state") {
+        if (msg.lv !== undefined && msg.lv !== currentLevelIdx) {
+          loadLevel(msg.lv);
+        }
+        remoteTarget = msg.p;
+        if (msg.levers) {
+          msg.levers.forEach((act, i) => {
+            if (act && levers[i] && !levers[i].active) {
+              levers[i].active = true;
+              linkState[levers[i].linkId] = true;
+              SFX.unlock();
+              showToast(levers[i].msg);
+            }
+          });
+        }
+        if (msg.stars) {
+          msg.stars.forEach((col, i) => {
+            if (col && stars[i] && !stars[i].collected) {
+              stars[i].collected = true;
+              starsCollected++;
+            }
+          });
+        }
+      }
+    });
+    conn.on("close", () => {
+      showToast("Partner disconnected.");
+      disconnectOnline();
+    });
+  }
+
+  async function hostOnlineRoom() {
+    try {
+      setOnlineStatus("Connecting to WebRTC lobby...");
+      await loadPeerJS();
+      disconnectOnline();
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      netRoomCode = Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+      netPeer = new Peer("chibi-skybound-" + netRoomCode);
+      netPeer.on("open", () => {
+        document.getElementById("online-code-display").textContent = netRoomCode;
+        document.getElementById("online-room-box").classList.remove("hidden");
+        document.getElementById("online-actions").classList.add("hidden");
+        document.getElementById("btn-leave-room").classList.remove("hidden");
+        setOnlineStatus("Waiting for Partner (Boy) to join with code " + netRoomCode + "...");
+      });
+      netPeer.on("connection", (conn) => {
+        conn.on("open", () => wireConnection(conn, "host"));
+      });
+      netPeer.on("error", (err) => setOnlineStatus("Connection error: " + err.message));
+    } catch (e) {
+      setOnlineStatus("Error: " + e.message);
+    }
+  }
+
+  async function joinOnlineRoom(code) {
+    code = (code || "").trim().toUpperCase();
+    if (code.length < 4) { setOnlineStatus("Enter a 4-character room code."); return; }
+    try {
+      setOnlineStatus("Joining room " + code + "...");
+      await loadPeerJS();
+      disconnectOnline();
+      netRoomCode = code;
+      netPeer = new Peer();
+      netPeer.on("open", () => {
+        const conn = netPeer.connect("chibi-skybound-" + code, { reliable: false });
+        conn.on("open", () => wireConnection(conn, "guest"));
+        conn.on("error", (err) => setOnlineStatus("Could not connect: " + err.message));
+      });
+      netPeer.on("error", (err) => setOnlineStatus("Room not found or error: " + err.message));
+    } catch (e) {
+      setOnlineStatus("Error: " + e.message);
+    }
+  }
+
+  // Hook online sync into the render/physics cadence
+  const _origUpdatePhysics = updatePhysics;
+  updatePhysics = function(dt) {
+    if (netRole) {
+      activeChar = netRole === "host" ? "girl" : "boy";
+      coop2P = false;
+    }
+    _origUpdatePhysics(dt);
+    if (netConn && netConn.open && netRole) {
+      const localKey = netRole === "host" ? "girl" : "boy";
+      const remoteKey = netRole === "host" ? "boy" : "girl";
+      if (remoteTarget) {
+        const rc = chars[remoteKey];
+        const k = Math.min(1, 18 * dt);
+        rc.x += (remoteTarget.x - rc.x) * k;
+        rc.y += (remoteTarget.y - rc.y) * k;
+        rc.z += (remoteTarget.z - rc.z) * k;
+        rc.vx = remoteTarget.vx; rc.vy = remoteTarget.vy; rc.vz = remoteTarget.vz;
+        rc.yaw = remoteTarget.yaw;
+        rc.grounded = remoteTarget.g;
+        rc.dashing = remoteTarget.d;
+        rc.flipAngle = remoteTarget.f;
+        rc.emoteTimer = remoteTarget.e;
+      }
+      netSendAccum += dt;
+      if (netSendAccum >= 0.04) {
+        netSendAccum = 0;
+        const lc = chars[localKey];
+        netConn.send({
+          t: "state",
+          lv: currentLevelIdx,
+          p: {
+            x: +lc.x.toFixed(3), y: +lc.y.toFixed(3), z: +lc.z.toFixed(3),
+            vx: +lc.vx.toFixed(2), vy: +lc.vy.toFixed(2), vz: +lc.vz.toFixed(2),
+            yaw: +lc.yaw.toFixed(3), g: lc.grounded, d: lc.dashing, f: +lc.flipAngle.toFixed(2), e: +lc.emoteTimer.toFixed(2),
+          },
+          levers: levers.map((l) => l.active),
+          stars: stars.map((s) => s.collected),
+        });
+      }
+    }
+  };
+
+  document.getElementById("btn-online").addEventListener("click", () => {
+    document.getElementById("online-overlay").classList.remove("hidden");
+  });
+  document.getElementById("btn-close-online").addEventListener("click", () => {
+    document.getElementById("online-overlay").classList.add("hidden");
+  });
+  document.getElementById("btn-host-room").addEventListener("click", hostOnlineRoom);
+  document.getElementById("btn-join-room").addEventListener("click", () => {
+    joinOnlineRoom(document.getElementById("join-code-input").value);
+  });
+  document.getElementById("btn-leave-room").addEventListener("click", disconnectOnline);
+  document.getElementById("btn-copy-link").addEventListener("click", () => {
+    const url = `${location.origin}${location.pathname}?room=${netRoomCode}`;
+    navigator.clipboard?.writeText(url);
+    showToast("Invite link copied! Send it to your partner.");
+  });
+
+  // Auto-join if opened with ?room=XXXX
+  const urlRoom = new URLSearchParams(location.search).get("room");
+  if (urlRoom) {
+    document.getElementById("online-overlay").classList.remove("hidden");
+    document.getElementById("join-code-input").value = urlRoom.toUpperCase();
+    joinOnlineRoom(urlRoom);
+  }
+
+  loadLevel(0);
+  const loadingEl = document.getElementById("loading-overlay");
+  loadingEl.style.opacity = "0";
+  loadingEl.style.pointerEvents = "none";
+  setTimeout(() => loadingEl.classList.add("hidden"), 300);
+  requestAnimationFrame(frame);
+})().catch((err) => {
+  console.error("Chibi Skybound Co-op startup error:", err);
+  const sub = document.getElementById("loading-sub");
+  if (sub) sub.textContent = "Error: " + (err && err.message ? err.message : String(err));
+});
