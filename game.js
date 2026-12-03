@@ -762,7 +762,24 @@
     })(),
     tether_seg: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, 0, 0, 0.14, 0.14, 1.0, [1, 1, 1], [0.95, 0.98, 1.0], [0.9, 0.94, 1.0]);
+      const segs = 6, r = 0.036;
+      const c1 = [1.0, 1.0, 1.0], c2 = [0.86, 0.86, 0.88];
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+        const x0 = Math.cos(a0) * r, y0 = Math.sin(a0) * r;
+        const x1 = Math.cos(a1) * r, y1 = Math.sin(a1) * r;
+        m.addQuad([x0, y0, -0.5], [x1, y1, -0.5], [x1, y1, 0.5], [x0, y0, 0.5], i % 2 === 0 ? c1 : c2);
+      }
+      return m.build();
+    })(),
+    red_knot: (() => {
+      const m = createMeshBuilder();
+      const red = [0.96, 0.08, 0.14], bright = [1.0, 0.22, 0.26];
+      // Snug crimson finger band + tiny knot + two delicate trailing thread ends
+      m.addCylinder(0, 0, 0, 0.068, 0.068, 0.042, 10, bright, red, red);
+      m.addSphere(0, 0.01, 0.055, 0.042, 0.038, 0.038, 5, 8, bright);
+      m.addBox(-0.045, -0.045, 0.065, 0.024, 0.11, 0.024, bright, red, red);
+      m.addBox( 0.045, -0.045, 0.065, 0.024, 0.11, 0.024, bright, red, red);
       return m.build();
     })(),
     resonance_crystal: (() => {
@@ -1329,6 +1346,7 @@
       onPlatform: null,
       spawn: [0, 0.1, 0],
       lastSafePos: [0, 0.1, 0],
+      fingerPos: null,
       anim: createAnimController("Idle"),
       emoteTimer: 0,
       invulnTimer: 0,
@@ -1699,13 +1717,13 @@
     timeEl.className = "font-mono font-bold text-xs tabular-nums " +
       (lowTime ? "text-rose-400 danger-pulse" : warnTime ? "text-amber-300" : "text-slate-100");
 
-    // Live Energy Tether Pill
+    // Live Red String Pill
     const tetherEl = document.getElementById("hud-tether");
     if (tetherEl) {
-      const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : "SLACK"));
-      tetherEl.textContent = `Tether ${tetherDist.toFixed(1)}m · ${stateLabel}`;
+      const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : "TIED"));
+      tetherEl.textContent = `Red String ${tetherDist.toFixed(1)}m · ${stateLabel}`;
       tetherEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-mono font-bold whitespace-nowrap " +
-        (tetherTaut ? "text-rose-400 danger-pulse" : (tetherCharged ? "text-amber-300" : "text-sky-300"));
+        (tetherTaut ? "text-rose-400 danger-pulse" : (tetherCharged ? "text-amber-300" : "text-rose-300"));
     }
 
     // Active Role Ability Pill
@@ -2443,9 +2461,10 @@
       chars.boy.x  -= nx * push; chars.boy.z  -= nz * push;
     }
 
-    // === LIVE ENERGY TETHER: TENSION, SNAP-BACK, CRYSTAL SLICING & BUMPER STUN ===
-    const ax = chars.girl.x, ay = chars.girl.y + 1.0, az = chars.girl.z;
-    const bx = chars.boy.x,  by = chars.boy.y  + 1.0, bz = chars.boy.z;
+    // === LIVE RED STRING OF FATE: TENSION, SNAP-BACK, CRYSTAL SLICING & BUMPER STUN ===
+    const gFP = chars.girl.fingerPos, bFP = chars.boy.fingerPos;
+    const ax = gFP ? gFP[0] : chars.girl.x, ay = gFP ? gFP[1] : chars.girl.y + 0.45, az = gFP ? gFP[2] : chars.girl.z;
+    const bx = bFP ? bFP[0] : chars.boy.x,  by = bFP ? bFP[1] : chars.boy.y  + 0.45, bz = bFP ? bFP[2] : chars.boy.z;
     const txVec = bx - ax, tyVec = by - ay, tzVec = bz - az;
     tetherDist = Math.hypot(txVec, tyVec, tzVec);
     tetherCharged = chars.boy.anchored || (tetherDist >= 17.0 && tetherDist < 24.5);
@@ -2769,53 +2788,10 @@
       drawWorldMesh(PREFABS.particle, mat4TRS(pt.x, pt.y, pt.z, 0, 0, 0, sc, sc, sc), pt.col, 1.0, 1.0);
     }
 
-    // Live 3D Energy Tether (14-segment glowing catenary between Girl & Boy!)
+    // Drop Shadows + Active Selection Ring
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    {
-      const NSEG = 14;
-      const gx = chars.girl.x, gy = chars.girl.y + 1.02, gz = chars.girl.z;
-      const bx = chars.boy.x,  by = chars.boy.y  + 1.02, bz = chars.boy.z;
-      const sag = (tetherCharged || tetherTaut) ? 0.08 : Math.min(1.15, tetherDist * 0.065);
-      const thick = tetherTaut ? 1.55 : (tetherCharged ? 1.38 + Math.sin(simTime * 16.0) * 0.18 : 0.95);
-      let px = gx, py = gy, pz = gz;
-      for (let i = 1; i <= NSEG; i++) {
-        const t = i / NSEG;
-        const nx = gx + (bx - gx) * t;
-        const ny = gy + (by - gy) * t - Math.sin(Math.PI * t) * sag;
-        const nz = gz + (bz - gz) * t;
-        const dx = nx - px, dy = ny - py, dz = nz - pz;
-        const slen = Math.hypot(dx, dy, dz) || 0.001;
-        const horiz = Math.hypot(dx, dz) || 0.0001;
-        const yaw = Math.atan2(dx, dz);
-        const pitch = -Math.atan2(dy, horiz);
-        let col;
-        if (tetherTaut) {
-          const fl = 0.5 + 0.5 * Math.sin(simTime * 24.0 + i);
-          col = [1.0, 0.25 + fl * 0.45, 0.30];
-        } else if (tetherCharged) {
-          const fl = 0.5 + 0.5 * Math.sin(simTime * 14.0 - i * 0.7);
-          col = [1.0, 0.84 + fl * 0.14, 0.35 + fl * 0.40];
-        } else {
-          col = [
-            LINK_COLORS.pink[0] * (1 - t) + LINK_COLORS.blue[0] * t,
-            LINK_COLORS.pink[1] * (1 - t) + LINK_COLORS.blue[1] * t,
-            LINK_COLORS.pink[2] * (1 - t) + LINK_COLORS.blue[2] * t,
-          ];
-        }
-        drawWorldMesh(
-          PREFABS.tether_seg,
-          mat4TRS((px + nx) * 0.5, (py + ny) * 0.5, (pz + nz) * 0.5, yaw, pitch, 0, thick, thick, slen * 1.04),
-          col,
-          tetherCharged || tetherTaut ? 0.92 : 0.76,
-          1.0
-        );
-        px = nx; py = ny; pz = nz;
-      }
-    }
-
-    // Drop Shadows + Active Selection Ring
     for (const ch of [chars.girl, chars.boy]) {
       if (ch.shadowY > -500) {
         const h = Math.max(0, ch.y - ch.shadowY);
@@ -2852,8 +2828,87 @@
       const bones = computeSkinMatrices(mesh, ch.anim);
       const flipLift = ch.flipAngle > 0.001 ? 0.98 * (1.0 - Math.cos(ch.flipAngle)) : 0.0;
       const model = mat4TRS(ch.x, ch.y + flipLift, ch.z, ch.yaw, ch.flipAngle, 0, ch.squashXZ, ch.squashY, ch.squashXZ);
+
+      // Extract exact animated fingertip world position from 44-bone skeleton!
+      // Girl: Right Hand Fingers (bone 31, inner side facing Boy)
+      // Boy:  Left Hand Fingers  (bone 24, inner side facing Girl)
+      const fBoneIdx = ch.key === "girl" ? 31 : 24;
+      const fw = skinTmpWorld[fBoneIdx];
+      if (fw) {
+        const lx = fw[12], ly = fw[13], lz = fw[14];
+        ch.fingerPos = [
+          model[0]*lx + model[4]*ly + model[8]*lz  + model[12],
+          model[1]*lx + model[5]*ly + model[9]*lz  + model[13],
+          model[2]*lx + model[6]*ly + model[10]*lz + model[14],
+        ];
+      }
+
       const hurtFlash = ch.invulnTimer > 0 && (Math.floor(ch.invulnTimer * 16) % 2 === 0);
       drawChibi(mesh, model, bones, hurtFlash);
+    }
+
+    // --- PASS 4: RED STRING OF FATE TIED TO GIRL'S & BOY'S FINGERS ---
+    if (chars.girl.fingerPos && chars.boy.fingerPos) {
+      gl.useProgram(worldProg);
+      gl.uniformMatrix4fv(wLoc.uProj, false, proj);
+      gl.uniformMatrix4fv(wLoc.uView, false, view);
+      gl.uniform3fv(wLoc.uCamPos, [camX, camY, camZ]);
+      gl.uniform3fv(wLoc.uFogCol, sky.fog);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+
+      const [gx, gy, gz] = chars.girl.fingerPos;
+      const [bx, by, bz] = chars.boy.fingerPos;
+
+      // Crimson finger-tie loops & tiny ribbon knots right around both fingers
+      const knotCol = tetherCharged ? [1.0, 0.24, 0.26] : [0.96, 0.08, 0.14];
+      drawWorldMesh(PREFABS.red_knot, mat4TRS(gx, gy, gz, chars.girl.yaw, 0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
+      drawWorldMesh(PREFABS.red_knot, mat4TRS(bx, by, bz, chars.boy.yaw,  0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
+
+      // Silky 24-segment crimson Red String draping naturally from finger to finger
+      const NSEG = 24;
+      const sag = tetherTaut ? 0.04 : (tetherCharged ? 0.14 : Math.min(1.10, tetherDist * 0.068));
+      const thick = tetherTaut ? 1.25 : (tetherCharged ? 1.15 + Math.sin(simTime * 14.0) * 0.12 : 0.92);
+      let px = gx, py = gy, pz = gz;
+      for (let i = 1; i <= NSEG; i++) {
+        const t = i / NSEG;
+        const arch = Math.sin(Math.PI * t);
+        const breeze = tetherTaut
+          ? Math.sin(simTime * 48.0 + t * 18.0) * 0.025 * arch
+          : Math.sin(simTime * 3.0 + t * 5.0) * 0.055 * arch;
+        const nx = gx + (bx - gx) * t;
+        const ny = gy + (by - gy) * t - arch * sag + breeze * 0.4;
+        const nz = gz + (bz - gz) * t + breeze;
+        const dx = nx - px, dy = ny - py, dz = nz - pz;
+        const slen = Math.hypot(dx, dy, dz) || 0.001;
+        const horiz = Math.hypot(dx, dz) || 0.0001;
+        const yaw = Math.atan2(dx, dz);
+        const pitch = -Math.atan2(dy, horiz);
+
+        let col, unlitAmt;
+        if (tetherTaut) {
+          const fl = 0.5 + 0.5 * Math.sin(simTime * 26.0 + i);
+          col = [1.0, 0.06 + fl * 0.22, 0.10 + fl * 0.12];
+          unlitAmt = 0.92;
+        } else if (tetherCharged) {
+          const fl = 0.5 + 0.5 * Math.sin(simTime * 12.0 - i * 0.65);
+          col = [1.0, 0.14 + fl * 0.36, 0.16 + fl * 0.18];
+          unlitAmt = 0.85;
+        } else {
+          const sheen = 0.5 + 0.5 * Math.sin(t * Math.PI * 3.0 - simTime * 2.5);
+          col = [0.90 + sheen * 0.10, 0.06 + sheen * 0.07, 0.11 + sheen * 0.06];
+          unlitAmt = 0.55;
+        }
+        drawWorldMesh(
+          PREFABS.tether_seg,
+          mat4TRS((px + nx) * 0.5, (py + ny) * 0.5, (pz + nz) * 0.5, yaw, pitch, 0, thick, thick, slen * 1.08),
+          col,
+          1.0,
+          unlitAmt
+        );
+        px = nx; py = ny; pz = nz;
+      }
     }
 
     requestAnimationFrame(frame);
