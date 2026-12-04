@@ -180,17 +180,18 @@
 
       <!-- Core Rules Pills -->
       <div class="flex flex-wrap items-center justify-center gap-1.5">
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-amber-300 border border-white/10">&#129513; 30 Mechanics / Level &middot; 360 Puzzles</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-pink-300 border border-white/10">&#9889; F: Dash / Anchor Slam</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 border border-white/10">&#128279; G: String Rescue</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-rose-300 border border-white/10">&#128062; T: Pet / Dial / Mirror / Dance</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-amber-300 border border-white/10">&#129513; 30 Mechanics &middot; Branching Side Paths</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-pink-300 border border-white/10">&#9889; F: Dash / Anchor</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 border border-white/10">&#128279; G: Rescue / Tug &middot; E: Wave</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-sky-300 border border-white/10">&#128065; Hold V: Partner Peek</span>
       </div>
 
-      <!-- Mode Picker -->
-      <div class="flex items-center justify-center gap-1.5">
+      <!-- Mode Picker + Cozy/Arcade Toggle -->
+      <div class="flex flex-wrap items-center justify-center gap-1.5">
         <button id="title-mode-solo" class="hud-btn active" type="button">Solo Swap</button>
         <button id="title-mode-2p" class="hud-btn" type="button">2P Local</button>
         <button id="title-mode-online" class="hud-btn" type="button">Online 2P</button>
+        <button id="title-gamemode" class="hud-btn active-emerald" type="button" title="Toggle Cozy Co-op (zero timer/hearts stress) vs Arcade Challenge">&#127807; Cozy Co-op</button>
       </div>
 
       <!-- Dual-Biome Convergence Chapter Grid -->
@@ -301,6 +302,7 @@
           <button id="btn-online" class="hud-btn" title="Play Online 2-Player Co-op across two PCs/phones">Online 2P</button>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-gamemode" class="hud-btn active-emerald" title="Toggle Cozy Co-op vs Arcade Mode">&#127807; Cozy Co-op</button>
           <button id="btn-shading" class="hud-btn active-sky" title="Toggle Unlit Albedo vs 3-Point Lit (L)">Unlit</button>
           <button id="btn-outline" class="hud-btn active-sky" title="Toggle Ink Outline (O)">Ink</button>
           <button id="btn-sound" class="hud-btn active-sky" title="Toggle Music &amp; SFX (M)">SFX</button>
@@ -308,6 +310,13 @@
           <button id="btn-title" class="hud-btn" title="Return to Title Screen">Title</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Live Picture-in-Picture "Partner Peek" Frame (Hold V or auto-pops on partner actions!) -->
+  <div id="pip-frame" class="hidden pointer-events-none absolute z-20 rounded-2xl" style="right:14px; bottom:54px; border:2px solid rgba(251,113,133,0.85); box-shadow:0 8px 28px rgba(0,0,0,0.45); overflow:hidden;">
+    <div id="pip-label" class="px-2.5 py-1 text-[11px] font-bold text-white" style="background:linear-gradient(180deg, rgba(15,23,42,0.88), rgba(15,23,42,0.0));">
+      &#128065; Partner's Realm (Hold V)
     </div>
   </div>
 

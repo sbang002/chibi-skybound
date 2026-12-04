@@ -3064,6 +3064,11 @@
   let tetherTaut = false;
   let stringConnectBlend = 0.0;
   let rescueCooldown = 0;
+  let gameMode = "cozy"; // "cozy" (zero-stress It Takes Two default!) | "arcade" (30:00 timer + 5 hearts)
+  let cozyElapsed = 0;
+  let pipTimer = 0;
+  let pipLabel = "";
+  let emoteCd = 0;
   let windState = { phase: "calm", timer: 4.5, dir: 1 };
   let updraftState = { active: false, timer: 5.0 };
 
@@ -3306,6 +3311,49 @@
     stringPulseCol = col || [1.0, 0.85, 0.30];
   }
 
+  function triggerPipPeek(label, dur = 2.6) {
+    if (isSameWorld() || (coop2P && !netRole)) return;
+    pipTimer = Math.max(pipTimer, dur);
+    if (label) pipLabel = label;
+  }
+
+  function triggerEmote(ch, fromRemote = false) {
+    if (!gameStarted || courseWon || courseLost) return;
+    if (!fromRemote && emoteCd > 0) return;
+    if (!fromRemote) emoteCd = 1.1;
+    ch.emoteTimer = 1.05;
+    ch.squashY = 1.24; ch.squashXZ = 0.84;
+    if (ch.grounded) { ch.vy = 5.4; ch.grounded = false; }
+    const partner = ch.key === "girl" ? chars.boy : chars.girl;
+    const isHighFive = isSameWorld() && Math.hypot(ch.x - partner.x, ch.z - partner.z) < 2.9 && Math.abs(ch.y - partner.y) < 1.8;
+    if (isHighFive) {
+      partner.emoteTimer = 1.1;
+      partner.squashY = 1.24; partner.squashXZ = 0.84;
+      if (partner.grounded) { partner.vy = 5.8; partner.grounded = false; }
+      starsCollected += 2;
+      SFX.crownGet();
+      spawnParticles((ch.x + partner.x) * 0.5, ch.y + 1.5, (ch.z + partner.z) * 0.5, 30, LINK_COLORS.gold, 4.8, 4.4);
+      spawnParticles(ch.x, ch.y + 1.3, ch.z, 16, LINK_COLORS.pink, 3.6, 3.2);
+      spawnParticles(partner.x, partner.y + 1.3, partner.z, 16, LINK_COLORS.blue, 3.6, 3.2);
+      showToast("🙌 Synchronized High-Five! (+2 Bonus ★)");
+    } else {
+      SFX.critterFriend();
+      const col = ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue;
+      triggerStringPulse(col);
+      spawnParticles(ch.x, ch.y + 1.4, ch.z, 18, col, 3.4, 3.2);
+      if (fromRemote) {
+        triggerPipPeek(`${ch.key === "girl" ? "🎀 Girl" : "⚓ Boy"} waved at you!`, 2.2);
+        showToast(`${ch.key === "girl" ? "🎀 Girl" : "⚓ Boy"} cheered & waved across the Red String!`);
+      } else {
+        showToast(`${ch.key === "girl" ? "🎀 Girl" : "⚓ Boy"} waved & cheered! (Hold V to Peek Partner)`);
+      }
+    }
+    if (!fromRemote && netRole) {
+      sendNetEvent({ t: "emote", epoch: netRunEpoch, charKey: ch.key });
+    }
+    updateHud();
+  }
+
   function retryFromCheckpoint(fromRemote = false) {
     if (!courseLost || timeLeft <= 15) {
       loadLevel(currentLevelIdx, false, fromRemote);
@@ -3333,9 +3381,8 @@
   function damageTeam(ch, causeMsg, isFall = false, fromRemote = false) {
     if (!gameStarted || courseWon || courseLost) return;
     if (!fromRemote && ch.invulnTimer > 0) return;
-    hearts = Math.max(0, hearts - 1);
     ch.invulnTimer = 1.65;
-    camShake = 0.36;
+    camShake = 0.28;
     triggerDamageFlash();
     if (isFall) SFX.fall(); else SFX.hurt();
     spawnParticles(ch.x, ch.y + 1.0, ch.z, 16, [1.0, 0.28, 0.38], 4.2, 3.2);
@@ -3344,6 +3391,16 @@
       netSeenEvents.add(eid);
       sendNetEvent({ t: "dmg", epoch: netRunEpoch, eid, charKey: ch.key, cause: causeMsg, isFall: !!isFall });
     }
+    if (fromRemote) {
+      triggerPipPeek(`😂 ${ch.key === "girl" ? "Girl" : "Boy"} tumbled!`, 2.4);
+    }
+    // Cozy Co-op Mode (It Takes Two style!): zero heart loss, zero Game Over — instant playful respawn!
+    if (gameMode === "cozy") {
+      showToast(`✨ Cozy Respawn — ${causeMsg}`);
+      updateHud();
+      return;
+    }
+    hearts = Math.max(0, hearts - 1);
     updateHud();
     if (hearts <= 0) {
       triggerLose("Out of Hearts!", `${causeMsg} Resume from your latest Sector Checkpoint or restart the chapter!`);
@@ -3403,6 +3460,9 @@
       ch.dashTimer = superBoost ? 0.30 : 0.20;
       ch.dashCd = 1.55;
       fovKick = superBoost ? 7.0 : 4.8;
+      // Real-Time Kinetic Synergy: Girl's Slingshot Dash sends a Spark Surge down the Red String to boost Boy's speed!
+      chars.boy.speedBuff = Math.max(chars.boy.speedBuff, 3.2);
+      triggerStringPulse(LINK_COLORS.pink);
       ch.squashY = 0.82; ch.squashXZ = 1.24;
       ch.emoteTimer = 0.35;
       if (superBoost) {
@@ -3573,7 +3633,19 @@
       return;
     }
 
-    showToast("Use G when a partner is falling (Rescue) or while Boy is Anchored (Tether Snap)!");
+    // 3. Playful Red String Tug! (It Takes Two toyfulness — tugs partner with a cheerful hop & pulse!)
+    rescueCooldown = 1.8;
+    SFX.swap();
+    const tugCol = initiator.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue;
+    triggerStringPulse(tugCol);
+    if (partner.grounded && !partner.anchored) { partner.vy = 4.6; partner.grounded = false; }
+    partner.squashY = 1.18; partner.squashXZ = 0.86;
+    spawnParticles(partner.x, partner.y + 1.0, partner.z, 12, tugCol, 2.8, 2.4);
+    showToast(`🎀 ${initiator.key === "girl" ? "Girl" : "Boy"} playfully tugged the Red String!`);
+    if (netRole) {
+      sendNetEvent({ t: "tug", epoch: netRunEpoch, fromKey: initiator.key });
+    }
+    updateHud();
   }
 
   function findNearCritter(ch, maxDist = 3.5) {
@@ -3835,6 +3907,8 @@
     loseReason = "";
     hearts = MAX_HEARTS;
     timeLeft = lv.timeLimit;
+    cozyElapsed = 0;
+    pipTimer = 0;
     starQuota = lv.starQuota;
     quotaAnnounced = false;
     crystalsActivated = 0;
@@ -4077,20 +4151,28 @@
   function updateHud() {
     const heartsEl = document.getElementById("hud-hearts");
     if (heartsEl) {
-      let html = "";
-      for (let i = 0; i < MAX_HEARTS; i++) {
-        html += i < hearts
-          ? `<span class="text-rose-400">&#9829;</span>`
-          : `<span class="text-slate-400" style="opacity:0.35;">&#9825;</span>`;
+      if (gameMode === "cozy") {
+        heartsEl.innerHTML = `<span class="text-emerald-300 text-xs font-extrabold">&#8734; Cozy</span>`;
+        heartsEl.classList.remove("danger-pulse");
+      } else {
+        let html = "";
+        for (let i = 0; i < MAX_HEARTS; i++) {
+          html += i < hearts
+            ? `<span class="text-rose-400">&#9829;</span>`
+            : `<span class="text-slate-400" style="opacity:0.35;">&#9825;</span>`;
+        }
+        heartsEl.innerHTML = html;
+        heartsEl.classList.toggle("danger-pulse", gameStarted && !courseWon && !courseLost && hearts === 1);
       }
-      heartsEl.innerHTML = html;
-      heartsEl.classList.toggle("danger-pulse", gameStarted && !courseWon && !courseLost && hearts === 1);
     }
 
     document.getElementById("hud-stars").textContent = `${starsCollected} / ${totalStars}`;
     const reqEl = document.getElementById("hud-star-req");
     if (reqEl) {
-      if (starsCollected >= starQuota) {
+      if (gameMode === "cozy") {
+        reqEl.textContent = "✓ Cozy";
+        reqEl.className = "text-[11px] font-bold text-emerald-300";
+      } else if (starsCollected >= starQuota) {
         reqEl.textContent = "✓ Summit Open";
         reqEl.className = "text-[11px] font-bold text-emerald-300";
       } else {
@@ -4100,11 +4182,16 @@
     }
 
     const timeEl = document.getElementById("hud-time");
-    timeEl.textContent = formatTime(timeLeft);
-    const lowTime = gameStarted && !courseWon && !courseLost && timeLeft <= 10.0;
-    const warnTime = gameStarted && !courseWon && !courseLost && timeLeft <= 30.0 && timeLeft > 10.0;
-    timeEl.className = "font-mono font-bold text-xs tabular-nums " +
-      (lowTime ? "text-rose-400 danger-pulse" : warnTime ? "text-amber-300" : "text-slate-100");
+    if (gameMode === "cozy") {
+      timeEl.textContent = formatTime(cozyElapsed);
+      timeEl.className = "font-mono font-bold text-xs tabular-nums text-emerald-300";
+    } else {
+      timeEl.textContent = formatTime(timeLeft);
+      const lowTime = gameStarted && !courseWon && !courseLost && timeLeft <= 10.0;
+      const warnTime = gameStarted && !courseWon && !courseLost && timeLeft <= 30.0 && timeLeft > 10.0;
+      timeEl.className = "font-mono font-bold text-xs tabular-nums " +
+        (lowTime ? "text-rose-400 danger-pulse" : warnTime ? "text-amber-300" : "text-slate-100");
+    }
 
     // Live Red String Pill + Partner Relative Progress Readout
     const tetherEl = document.getElementById("hud-tether");
@@ -4344,6 +4431,8 @@
         if (coop2P) triggerRoleAction(chars.boy);
       } else if (k === "KeyG") {
         triggerTetherPull(coop2P ? chars.girl : chars[activeChar]);
+      } else if (k === "KeyE") {
+        triggerEmote(coop2P ? chars.girl : chars[activeChar]);
       } else if (k === "KeyT") {
         interactWithCritter(coop2P ? chars.girl : chars[activeChar]);
       } else if (k === "Comma" && coop2P) {
@@ -4467,6 +4556,24 @@
     });
   });
   document.getElementById("btn-start-game").addEventListener("click", () => startGameRun(currentLevelIdx));
+  function toggleGameMode() {
+    gameMode = gameMode === "cozy" ? "arcade" : "cozy";
+    const isCozy = gameMode === "cozy";
+    for (const el of [document.getElementById("btn-gamemode"), document.getElementById("title-gamemode")]) {
+      if (!el) continue;
+      el.textContent = isCozy ? "🌿 Cozy Co-op" : "⏱ Arcade Mode";
+      el.classList.toggle("active-emerald", isCozy);
+      el.classList.toggle("active", !isCozy);
+    }
+    showToast(isCozy
+      ? "🌿 Cozy Co-op Mode: Zero timer stress & instant playful respawns!"
+      : "⏱ Arcade Mode: 30:00 countdown, 5 shared hearts & S-Rank challenge!");
+    updateHud();
+  }
+  const btnGamemode = document.getElementById("btn-gamemode");
+  if (btnGamemode) btnGamemode.addEventListener("click", toggleGameMode);
+  const titleGamemode = document.getElementById("title-gamemode");
+  if (titleGamemode) titleGamemode.addEventListener("click", toggleGameMode);
   const btnHudDrawer = document.getElementById("btn-hud-drawer");
   const hudDrawer = document.getElementById("hud-drawer");
   if (btnHudDrawer && hudDrawer) {
@@ -5096,19 +5203,29 @@
     if (tautToastCd > 0) tautToastCd = Math.max(0, tautToastCd - dt);
     if (barrierHintCd > 0) barrierHintCd = Math.max(0, barrierHintCd - dt);
     if (rescueCooldown > 0) rescueCooldown = Math.max(0, rescueCooldown - dt);
+    if (pipTimer > 0) pipTimer = Math.max(0, pipTimer - dt);
+    if (emoteCd > 0) emoteCd = Math.max(0, emoteCd - dt);
+    if (chars.boy.anchored) {
+      // Real-Time Kinetic Synergy: Boy's Heavy Anchor gives Girl continuous Tether Uplift (+jump height)!
+      chars.girl.jumpBuff = Math.max(chars.girl.jumpBuff, 0.35);
+    }
 
-    // Countdown timer & final 10-second urgency tick
+    // Cozy Co-op Mode (zero-stress stopwatch!) vs Arcade Mode (countdown timer)
     if (gameStarted && !courseWon && !courseLost) {
-      timeLeft = Math.max(0, timeLeft - dt);
-      if (timeLeft <= 10.0 && timeLeft > 0) {
-        const secInt = Math.ceil(timeLeft);
-        if (secInt !== lastTickSec) {
-          lastTickSec = secInt;
-          SFX.tick();
+      if (gameMode === "cozy") {
+        cozyElapsed += dt;
+      } else {
+        timeLeft = Math.max(0, timeLeft - dt);
+        if (timeLeft <= 10.0 && timeLeft > 0) {
+          const secInt = Math.ceil(timeLeft);
+          if (secInt !== lastTickSec) {
+            lastTickSec = secInt;
+            SFX.tick();
+          }
         }
-      }
-      if (timeLeft <= 0) {
-        triggerLose("Time's Up!", "The sky clock ran out before both characters reached the Summit!");
+        if (timeLeft <= 0) {
+          triggerLose("Time's Up!", "The sky clock ran out before both characters reached the Summit!");
+        }
       }
 
       // Desert Regional Event: Periodic Solar Wind Gusts (telegraphed 1.5s ahead!)
@@ -6628,7 +6745,7 @@
     chars.girl.onGoalPad = Math.hypot(chars.girl.x - (goalPos[0] - 1.5), chars.girl.z - goalPos[2]) < 1.7 && Math.abs(chars.girl.y - goalPos[1]) < 1.8;
     chars.boy.onGoalPad  = Math.hypot(chars.boy.x  - (goalPos[0] + 1.5), chars.boy.z  - goalPos[2]) < 1.7 && Math.abs(chars.boy.y  - goalPos[1]) < 1.8;
 
-    const quotaMet = starsCollected >= starQuota;
+    const quotaMet = gameMode === "cozy" || starsCollected >= starQuota;
     if (gameStarted && !courseWon && !courseLost && (chars.girl.onGoalPad || chars.boy.onGoalPad) && !quotaMet && earlySummitToastCd <= 0) {
       earlySummitToastCd = 2.6;
       showToast(`Summit Locked! Collect ${starQuota - starsCollected} more ★ to unlock!`);
@@ -7299,7 +7416,7 @@
       }
     }
     if (inRealm(goalPos[0], goalPos[2])) {
-      const quotaMet = starsCollected >= starQuota;
+      const quotaMet = gameMode === "cozy" || starsCollected >= starQuota;
       drawWorldMesh(PREFABS.goal_pad_arch, mat4TRS(goalPos[0], goalPos[1], goalPos[2], 0, 0, 0, 1, 1, 1), quotaMet ? [1, 1, 1] : [0.74, 0.76, 0.82]);
       const gPadCol = !quotaMet ? [0.52, 0.54, 0.62] : (chars.girl.onGoalPad ? [0.32, 0.96, 0.62] : LINK_COLORS.pink);
       const bPadCol = !quotaMet ? [0.52, 0.54, 0.62] : (chars.boy.onGoalPad  ? [0.32, 0.96, 0.62] : LINK_COLORS.blue);
@@ -7855,6 +7972,29 @@
       const hideKey = sameW ? null : (focusChar.key === "girl" ? "boy" : "girl");
       gl.enable(gl.SCISSOR_TEST);
       renderViewport(0, 0, cw, ch, camTargetX, camTargetY, camTargetZ, curSky, hideKey, camTargetX, coop2P && sameW, dt);
+
+      // LIVE PICTURE-IN-PICTURE "PARTNER PEEK" (Hold V anytime, OR auto-pops 2.5s when partner unlocks/falls/waves!)
+      const showPip = gameStarted && !sameW && (keys.KeyV || pipTimer > 0);
+      const pipEl = document.getElementById("pip-frame");
+      if (showPip) {
+        const pChar = focusChar.key === "girl" ? chars.boy : chars.girl;
+        const pHide = focusChar.key;
+        const pw = Math.max(160, Math.floor(cw * 0.26));
+        const ph = Math.max(110, Math.floor(ch * 0.26));
+        const pad = Math.floor(14 * dpr);
+        const px = cw - pw - pad;
+        const py = Math.floor(54 * dpr);
+        renderViewport(px, py, pw, ph, pChar.x, pChar.y + 1.5, pChar.z, getCharSky(pChar), pHide, pChar.x, false, dt);
+        if (pipEl) {
+          pipEl.classList.remove("hidden");
+          pipEl.style.width = `${Math.round(pw / dpr)}px`;
+          pipEl.style.height = `${Math.round(ph / dpr)}px`;
+          const lbl = document.getElementById("pip-label");
+          if (lbl) lbl.textContent = (pipTimer > 0 && pipLabel) ? pipLabel : (pChar.key === "girl" ? "👁 Girl's Realm (Hold V)" : "👁 Boy's Realm (Hold V)");
+        }
+      } else if (pipEl) {
+        pipEl.classList.add("hidden");
+      }
       gl.disable(gl.SCISSOR_TEST);
     }
 
@@ -7998,6 +8138,27 @@
         return;
       }
 
+      // 4b. Expressive Partner Wave / High-Five Emote RPC (E key)
+      if (msg.t === "emote") {
+        const src = chars[msg.charKey];
+        if (src) triggerEmote(src, true);
+        return;
+      }
+
+      // 4c. Playful Red String Tug RPC (G key when safe)
+      if (msg.t === "tug") {
+        const localCh = chars[netRole === "host" ? "girl" : "boy"];
+        const tugCol = msg.fromKey === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue;
+        SFX.swap();
+        triggerStringPulse(tugCol);
+        triggerPipPeek(`🎀 ${msg.fromKey === "girl" ? "Girl" : "Boy"} tugged the string!`, 2.0);
+        if (localCh.grounded && !localCh.anchored) { localCh.vy = 4.6; localCh.grounded = false; }
+        localCh.squashY = 1.18; localCh.squashXZ = 0.86;
+        spawnParticles(localCh.x, localCh.y + 1.0, localCh.z, 12, tugCol, 2.8, 2.4);
+        showToast(`🎀 ${msg.fromKey === "girl" ? "Girl" : "Boy"} playfully tugged the Red String!`);
+        return;
+      }
+
       // 5. High-frequency State Sync (25 Hz)
       if (msg.t === "state") {
         if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
@@ -8018,12 +8179,13 @@
           hearts = 0;
           triggerLose(msg.lt || "Run Failed", msg.lr || "Your co-op run ended!");
         }
-        // Merge remote realm's solved linkState keys (syncs ALL 30 mechanics including T Dials/Mirrors/Dance/Totems!)
+        // Merge remote realm's solved linkState keys (syncs ALL 30 mechanics + auto-pops PiP Partner Peek!)
         if (Array.isArray(msg.links)) {
           for (const lk of msg.links) {
             if (lk && !remoteLinkState[lk]) {
               remoteLinkState[lk] = true;
               triggerStringPulse(netRole === "host" ? LINK_COLORS.blue : LINK_COLORS.pink);
+              triggerPipPeek(`✨ ${netRole === "host" ? "Boy" : "Girl"} unlocked your path!`, 2.6);
             }
           }
         }
