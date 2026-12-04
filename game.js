@@ -1015,6 +1015,18 @@
       m.addBox( 0.0,  1.45, 0, 0.68, 0.14, 0.92, [1, 1, 1], [1, 1, 1], [0.9, 0.9, 0.9]);
       return m.build();
     })(),
+    // 27. Partner-Lock Energy Curtain (Impassable forcefield on locked gates, drawbridges, lifts, fans & portals!)
+    lock_curtain: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, 0.5, 0, 1.0, 1.0, 0.14, [1, 1, 1], [1, 1, 1], [1, 1, 1]);
+      return m.build();
+    })(),
+    // 28. Protective Crystal/Boulder Seal Cage (Seals levers & crates guarded behind unbroken Cracked Barriers!)
+    lock_cage: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, 0.5, 0, 1.0, 1.0, 1.0, [1, 1, 1], [1, 1, 1], [1, 1, 1]);
+      return m.build();
+    })(),
   };
 
   // =========================================================================
@@ -1581,18 +1593,19 @@
         P({ x: 0.0, y: chamY, z: chamZ, sx: 17.6, sy: 1.2, sz: 13.4, prefab: platPref(eB) }, eB);
         PR(eB, -7.4, chamY, chamZ + 4.8, 0.92, 0); PR(eB, 7.4, chamY, chamZ + 4.8, 0.92, 1);
         BP(0.0, chamY, chamZ + 3.2, 5.4, 2.8, 0.0, eB);
-        // Dual Cracked Barriers + 2 Rune Crates -> Twin Temple Core Plates -> Twin Wind Fans!
+        // Dual Cracked Barriers + 2 Rune Crates -> Twin Temple Core Plates -> Twin Wind Fans (BOTH cores required!)
         barriers.push({ x: -4.4, y: chamY, z: chamZ - 0.6, sx: 0.9, sz: 3.4, role: "girl", color: "pink" });
         crates.push({ x: -6.4, y: chamY, z: chamZ - 0.6 });
-        plates.push({ x: -2.0, y: chamY, z: chamZ - 1.6, linkId: `${id}_fanL`, color: "pink", msg: "West Temple Core Locked — Left Wind Fan Active!" });
+        plates.push({ x: -2.0, y: chamY, z: chamZ - 1.6, linkId: `${id}_fanL`, color: "pink", msg: "West Temple Core Locked! Lock BOTH cores to power the Twin Wind Fans!" });
 
         barriers.push({ x:  4.4, y: chamY, z: chamZ - 0.6, sx: 0.9, sz: 3.4, role: "boy",  color: "blue" });
         crates.push({ x:  6.4, y: chamY, z: chamZ - 0.6 });
-        plates.push({ x:  2.0, y: chamY, z: chamZ - 1.6, linkId: `${id}_fanR`, color: "blue", msg: "East Temple Core Locked — Right Wind Fan Active!" });
+        plates.push({ x:  2.0, y: chamY, z: chamZ - 1.6, linkId: `${id}_fanR`, color: "blue", msg: "East Temple Core Locked! Lock BOTH cores to power the Twin Wind Fans!" });
 
-        // TWIN TEMPLE WIND FANS: Rocket +9.5m UP out of the Sunken Chamber onto the Upper Promenade!
-        fans.push({ x: -4.4, y: chamY, z: chamZ - 4.8, vx: 0, vy: 25.4, vz: -9.9, lockTime: 1.12, linkId: `${id}_fanL`, color: "pink" });
-        fans.push({ x:  4.4, y: chamY, z: chamZ - 4.8, vx: 0, vy: 25.4, vz: -9.9, lockTime: 1.12, linkId: `${id}_fanR`, color: "blue" });
+        // TWIN TEMPLE WIND FANS: Require BOTH West (Girl) & East (Boy) Cores to rocket +9.5m UP to the Upper Promenade!
+        const twinLinks = [`${id}_fanL`, `${id}_fanR`];
+        fans.push({ x: -4.4, y: chamY, z: chamZ - 4.8, vx: 0, vy: 25.4, vz: -9.9, lockTime: 1.12, linkId: `${id}_fanL`, linkIds: twinLinks, color: "gold" });
+        fans.push({ x:  4.4, y: chamY, z: chamZ - 4.8, vx: 0, vy: 25.4, vz: -9.9, lockTime: 1.12, linkId: `${id}_fanR`, linkIds: twinLinks, color: "gold" });
 
         // 3. UPPER CONVERGENCE PROMENADE (+9.5m above Chamber) + OVERLAPPING 2-STORY TEMPLE BALCONY (+5.0m above Promenade!)
         const promZ = chamZ - 15.8;
@@ -2210,7 +2223,16 @@
       onPlatform: null,
     }));
     barriers = (lv.barriers || []).map((br) => ({ ...br, broken: false }));
-    fans = (lv.fans || []).map((f) => ({ ...f, spin: 0, active: !f.linkId }));
+    // Bind each Cracked Barrier to the Lever or Rune Crate tucked behind it so players CANNOT walk around or jump over to bypass it!
+    for (const br of barriers) {
+      for (const l of levers) {
+        if (Math.hypot(l.x - br.x, l.z - br.z) < 4.2 && Math.abs(l.y - br.y) < 0.8) l.guardBarrier = br;
+      }
+      for (const cr of crates) {
+        if (Math.hypot(cr.x - br.x, cr.z - br.z) < 4.2 && Math.abs(cr.y - br.y) < 0.8) cr.guardBarrier = br;
+      }
+    }
+    fans = (lv.fans || []).map((f) => ({ ...f, spin: 0, active: !(f.linkId || f.linkIds) }));
     portals = (lv.portals || []).map((pt) => ({ ...pt, active: !pt.linkId }));
     gates  = (lv.gates || []).map((g) => ({ ...g, openT: 0.0 }));
     bounces = (lv.bounces || []).map((b) => ({ ...b, anim: 0 }));
@@ -2760,19 +2782,92 @@
         const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
         resolveBox(p.x, p.y, p.y - p.sy, p.z, p.sx * 0.5, curSz * 0.5, true, p);
       }
-      // Solid Energy Gates when closed (tall anti-cheese energy barrier)
+      const notifyPartnerLock = (msg, col) => {
+        if (gameStarted && barrierHintCd <= 0) {
+          barrierHintCd = 2.4;
+          SFX.bump();
+          spawnParticles(ch.x, ch.y + 1.1, ch.z, 10, col || LINK_COLORS.gold, 2.8, 2.2);
+          showToast(msg);
+        }
+      };
+
+      // 1. Solid Sky-High & Side-Winged Energy Gates when closed (IMPASSABLE — cannot jump over from rooftop or curve around side!)
       for (const g of gates) {
-        if (g.openT < 0.85 && Math.abs(g.z - ch.z) < 8 && Math.abs(g.x - ch.x) < 20) {
-          const topY = g.y + 4.2 * (1 - g.openT);
-          resolveBox(g.x, topY, g.y, g.z, g.sx * 0.5, 0.28, false, null);
+        if (g.openT < 0.85 && Math.abs(g.z - ch.z) < 8 && Math.abs(g.x - ch.x) < 22) {
+          const topY = g.y + 18.0 * (1 - g.openT);
+          const hitG = resolveBox(g.x, topY, g.y - 6.0, g.z, g.sx * 0.5 + 3.8, 0.36, false, null);
+          if (hitG === "side") {
+            notifyPartnerLock("🔒 Locked Energy Gate! Your partner must activate their linked switch to open it!", LINK_COLORS[g.color]);
+          }
         }
       }
-      // Cracked Crystal / Boulder Barriers (shattered by Girl Dash F or Boy Anchor Slam F!)
+
+      // 2. Impassable Partner-Lock Forcefields on Retracted Drawbridges & Unpowered Co-op Lifts (flush at ledge edge!)
+      for (const p of platforms) {
+        if (p.fallen || Math.abs(p.x - ch.x) > 22 || Math.abs(p.z - ch.z) > 16) continue;
+        if (p.prefab === "drawbridge" && p.linkId && p.ext < 0.65) {
+          const wallZ = p.z + p.sz * 0.42;
+          const hitD = resolveBox(p.x, p.y + 18.0, p.y - 8.0, wallZ, p.sx * 0.5 + 6.8, 0.36, false, null);
+          if (hitD === "side") {
+            notifyPartnerLock("🔒 Bridge Locked! Your partner must activate the linked switch to extend it!", LINK_COLORS[p.color]);
+          }
+        } else if (p.prefab === "coop_lift" && p.linkId && p.liftT < 0.45) {
+          const wallZ = p.z - p.sz * 0.5 - 0.15;
+          const minY = Math.min(p.baseY, p.baseY + p.liftY) - 6.0;
+          const maxY = Math.max(p.baseY, p.baseY + p.liftY) + 18.0;
+          const hitL = resolveBox(p.x, maxY, minY, wallZ, 8.8, 0.36, false, null);
+          if (hitL === "side") {
+            notifyPartnerLock("🔒 Unpowered Lift! Wait for your partner to activate this co-op elevator!", LINK_COLORS[p.color]);
+          }
+        }
+      }
+
+      // 3. Impassable Partner-Lock Forcefields on Unpowered Linked Wind Fans (flush at fan rim!)
+      for (const fan of fans) {
+        if ((!fan.linkId && !fan.linkIds) || fan.active) continue;
+        if (Math.abs(fan.z - ch.z) > 14 || Math.abs(fan.x - ch.x) > 22) continue;
+        const isS12Twin = Math.abs(fan.x) < 20;
+        const wallX = isS12Twin ? 0.0 : fan.x;
+        const halfW = isS12Twin ? 10.5 : 8.8;
+        const hitF = resolveBox(wallX, fan.y + 18.0, fan.y - 6.0, fan.z - 1.75, halfW, 0.36, false, null);
+        if (hitF === "side") {
+          notifyPartnerLock(
+            isS12Twin
+              ? "🔒 Twin Temple Cores Required! Lock BOTH West (Girl) & East (Boy) crates to power the Wind Fans!"
+              : "🔒 Wind Fan Unpowered! Your partner must activate the linked switch to power it!",
+            LINK_COLORS[fan.color]
+          );
+        }
+      }
+
+      // 4. Impassable Partner-Lock Forcefields on Inactive Linked Warp Portals!
+      for (const pt of portals) {
+        if (!pt.linkId || pt.active) continue;
+        if (Math.abs(pt.a[0] - ch.x) > 22 || Math.abs(pt.a[2] - ch.z) > 16) continue;
+        if (Math.abs(pt.b[0] - pt.a[0]) > 3.5) {
+          // Lateral Bonus Sky-Nest: block entry from Upper Rim while portal is off (exit-friendly so you can never get trapped on the nest!)
+          const wallX = pt.b[0] + 2.8;
+          if (ch.x > wallX - 0.15) {
+            const hitP = resolveBox(wallX, pt.b[1] + 10.0, pt.a[1] - 2.0, pt.b[2], 0.36, 4.6, false, null);
+            if (hitP === "side") {
+              notifyPartnerLock("🔒 Sky-Nest Sealed! Have your partner step on the Golden Timed Switch to open the Warp Portal!", LINK_COLORS[pt.color]);
+            }
+          }
+        } else if (pt.b[2] < pt.a[2] - 8.0) {
+          // Sky Spire Warp Portal: block forward chasm until partner unlocks portal
+          const hitP = resolveBox(pt.a[0], pt.b[1] + 12.0, pt.a[1] - 6.0, pt.a[2] - 3.2, 8.8, 0.42, false, null);
+          if (hitP === "side") {
+            notifyPartnerLock("🔒 Sky Spire Portal Locked! Your partner must unlock your Warp Portal!", LINK_COLORS[pt.color]);
+          }
+        }
+      }
+
+      // 5. Tall Cracked Crystal / Boulder Barriers + Protective Seal Cages on Guarded Levers & Crates!
       for (const br of barriers) {
         if (br.broken || Math.abs(br.z - ch.z) > 8 || Math.abs(br.x - ch.x) > 20) continue;
         const dxB = Math.max(0, Math.abs(ch.x - br.x) - br.sx * 0.5);
         const dzB = Math.max(0, Math.abs(ch.z - br.z) - br.sz * 0.5);
-        const nearB = (dxB * dxB + dzB * dzB) < (PLAYER_R + 0.25) * (PLAYER_R + 0.25) && ch.y < br.y + 2.4 && ch.y + PLAYER_H > br.y;
+        const nearB = (dxB * dxB + dzB * dzB) < (PLAYER_R + 0.25) * (PLAYER_R + 0.25) && ch.y < br.y + 3.0 && ch.y + PLAYER_H > br.y;
         if (nearB && ch.key === "girl" && ch.dashTimer > 0 && (br.role === "girl" || br.role === "any")) {
           br.broken = true;
           camShake = Math.max(camShake, 0.24);
@@ -2781,17 +2876,48 @@
           showToast("💎 Girl's Slingshot Dash shattered the Crystal Barrier!");
           continue;
         }
-        const hitB = resolveBox(br.x, br.y + 2.4, br.y, br.z, br.sx * 0.5, br.sz * 0.5, false, null);
-        if (hitB === "side" && gameStarted && barrierHintCd <= 0) {
-          barrierHintCd = 2.6;
-          showToast(br.role === "girl"
-            ? "💎 Cracked Crystal! Girl Slingshot-Dash (F) into it to shatter!"
-            : "🪨 Cracked Boulder! Stand near & Boy Anchor-Slam (F) to smash!");
+        // Tall 6.5m wall so players cannot jump over the Cracked Barrier
+        const hitB = resolveBox(br.x, br.y + 6.5, br.y, br.z, br.sx * 0.5, br.sz * 0.5, false, null);
+        if (hitB === "side") {
+          notifyPartnerLock(
+            br.role === "girl"
+              ? "💎 Sealed by Cracked Crystal! Girl must Slingshot-Dash (F) into it to shatter!"
+              : "🪨 Sealed by Cracked Boulder! Boy must Anchor-Slam (F) near it to smash!",
+            LINK_COLORS[br.color]
+          );
         }
       }
-      // Pushable Heavy Rune Crates (climbable step-stool + smoothly pushed onto Pressure Plates!)
+      // Protective Seal Cages around Levers guarded by an unbroken Cracked Barrier (cannot walk around to flip!)
+      for (const lv of levers) {
+        if (!lv.guardBarrier || lv.guardBarrier.broken) continue;
+        if (Math.abs(lv.z - ch.z) > 8 || Math.abs(lv.x - ch.x) > 20) continue;
+        const hitSL = resolveBox(lv.x, lv.y + 6.5, lv.y, lv.z, 1.05, 1.05, false, null);
+        if (hitSL === "side") {
+          const br = lv.guardBarrier;
+          notifyPartnerLock(
+            br.role === "girl"
+              ? "🔒 Lever Sealed! Shatter the Pink Cracked Crystal (Girl F-Dash) first!"
+              : "🔒 Lever Sealed! Smash the Blue Cracked Boulder (Boy F-Anchor Slam) first!",
+            LINK_COLORS[br.color]
+          );
+        }
+      }
+      // Pushable Heavy Rune Crates (sealed inside protective cage until their guarding Cracked Barrier is shattered!)
       for (const cr of crates) {
         if (Math.abs(cr.z - ch.z) > 8 || Math.abs(cr.x - ch.x) > 20) continue;
+        if (cr.guardBarrier && !cr.guardBarrier.broken) {
+          const hitSC = resolveBox(cr.x, cr.y + 6.5, cr.y, cr.z, cr.half + 0.42, cr.half + 0.42, false, null);
+          if (hitSC === "side") {
+            const br = cr.guardBarrier;
+            notifyPartnerLock(
+              br.role === "girl"
+                ? "🔒 Crate Sealed! Girl must shatter the Pink Cracked Crystal (F-Dash) first!"
+                : "🔒 Crate Sealed! Boy must smash the Blue Cracked Boulder (F-Anchor Slam) first!",
+              LINK_COLORS[br.color]
+            );
+          }
+          continue;
+        }
         const hitC = resolveBox(cr.x, cr.y + cr.h, cr.y, cr.z, cr.half, cr.half, true, cr.onPlatform || null);
         if (hitC === "side" && !ch.anchored) {
           const dcx = cr.x - ch.x, dcz = cr.z - ch.z;
@@ -3204,9 +3330,13 @@
       }
     }
 
-    // 2. Evaluate Co-op Levers (Permanent OR Alternating Toggle Levers!)
+    // 2. Evaluate Co-op Levers (Permanent OR Alternating Toggle Levers — sealed if guarded by an unbroken Cracked Barrier!)
     for (const lv of levers) {
       if (lv.cd > 0) lv.cd = Math.max(0, lv.cd - dt);
+      if (lv.guardBarrier && !lv.guardBarrier.broken) {
+        lv.wasNear = false;
+        continue;
+      }
       let nearChar = null;
       for (const ch of [chars.girl, chars.boy]) {
         if (Math.hypot(ch.x - lv.x, ch.z - lv.z) < 1.35 && Math.abs(ch.y - lv.y) < 1.6) {
@@ -3272,7 +3402,12 @@
 
     // Update Wind Fans & Warp Portals active states + ambient wind/portal particles
     for (const fan of fans) {
-      fan.active = !fan.linkId || !!linkState[fan.linkId];
+      const wasActive = fan.active;
+      fan.active = fan.linkIds ? fan.linkIds.every((k) => !!linkState[k]) : (!fan.linkId || !!linkState[fan.linkId]);
+      if (fan.active && !wasActive && fan.linkIds && fan.x < 0) {
+        SFX.unlock();
+        showToast("✨ Both Temple Cores Locked — Twin Wind Fans Powered!");
+      }
       if (fan.active) {
         fan.spin += dt * 13.5;
         if (Math.random() < 0.35) {
@@ -4073,13 +4208,73 @@
       drawChibi(pose.mesh, pose.model, pose.bones, hurtFlash);
     }
 
-    // --- PASS 4: MAGICAL RED STRING OF FATE (ANTI-CLIPPED + PLATFORM-EDGE FADE!) ---
+    // --- PASS 4: TRANSLUCENT PARTNER-LOCK FORCEFIELDS & MAGICAL RED STRING OF FATE ---
     gl.useProgram(worldProg);
     gl.uniformMatrix4fv(wLoc.uProj, false, proj);
     gl.uniformMatrix4fv(wLoc.uView, false, view);
     gl.uniform3fv(wLoc.uCamPos, [camX, camY, camZ]);
     gl.uniform3fv(wLoc.uFogCol, sky.fog);
     gl.enable(gl.DEPTH_TEST);
+
+    // Render Shimmering Impassable Partner-Lock Energy Curtains & Barrier Seal Cages
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    const lockPulse = 0.24 + 0.08 * Math.sin(simTime * 4.5);
+
+    // A. Sky-high Forcefield Curtains on Closed Energy Gates
+    for (const g of gates) {
+      if (g.openT >= 0.85 || !inRealm(g.x, g.z)) continue;
+      const col = LINK_COLORS[g.color] || LINK_COLORS.pink;
+      const h = 11.0 * (1.0 - g.openT);
+      drawWorldMesh(PREFABS.lock_curtain, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx + 2.4, h, 1.0), col, lockPulse, 0.92);
+    }
+    // B. Forcefield Curtains on Retracted Partner-Linked Drawbridges & Unpowered Co-op Lifts (flush at ledge edge!)
+    for (const p of platforms) {
+      if (p.fallen || !inRealm(p.x, p.z)) continue;
+      if (p.prefab === "drawbridge" && p.linkId && p.ext < 0.65) {
+        const col = LINK_COLORS[p.color] || LINK_COLORS.gold;
+        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(p.x, p.y - 0.5, p.z + p.sz * 0.42, 0, 0, 0, p.sx + 4.4, 8.5, 1.0), col, lockPulse, 0.92);
+      } else if (p.prefab === "coop_lift" && p.linkId && p.liftT < 0.45) {
+        const col = LINK_COLORS[p.color] || LINK_COLORS.blue;
+        const wallZ = p.z - p.sz * 0.5 - 0.15;
+        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(p.x, Math.min(p.baseY, p.baseY + p.liftY) - 0.5, wallZ, 0, 0, 0, 7.6, 9.5, 1.0), col, lockPulse, 0.92);
+      }
+    }
+    // C. Forcefield Curtains on Unpowered Partner-Linked Wind Fans (flush at fan rim!)
+    let drewS12FanWall = false;
+    for (const fan of fans) {
+      if ((!fan.linkId && !fan.linkIds) || fan.active || !inRealm(fan.x, fan.z)) continue;
+      const isS12Twin = Math.abs(fan.x) < 20;
+      if (isS12Twin && drewS12FanWall) continue;
+      if (isS12Twin) drewS12FanWall = true;
+      const col = LINK_COLORS[fan.color] || LINK_COLORS.gold;
+      drawWorldMesh(PREFABS.lock_curtain, mat4TRS(isS12Twin ? 0.0 : fan.x, fan.y - 0.5, fan.z - 1.75, 0, 0, 0, isS12Twin ? 17.6 : 10.0, 9.0, 1.0), col, lockPulse, 0.92);
+    }
+    // D. Forcefield Curtains on Inactive Partner-Linked Warp Portals
+    for (const pt of portals) {
+      if (!pt.linkId || pt.active || !inRealm(pt.a[0], pt.a[2])) continue;
+      const col = LINK_COLORS[pt.color] || LINK_COLORS.gold;
+      if (Math.abs(pt.b[0] - pt.a[0]) > 3.5) {
+        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(pt.b[0] + 2.8, pt.a[1] + 0.2, pt.b[2], Math.PI * 0.5, 0, 0, 6.0, 8.2, 1.0), col, lockPulse, 0.92);
+      } else if (pt.b[2] < pt.a[2] - 8.0) {
+        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(pt.a[0], pt.a[1] - 0.5, pt.a[2] - 3.2, 0, 0, 0, 10.0, 10.5, 1.0), col, lockPulse, 0.92);
+      }
+    }
+    // E. Protective Crystal/Boulder Seal Cages over Levers & Crates guarded by an unbroken Cracked Barrier
+    for (const lv of levers) {
+      if (!lv.guardBarrier || lv.guardBarrier.broken || !inRealm(lv.x, lv.z)) continue;
+      const col = LINK_COLORS[lv.guardBarrier.color] || LINK_COLORS.pink;
+      drawWorldMesh(PREFABS.lock_cage, mat4TRS(lv.x, lv.y, lv.z, 0, 0, 0, 1.9, 2.6, 1.9), col, lockPulse + 0.06, 0.92);
+    }
+    for (const cr of crates) {
+      if (!cr.guardBarrier || cr.guardBarrier.broken || !inRealm(cr.x, cr.z)) continue;
+      const col = LINK_COLORS[cr.guardBarrier.color] || LINK_COLORS.blue;
+      drawWorldMesh(PREFABS.lock_cage, mat4TRS(cr.x, cr.y, cr.z, 0, 0, 0, 1.8, 2.2, 1.8), col, lockPulse + 0.06, 0.92);
+    }
+
+    gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 
