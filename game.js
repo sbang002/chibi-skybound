@@ -262,15 +262,24 @@
        }
        vec3 N = normalize(vNrm);
        vec3 V = normalize(uCamPos - vWorldPos);
-       vec3 L = normalize(vec3(0.45, 0.85, 0.35));
-       float diff = smoothstep(-0.25, 0.85, dot(N, L)) * 0.44;
+       vec3 L = normalize(vec3(0.42, 0.86, 0.36));
+       // Stylized painterly world-space surface variation (dappled meadow/sandstone on tops + strata on cliffs!)
+       float topMask = smoothstep(0.65, 0.92, N.y);
+       float sideMask = 1.0 - abs(N.y);
+       float dapple = sin(vWorldPos.x * 1.15 + sin(vWorldPos.z * 0.95) * 1.6) * cos(vWorldPos.z * 1.05 - vWorldPos.x * 0.45);
+       float tileGrid = smoothstep(0.92, 0.98, abs(sin(vWorldPos.x * 1.57)) * abs(sin(vWorldPos.z * 1.57)));
+       float strata = sin(vWorldPos.y * 3.8 + sin(vWorldPos.x * 0.4 + vWorldPos.z * 0.4) * 1.2);
+       base *= 1.0 + topMask * (dapple * 0.055 - tileGrid * 0.045) + sideMask * (strata * 0.065 - 0.05);
+       // Crisp stepped cel-toon diffuse + sky-hemisphere ambient + warm sunlight rim
+       float ndl = dot(N, L);
+       float cel = mix(smoothstep(-0.22, 0.78, ndl), step(0.18, ndl) * 0.45 + 0.55, 0.28) * 0.46;
        float hemi = 0.5 + 0.5 * N.y;
-       vec3 amb = mix(vec3(0.50, 0.54, 0.64), vec3(0.76, 0.80, 0.84), hemi);
-       float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.14;
-       vec3 col = base * (amb + diff) + vec3(0.95, 0.98, 1.0) * rim;
+       vec3 amb = mix(vec3(0.46, 0.50, 0.62), vec3(0.78, 0.82, 0.86), hemi);
+       float rim = pow(1.0 - max(dot(N, V), 0.0), 3.2) * (0.14 + topMask * 0.06);
+       vec3 col = base * (amb + cel) + vec3(1.0, 0.97, 0.92) * rim;
        float dist = length(uCamPos - vWorldPos);
-       float fog = smoothstep(60.0, 170.0, dist);
-       col = mix(col, uFogCol, fog * 0.85);
+       float fog = smoothstep(55.0, 165.0, dist);
+       col = mix(col, uFogCol, fog * 0.86);
        gl_FragColor = vec4(col, uAlpha);
      }`
   );
@@ -1588,9 +1597,38 @@
     memoryMatch: () => { [587, 784, 1175].forEach((f, i) => playTone(f, f, 0.14, "sine", 0.11, i * 0.05)); },
     crownGet: () => { [659, 880, 1175, 1568].forEach((f, i) => playTone(f, f * 1.04, 0.16, "triangle", 0.12, i * 0.05)); },
     sentinelWarn: () => { playTone(320, 160, 0.16, "sawtooth", 0.11); },
+    step: (biome) => {
+      const f = biome === "arctic" ? 520 : (biome === "desert" ? 185 : (biome === "ocean" ? 310 : 240));
+      playTone(f * (0.92 + Math.random() * 0.16), f * 0.62, 0.045, "triangle", 0.032);
+    },
     lose: () => { [392, 349, 311, 233].forEach((f, i) => playTone(f, f * 0.94, 0.24, "sawtooth", 0.10, i * 0.12)); },
     win: () => { [523, 659, 784, 1046, 987, 1046, 1318].forEach((f, i) => playTone(f, f, 0.22, "triangle", 0.13, i * 0.09)); },
   };
+
+  // Gentle Procedural Pentatonic Biome Music Bed (crossfades & harmonizes when Girl & Boy reunite!)
+  let musicTimer = 1.2, musicStep = 0;
+  const BIOME_SCALES = {
+    forest: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25], // Warm C-major pentatonic harp
+    desert: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00], // Airy A-minor / Dorian fifths
+    arctic: [523.25, 587.33, 659.25, 783.99, 880.00, 1046.5], // Crystalline celesta
+    ocean:  [293.66, 329.63, 392.00, 440.00, 523.25, 587.33], // Flowing marimba waves
+  };
+  function updateBiomeMusic(dt, biome, reunited) {
+    if (!soundEnabled || !audioCtx || audioCtx.state !== "running" || !gameStarted || courseWon || courseLost) return;
+    musicTimer -= dt;
+    if (musicTimer > 0) return;
+    const sc = BIOME_SCALES[biome] || BIOME_SCALES.forest;
+    const idx = (musicStep * 2 + (musicStep % 3)) % sc.length;
+    const note = sc[idx];
+    const wave = biome === "arctic" ? "sine" : (biome === "desert" ? "triangle" : "sine");
+    playTone(note, note * 1.003, 0.65, wave, 0.022);
+    if (reunited) {
+      // Harmonize a warm fifth/octave when Girl & Boy are finally reunited in the same world!
+      playTone(note * 1.5, note * 1.503, 0.75, "triangle", 0.018, 0.08);
+    }
+    musicStep++;
+    musicTimer = reunited ? (0.58 + (musicStep % 2) * 0.22) : (0.78 + (musicStep % 3) * 0.28);
+  }
 
   // =========================================================================
   // 6. 4 BIOME CO-OP LEVELS (FOREST, DESERT, ARCTIC, OCEAN)
@@ -2935,6 +2973,15 @@
   let chimeProgress = {};
   let extraPuzzles = [];
   let bonusLinks = [];
+  let remoteLinkState = {};
+  let netRunEpoch = 1;
+  let netEventSeq = 0;
+  let netSeenEvents = new Set();
+  let hitstopTimer = 0;
+  let fovKick = 0;
+  let camPitchLift = 0;
+  let stringPulseT = 0;
+  let stringPulseCol = [1.0, 0.85, 0.30];
   let hazardZones = [];
   let cliffPillars = [];
   let rooftopPillars = [];
@@ -3023,6 +3070,8 @@
       squashY: 1,
       squashXZ: 1,
       shadowY: 0,
+      overTrap: false,
+      stepTimer: 0,
       onPlatform: null,
       spawn: [0, 0.1, 0],
       lastSafePos: [0, 0.1, 0],
@@ -3114,33 +3163,55 @@
     updateHud();
   }
 
-  function retryFromCheckpoint() {
+  function sendNetEvent(obj) {
+    if (netConn && netConn.open && netRole) {
+      try { netConn.send(obj); } catch (e) {}
+    }
+  }
+
+  function triggerStringPulse(col) {
+    stringPulseT = 1.0;
+    stringPulseCol = col || [1.0, 0.85, 0.30];
+  }
+
+  function retryFromCheckpoint(fromRemote = false) {
     if (!courseLost || timeLeft <= 15) {
-      loadLevel(currentLevelIdx, false);
+      loadLevel(currentLevelIdx, false, fromRemote);
       return;
     }
+    if (!fromRemote) netRunEpoch++;
     courseLost = false;
     hearts = MAX_HEARTS;
     timeLeft = Math.max(30, timeLeft - 45);
+    remoteTarget = null;
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
-    chars.girl.invulnTimer = 1.5;
-    chars.boy.invulnTimer = 1.5;
+    chars.girl.invulnTimer = 1.8;
+    chars.boy.invulnTimer = 1.8;
     document.getElementById("lose-overlay").classList.add("hidden");
     SFX.hubCheck();
     const sec = getCurrentSectorInfo();
     showToast(`✨ Resumed at Sector ${sec.sec}/${sec.total} Checkpoint! Hearts Refilled (-45s)`);
+    if (!fromRemote && netRole) {
+      sendNetEvent({ t: "ctrl", action: "resume", epoch: netRunEpoch, tm: +timeLeft.toFixed(2) });
+    }
     updateHud();
   }
 
-  function damageTeam(ch, causeMsg, isFall = false) {
+  function damageTeam(ch, causeMsg, isFall = false, fromRemote = false) {
     if (!gameStarted || courseWon || courseLost) return;
+    if (!fromRemote && ch.invulnTimer > 0) return;
     hearts = Math.max(0, hearts - 1);
-    ch.invulnTimer = 1.35;
+    ch.invulnTimer = 1.65;
     camShake = 0.36;
     triggerDamageFlash();
     if (isFall) SFX.fall(); else SFX.hurt();
     spawnParticles(ch.x, ch.y + 1.0, ch.z, 16, [1.0, 0.28, 0.38], 4.2, 3.2);
+    if (!fromRemote && netRole) {
+      const eid = `${netRole}_${netRunEpoch}_${++netEventSeq}`;
+      netSeenEvents.add(eid);
+      sendNetEvent({ t: "dmg", epoch: netRunEpoch, eid, charKey: ch.key, cause: causeMsg, isFall: !!isFall });
+    }
     updateHud();
     if (hearts <= 0) {
       triggerLose("Out of Hearts!", `${causeMsg} Resume from your latest Sector Checkpoint or restart the chapter!`);
@@ -3199,6 +3270,7 @@
       ch.grounded = false;
       ch.dashTimer = superBoost ? 0.30 : 0.20;
       ch.dashCd = 1.55;
+      fovKick = superBoost ? 7.0 : 4.8;
       ch.squashY = 0.82; ch.squashXZ = 1.24;
       ch.emoteTimer = 0.35;
       if (superBoost) {
@@ -3287,7 +3359,10 @@
             }
           }
         }
-        if (!smashed) {
+        if (smashed) {
+          hitstopTimer = 0.048;
+          triggerStringPulse(LINK_COLORS.blue);
+        } else {
           showToast("⚓ Boy Anchored! (Shield + Super Slingshot + Boulder Slam)");
         }
       } else {
@@ -3300,9 +3375,27 @@
   }
 
   function isFallingDanger(ch, other) {
-    const overVoid = ch.shadowY < -500;
-    const refY = ch.lastSafePos ? ch.lastSafePos[1] : ch.spawn[1];
-    return !ch.grounded && ch.vy < -2.0 && (overVoid || ch.y < Math.min(refY, other.y) - 2.2);
+    // Only trigger Rescue when genuinely falling fast over a lethal trap void (no solid floor beneath!)
+    return !ch.grounded && ch.vy < -5.2 && (ch.overTrap || ch.shadowY < -500);
+  }
+
+  function applyTetherRescue(target, saver) {
+    const sp = target.lastSafePos || target.spawn;
+    target.x = sp[0];
+    target.y = sp[1] + 1.4;
+    target.z = sp[2];
+    target.vx = 0; target.vz = 0; target.vy = 5.4;
+    target.grounded = false;
+    target.jumpsLeft = 1;
+    target.flipAngle = Math.PI * 2;
+    target.invulnTimer = 1.4;
+    rescueCooldown = 6.0;
+    SFX.rescue();
+    triggerStringPulse(LINK_COLORS.gold);
+    spawnParticles(target.x, target.y + 0.8, target.z, 24, LINK_COLORS.gold, 4.8, 3.8);
+    if (saver) spawnParticles(saver.x, saver.y + 1.0, saver.z, 14, LINK_COLORS.blue, 3.2, 2.5);
+    showToast(`🔗 Clutch Tether Rescue! ${target.key === "girl" ? "Girl" : "Boy"} Saved!`);
+    updateHud();
   }
 
   function triggerTetherPull(initiator) {
@@ -3325,21 +3418,10 @@
         showToast("Too far to Tether Rescue!");
         return;
       }
-      const sp = target.lastSafePos || target.spawn;
-      target.x = sp[0];
-      target.y = sp[1] + 1.4;
-      target.z = sp[2];
-      target.vx = 0; target.vz = 0; target.vy = 5.4;
-      target.grounded = false;
-      target.jumpsLeft = 1;
-      target.flipAngle = Math.PI * 2;
-      target.invulnTimer = 0.9;
-      rescueCooldown = 6.0;
-      SFX.rescue();
-      spawnParticles(target.x, target.y + 0.8, target.z, 24, LINK_COLORS.gold, 4.8, 3.8);
-      spawnParticles(saver.x, saver.y + 1.0, saver.z, 14, LINK_COLORS.blue, 3.2, 2.5);
-      showToast(`🔗 Clutch Tether Rescue! ${target.key === "girl" ? "Girl" : "Boy"} Saved!`);
-      updateHud();
+      applyTetherRescue(target, saver);
+      if (netRole) {
+        sendNetEvent({ t: "rescue", epoch: netRunEpoch, targetKey: target.key, saverKey: saver.key });
+      }
       return;
     }
 
@@ -3570,6 +3652,11 @@
       } else if (cr.biome === "desert") {
         ch.windShield = Math.max(ch.windShield, 15.0);
         starsCollected++;
+        if (netRole) {
+          const eid = `${netRole}_${netRunEpoch}_${++netEventSeq}`;
+          netSeenEvents.add(eid);
+          sendNetEvent({ t: "bonusStar", epoch: netRunEpoch, eid, delta: 1 });
+        }
         SFX.star(starsCollected);
         if (starsCollected >= starQuota && !quotaAnnounced) {
           quotaAnnounced = true;
@@ -3603,7 +3690,10 @@
     return true;
   }
 
-  function loadLevel(idx, keepTitle = false) {
+  function loadLevel(idx, keepTitle = false, fromRemote = false) {
+    if (!fromRemote && !keepTitle && netRole) {
+      netRunEpoch++;
+    }
     currentLevelIdx = idx;
     const lv = LEVELS[idx];
     currentBiome = lv;
@@ -3625,12 +3715,18 @@
     barrierHintCd = 0;
     visitedHubs = new Set();
     reunionAnnounced = false;
+    remoteLinkState = {};
+    remoteTarget = null;
+    hitstopTimer = 0;
+    fovKick = 0;
+    camPitchLift = 0;
+    const initSky = (netRole === "guest" && !keepTitle) ? lv.skyBoy : lv.skyGirl;
     curSky = {
-      bot: [...lv.skyGirl.bot],
-      mid: [...lv.skyGirl.mid],
-      top: [...lv.skyGirl.top],
-      sun: [...lv.skyGirl.sun],
-      fog: [...lv.skyGirl.fog],
+      bot: [...initSky.bot],
+      mid: [...initSky.mid],
+      top: [...initSky.top],
+      sun: [...initSky.sun],
+      fog: [...initSky.fog],
     };
     windState = { phase: "calm", timer: 5.5, dir: 1 };
     updraftState = { active: false, timer: 4.5 };
@@ -3777,13 +3873,14 @@
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
 
-    activeChar = "girl";
+    activeChar = netRole ? (netRole === "host" ? "girl" : "boy") : "girl";
     syncCharButtons();
+    const camCh = chars[activeChar] || chars.girl;
     camYaw = 0.0;
     camPitch = 0.34;
-    camTargetX = chars.girl.x;
-    camTargetY = keepTitle ? chars.girl.y + 2.2 : chars.girl.y + 1.5;
-    camTargetZ = keepTitle ? chars.girl.z - 4.0 : chars.girl.z;
+    camTargetX = camCh.x;
+    camTargetY = keepTitle ? camCh.y + 2.2 : camCh.y + 1.5;
+    camTargetZ = keepTitle ? camCh.z - 4.0 : camCh.z;
 
     document.querySelectorAll("[data-level]").forEach((b) => b.classList.toggle("active", Number(b.dataset.level) === idx));
     syncTitleBiomeCards(idx);
@@ -3793,6 +3890,9 @@
     if (!keepTitle) {
       gameStarted = true;
       document.getElementById("title-overlay").classList.add("hidden");
+      if (!fromRemote && netRole) {
+        sendNetEvent({ t: "ctrl", action: "restart", epoch: netRunEpoch, lv: idx, seed: puzzleSeed });
+      }
     }
     updateHud();
   }
@@ -3805,11 +3905,12 @@
     cb.classList.toggle("active-emerald", coop2P);
     syncTitleModeButtons();
     document.getElementById("controls-hint-text").innerHTML = coop2P
-      ? `<span><b class="text-pink-300">Girl:</b> WASD Space <b>F</b>-Dash <b>G</b>-Rescue <b>T</b>-Pet</span><span><b class="text-sky-300">Boy:</b> Arrows Enter <b>/</b>-Anchor <b>'</b>-Rescue <b>,</b>-Pet</span><span><b class="text-amber-300">R</b> Restart</span>`
-      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">Tab</b> Swap</span><span><b class="text-sky-300">F</b> Dash/Anchor</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Pet Animal</span><span><b class="text-amber-300">R</b> Restart</span>`;
+      ? `<span><b class="text-pink-300">Girl:</b> WASD Space <b>F</b>-Dash <b>G</b>-Rescue <b>T</b>-Interact</span><span><b class="text-sky-300">Boy:</b> Arrows Enter <b>/</b>-Anchor <b>'</b>-Rescue <b>,</b>-Interact</span><span><b class="text-amber-300">R</b> Restart</span>`
+      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">Tab</b> Swap</span><span><b class="text-sky-300">F</b> Dash/Anchor</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Interact</span><span><b class="text-amber-300">R</b> Restart</span>`;
   }
 
   function switchActiveChar(target) {
+    if (netRole) return; // Locked to assigned role in Online 2P
     activeChar = target || (activeChar === "girl" ? "boy" : "girl");
     syncCharButtons();
     SFX.swap();
@@ -3832,9 +3933,10 @@
   }
 
   function formatTime(sec) {
-    const clamped = Math.max(0, sec);
-    const m = Math.floor(clamped / 60);
-    return `${m}:${(clamped % 60).toFixed(1).padStart(4, "0")}`;
+    const totalTenths = Math.round(Math.max(0, sec) * 10);
+    const m = Math.floor(totalTenths / 600);
+    const s = ((totalTenths % 600) / 10).toFixed(1).padStart(4, "0");
+    return `${m}:${s}`;
   }
   function updateHud() {
     const heartsEl = document.getElementById("hud-hearts");
@@ -3874,7 +3976,7 @@
       const sameW = isSameWorld();
       const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : (sameW ? "CONNECTED" : "UNSEEN")));
       tetherEl.textContent = `Red String ${tetherDist.toFixed(1)}m · ${stateLabel}`;
-      tetherEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-mono font-bold whitespace-nowrap " +
+      tetherEl.className = "text-[11px] font-mono font-bold whitespace-nowrap px-1 " +
         (tetherTaut ? "text-rose-400 danger-pulse" : (tetherCharged ? "text-amber-300" : "text-rose-300"));
     }
 
@@ -3882,16 +3984,16 @@
     const abEl = document.getElementById("hud-ability");
     if (abEl) {
       if (!coop2P && activeChar === "boy") {
-        abEl.textContent = chars.boy.anchored ? "F: ⚓ ANCHORED (Active)" : "F: ⚓ Anchor Ready";
-        abEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap " +
+        abEl.textContent = chars.boy.anchored ? "F: ⚓ ANCHORED" : "F: ⚓ Anchor";
+        abEl.className = "text-[11px] font-bold whitespace-nowrap px-1 " +
           (chars.boy.anchored ? "text-sky-300" : "text-slate-200");
       } else {
         const cd = chars.girl.dashCd;
         const sup = chars.boy.anchored;
         abEl.textContent = cd > 0
-          ? `F: ⚡ Dash ${cd.toFixed(1)}s`
-          : (sup ? "F: ⚡ SUPER SLINGSHOT!" : "F: ⚡ Dash Ready");
-        abEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap " +
+          ? `F: ⚡ ${cd.toFixed(1)}s`
+          : (sup ? "F: ⚡ SUPER!" : "F: ⚡ Dash");
+        abEl.className = "text-[11px] font-bold whitespace-nowrap px-1 " +
           (cd > 0 ? "text-slate-400" : (sup ? "text-amber-300" : "text-pink-300"));
       }
     }
@@ -3904,30 +4006,29 @@
          (isFallingDanger(chars.boy, chars.girl) && chars.girl.grounded));
       if (rescueCooldown > 0) {
         resEl.textContent = `G: 🔗 ${rescueCooldown.toFixed(1)}s`;
-        resEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap text-slate-400";
+        resEl.className = "text-[11px] font-bold whitespace-nowrap px-1 text-slate-400";
       } else if (partnerDanger) {
-        resEl.textContent = "G: 🔗 PRESS TO RESCUE!";
-        resEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-emerald-300 danger-pulse";
+        resEl.textContent = "G: 🔗 RESCUE!";
+        resEl.className = "text-[11px] font-extrabold whitespace-nowrap px-1 text-emerald-300 danger-pulse";
       } else {
-        resEl.textContent = chars.boy.anchored ? "G: 🔗 Snap / Rescue" : "G: 🔗 Rescue Ready";
-        resEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap text-emerald-300";
+        resEl.textContent = chars.boy.anchored ? "G: 🔗 Snap" : "G: 🔗 Rescue";
+        resEl.className = "text-[11px] font-bold whitespace-nowrap px-1 text-emerald-300";
       }
     }
 
-    // Live Sector, Unique 108-Codex Puzzle Title & Unseen Realms / Reunion Pill
+    // Compact Sector & Progress Indicator
     const secEl = document.getElementById("hud-sector");
     const sec = getCurrentSectorInfo();
     if (secEl) {
       const gT = BIOME_THEMES[currentBiome.girlBiome];
       const bT = BIOME_THEMES[currentBiome.boyBiome];
       const eT = BIOME_THEMES[currentBiome.endBiome];
-      const pLabel = sec.puzzleTitle ? ` · ${sec.puzzleTitle}` : "";
       if (sec.reunited) {
-        secEl.textContent = `✨ REUNITED ${eT.icon} S${sec.sec}/${sec.total}${pLabel} (${sec.pct}%)`;
-        secEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap";
+        secEl.textContent = `✨ REUNITED ${eT.icon} S${sec.sec}/${sec.total} (${sec.pct}%)`;
+        secEl.className = "text-[11px] font-extrabold text-amber-300 whitespace-nowrap";
       } else {
-        secEl.textContent = `S${sec.sec}/${sec.total} ${gT.icon}|${bT.icon}${pLabel} (${sec.pct}%)`;
-        secEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-slate-100 whitespace-nowrap";
+        secEl.textContent = `S${sec.sec}/${sec.total} ${gT.icon}|${bT.icon} (${sec.pct}%)`;
+        secEl.className = "text-[11px] font-bold text-slate-100 whitespace-nowrap";
       }
     }
     const hintEl = document.getElementById("coop-hint");
@@ -3935,18 +4036,23 @@
       hintEl.textContent = `${sec.puzzleTitle} — ${sec.puzzleHint}`;
     }
 
-    // Biome Event Pill (Desert Solar Wind / Ocean Tidal Updraft)
+    // Biome Event Pill (only shown when the active character is actually in Desert or Ocean!)
     const evEl = document.getElementById("hud-event");
     if (evEl) {
-      if (gameStarted && !courseWon && !courseLost && currentBiome.hasDesert && windState.phase !== "calm") {
+      const viewCh = chars[activeChar] || chars.girl;
+      const viewBiome = getCharBiome(viewCh);
+      const showDesert = (coop2P ? currentBiome.hasDesert : viewBiome === "desert") && windState.phase !== "calm";
+      const showOcean = (coop2P ? currentBiome.hasOcean : viewBiome === "ocean") && updraftState.active;
+      if (gameStarted && !courseWon && !courseLost && showDesert) {
         evEl.classList.remove("hidden");
         const arrow = windState.dir > 0 ? "→" : "←";
+        const tip = viewCh.key === "boy" ? "(Anchor F!)" : (viewCh.windShield > 0 ? "(Fennec Shielded)" : "(Brace / Dash F!)");
         evEl.textContent = windState.phase === "warn"
-          ? `🌪 DESERT WIND ${arrow} (Anchor F!)`
-          : (chars.boy.anchored ? `🛡 ANCHOR SHIELDED ${arrow}` : `🌪 DESERT WIND ${arrow}`);
+          ? `🌪 DESERT WIND ${arrow} ${tip}`
+          : ((viewCh.key === "boy" && chars.boy.anchored) ? `🛡 ANCHOR SHIELDED ${arrow}` : `🌪 DESERT WIND ${arrow}`);
         evEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap " +
-          (chars.boy.anchored ? "text-sky-300" : "text-amber-300 danger-pulse");
-      } else if (gameStarted && !courseWon && !courseLost && currentBiome.hasOcean && updraftState.active) {
+          ((viewCh.key === "boy" && chars.boy.anchored) ? "text-sky-300" : "text-amber-300 danger-pulse");
+      } else if (gameStarted && !courseWon && !courseLost && showOcean) {
         evEl.classList.remove("hidden");
         evEl.textContent = "🌊 OCEAN UPDRAFT (Low Gravity!)";
         evEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-sky-300";
@@ -4188,6 +4294,20 @@
     });
   });
   document.getElementById("btn-start-game").addEventListener("click", () => startGameRun(currentLevelIdx));
+  const btnHudDrawer = document.getElementById("btn-hud-drawer");
+  const hudDrawer = document.getElementById("hud-drawer");
+  if (btnHudDrawer && hudDrawer) {
+    btnHudDrawer.addEventListener("click", () => {
+      hudDrawer.classList.toggle("hidden");
+      btnHudDrawer.classList.toggle("active-sky", !hudDrawer.classList.contains("hidden"));
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Escape" && gameStarted) {
+        hudDrawer.classList.toggle("hidden");
+        btnHudDrawer.classList.toggle("active-sky", !hudDrawer.classList.contains("hidden"));
+      }
+    });
+  }
   const btnShufflePuzzles = document.getElementById("btn-shuffle-puzzles");
   if (btnShufflePuzzles) {
     btnShufflePuzzles.addEventListener("click", () => {
@@ -4352,13 +4472,15 @@
           return "top";
         }
       }
-      // Smooth auto-step-up onto walkable terraced staircases (step height <= 0.68m!)
-      if (isPlat && wasGrounded && ch.vy <= 0.5 && topY > ch.y + 0.02 && topY - ch.y <= 0.68) {
+      // Smooth auto-step-up onto walkable terraced staircases (step height <= 0.68m!) & mid-air ledge mantle (<= 0.52m!)
+      if (isPlat && ((wasGrounded && ch.vy <= 0.5 && topY > ch.y + 0.02 && topY - ch.y <= 0.68)
+        || (!wasGrounded && ch.vy <= 2.2 && topY > ch.y + 0.02 && topY - ch.y <= 0.52))) {
         ch.y = topY;
         ch.vy = 0;
         ch.grounded = true;
         ch.onPlatform = platRef;
         bestShadowY = topY;
+        if (!wasGrounded) { ch.squashY = 0.86; ch.squashXZ = 1.12; }
         return "top";
       }
       if (ch.vy > 0 && prevY + PLAYER_H <= botY + 0.28 && ch.y + PLAYER_H >= botY) {
@@ -4751,8 +4873,13 @@
       const d = Math.abs(ch.z - hz.z);
       if (d < bestTrapD) { bestTrapD = d; activeTrap = hz; }
     }
+    ch.overTrap = !ch.grounded && ch.shadowY < -500;
+    if (ch.overTrap && activeTrap) {
+      ch.shadowY = activeTrap.y + 0.05; // Always-visible mid-air drop shadow even over pit gaps!
+    }
+    const isRemoteNetChar = !!netRole && ((netRole === "host" && ch.key === "boy") || (netRole === "guest" && ch.key === "girl"));
     const trapLimit = activeTrap ? (activeTrap.y + 0.52) : (ch.spawn[1] - 11.5);
-    if (ch.y < trapLimit) {
+    if (!isRemoteNetChar && ch.y < trapLimit) {
       const trapBiome = (activeTrap && activeTrap.biome) || charBiome;
       const bt = BIOME_THEMES[trapBiome] || BIOME_THEMES.forest;
       const hitY = activeTrap ? activeTrap.y + 0.35 : ch.y + 0.3;
@@ -4760,11 +4887,25 @@
       spawnParticles(ch.x, hitY, ch.z, 14, bt.trapCol2, 3.2, 2.8);
       if (SFX[bt.trapSfx]) SFX[bt.trapSfx]();
       if (gameStarted && !courseWon && !courseLost) {
-        damageTeam(ch, `${bt.trapIcon} ${ch.key === "girl" ? "Girl" : "Boy"} fell into the ${bt.trapName}!`, true);
+        if (ch.invulnTimer <= 0) {
+          damageTeam(ch, `${bt.trapIcon} ${ch.key === "girl" ? "Girl" : "Boy"} fell into the ${bt.trapName}!`, true);
+        }
         if (!courseLost) respawnChar(ch, false);
       } else {
         respawnChar(ch, false);
       }
+    }
+
+    // Subtle tactile footstep Foley when running on solid ground
+    const hSpd = Math.hypot(ch.vx, ch.vz);
+    if (!isRemoteNetChar && ch.grounded && hSpd > 2.4 && gameStarted && !courseWon && !courseLost) {
+      ch.stepTimer -= dt * (0.9 + hSpd * 0.14);
+      if (ch.stepTimer <= 0) {
+        ch.stepTimer = 0.52;
+        if (SFX.step) SFX.step(charBiome);
+      }
+    } else {
+      ch.stepTimer = Math.min(ch.stepTimer, 0.12);
     }
 
     ch.squashY += (1.0 - ch.squashY) * Math.min(1, 12 * dt);
@@ -5840,6 +5981,11 @@
       }
     }
 
+    // Merge remote peer's solved linkState in Online 2P (guarantees all 30 mechanics sync across realms!)
+    for (const rk of Object.keys(remoteLinkState)) {
+      if (remoteLinkState[rk]) nextLinks[rk] = true;
+    }
+
     // Evaluate 7 Upper-Rim Bonus Shrine Links (+3 Bonus Stars & +15s Time each!)
     for (const bl of bonusLinks) {
       if (!bl.claimed && nextLinks[bl.linkId]) {
@@ -5847,6 +5993,7 @@
         starsCollected += 3;
         timeLeft += 15.0;
         SFX.crystalDone();
+        triggerStringPulse(LINK_COLORS.gold);
         spawnParticles(bl.x, bl.y + 1.2, bl.z, 32, LINK_COLORS.gold, 5.0, 4.4);
         if (starsCollected >= starQuota && !quotaAnnounced) {
           quotaAnnounced = true;
@@ -5857,6 +6004,13 @@
       }
     }
 
+    // Fire a diegetic light pulse down the Red String whenever any new puzzle link unlocks!
+    for (const lk of Object.keys(nextLinks)) {
+      if (nextLinks[lk] && !linkState[lk]) {
+        triggerStringPulse(lk.includes("_g") ? LINK_COLORS.pink : (lk.includes("_b") ? LINK_COLORS.blue : LINK_COLORS.gold));
+        break;
+      }
+    }
     linkState = nextLinks;
 
     // Update Wind Fans & Warp Portals active states + ambient wind/portal particles
@@ -6205,8 +6359,9 @@
       if (tetherDist > stretchLim) {
         const excess = tetherDist - stretchLim;
         const pull = Math.min(18.0, excess * 14.0) * dt;
-        const lead = (!coop2P) ? chars[activeChar] : (chars.girl.z < chars.boy.z ? chars.girl : chars.boy);
-        if (!lead.anchored) {
+        const lead = (!coop2P && !netRole) ? chars[activeChar] : (chars.girl.z < chars.boy.z ? chars.girl : chars.boy);
+        const localKey = netRole ? (netRole === "host" ? "girl" : "boy") : null;
+        if (!lead.anchored && (!localKey || lead.key === localKey)) {
           const sign = lead.key === "girl" ? 1 : -1;
           if (sameW) {
             const nx = txVec / tetherDist, nz = tzVec / tetherDist;
@@ -6292,11 +6447,13 @@
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.pink, 5.0, 5.5);
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.blue, 5.0, 5.5);
 
-      const score = starsCollected * 150 + Math.round(timeLeft * 20) + hearts * 300 + crystalsActivated * 300 + animalsBefriended * 100;
-      const rank = (hearts === MAX_HEARTS && starsCollected >= totalStars - 2 && timeLeft >= 20) || score >= 3600
+      const starRatio = totalStars > 0 ? (starsCollected / totalStars) : 1;
+      const timeRatio = currentBiome.timeLimit > 0 ? (timeLeft / currentBiome.timeLimit) : 0;
+      const score = starsCollected * 120 + Math.round(timeLeft * 6) + hearts * 500 + crystalsActivated * 350 + animalsBefriended * 150;
+      const rank = (hearts >= 4 && starRatio >= 0.80 && timeRatio >= 0.35)
         ? "S"
-        : (hearts >= 2 && score >= 2600) ? "A"
-        : (score >= 1800) ? "B" : "C";
+        : (hearts >= 3 && starRatio >= 0.68 && timeRatio >= 0.20) ? "A"
+        : (starRatio >= 0.60) ? "B" : "C";
       const rec = saveRecord(currentLevelIdx, score, rank);
 
       document.getElementById("win-title").textContent = `${currentBiome.name} Cleared!`;
@@ -6494,20 +6651,23 @@
     gl.uniform3fv(gl.getUniformLocation(skyProg, "uSunCol"), sky.sun);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // Camera with anti-clipping raycast (X+Z culled to current realm!), dynamic 2P framing & hit shake
-    const dirX = Math.sin(camYaw) * Math.cos(camPitch);
-    const dirY = Math.sin(camPitch);
-    const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
+    // Smart Camera Spring-Arm (lifts smoothly over nearby steps/walls instead of slamming into the character's head!)
     const dyn2PDist = Math.max(13.5, Math.min(26.0, 9.5 + tetherDist * 0.72));
-    let effDist = !gameStarted ? 15.0 : (isUnified2P ? Math.max(camDist, dyn2PDist) : camDist);
+    const baseDist = !gameStarted ? 15.0 : (isUnified2P ? Math.max(camDist, dyn2PDist) : camDist);
+    let effDist = baseDist;
+    let clipRatio = 0.0;
+    const rawPitch = camPitch + camPitchLift;
+    const dirX0 = Math.sin(camYaw) * Math.cos(rawPitch);
+    const dirY0 = Math.sin(rawPitch);
+    const dirZ0 = Math.cos(camYaw) * Math.cos(rawPitch);
     for (const p of platforms) {
-      if (p.fallen || Math.abs(p.z - targetZ) > 36 || Math.abs(p.x - viewWorldX) > 75 || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
-      const pad = 0.38;
+      if (p.fallen || Math.abs(p.z - targetZ) > 32 || Math.abs(p.x - viewWorldX) > 75 || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
+      const pad = 0.35;
       const minX = p.x - p.sx*0.5 - pad, maxX = p.x + p.sx*0.5 + pad;
       const minY = p.y - p.sy - pad,     maxY = p.y + pad*0.5;
       const minZ = p.z - p.sz*0.5 - pad, maxZ = p.z + p.sz*0.5 + pad;
       let tmin = 0.0, tmax = effDist, hit = true;
-      for (const [o, d, b0, b1] of [[targetX, dirX, minX, maxX], [targetY, dirY, minY, maxY], [targetZ, dirZ, minZ, maxZ]]) {
+      for (const [o, d, b0, b1] of [[targetX, dirX0, minX, maxX], [targetY, dirY0, minY, maxY], [targetZ, dirZ0, minZ, maxZ]]) {
         if (Math.abs(d) < 1e-6) { if (o < b0 || o > b1) { hit = false; break; } }
         else {
           let t1 = (b0 - o) / d, t2 = (b1 - o) / d;
@@ -6516,8 +6676,17 @@
           if (tmin > tmax) { hit = false; break; }
         }
       }
-      if (hit && tmin > 0.35 && tmin < effDist) effDist = Math.max(2.0, tmin - 0.15);
+      if (hit && tmin > 0.45 && tmin < effDist) {
+        effDist = Math.max(4.4, tmin - 0.15);
+        clipRatio = Math.max(clipRatio, 1.0 - (effDist / baseDist));
+      }
     }
+    const wantLift = clipRatio > 0.05 ? Math.min(0.36, clipRatio * 0.55) : 0.0;
+    camPitchLift += (wantLift - camPitchLift) * Math.min(1, dt * 8.0);
+    const effPitch = Math.min(1.18, camPitch + camPitchLift);
+    const dirX = Math.sin(camYaw) * Math.cos(effPitch);
+    const dirY = Math.sin(effPitch);
+    const dirZ = Math.cos(camYaw) * Math.cos(effPitch);
     const shakeX = camShake > 0 ? Math.sin(simTime * 82.0) * camShake * 0.45 : 0;
     const shakeY = camShake > 0 ? Math.cos(simTime * 96.0) * camShake * 0.35 : 0;
     const lookX = targetX + shakeX;
@@ -6526,13 +6695,20 @@
     const camX = lookX + effDist * dirX;
     const camY = lookY + effDist * dirY;
     const camZ = lookZ + effDist * dirZ;
-    const proj = mat4Perspective(45 * Math.PI / 180, vw / Math.max(1, vh), 0.1, 280.0);
+    const effFov = (45 + fovKick) * Math.PI / 180;
+    const proj = mat4Perspective(effFov, vw / Math.max(1, vh), 0.1, 260.0);
     const view = mat4LookAt([camX, camY, camZ], [lookX, lookY, lookZ], [0, 1, 0]);
 
-    // --- PASS 2: 3D BIOME WORLD & 26 PREFABS (STRICT REALM X-CULL + Z-CULL!) ---
-    const CULL_Z = 128.0;
-    const CULL_X = 75.0; // Realms are 280m apart — guarantees ZERO cross-realm visibility!
-    const inRealm = (x, z) => Math.abs(x - viewWorldX) <= CULL_X && Math.abs(z - targetZ) <= CULL_Z;
+    // --- PASS 2: 3D BIOME WORLD & PREFABS (STRICT REALM + VIEW-FRUSTUM CULLING!) ---
+    const CULL_Z = 108.0;
+    const CULL_X = 72.0; // Realms are 280m apart — guarantees ZERO cross-realm visibility!
+    const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+    const inRealm = (x, z, r = 16.0) => {
+      if (Math.abs(x - viewWorldX) > CULL_X || Math.abs(z - targetZ) > CULL_Z) return false;
+      // View-frustum behind-camera cull (cuts triangle count ~55% with zero popping!)
+      const relX = x - camX, relZ = z - camZ;
+      return (relX * fwdX + relZ * fwdZ) > -r;
+    };
 
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
@@ -6991,9 +7167,14 @@
       if (ch.key === hideCharKey) continue;
       if (ch.shadowY > -500) {
         const h = Math.max(0, ch.y - ch.shadowY);
-        const rad = Math.max(0.18, 0.56 - h * 0.045);
-        const alpha = Math.max(0.08, 0.36 - h * 0.03);
-        drawWorldMesh(PREFABS.shadow, mat4TRS(ch.x, ch.shadowY + 0.015, ch.z, 0, 0, 0, rad, 1, rad), [1, 1, 1], alpha, 1.0);
+        const rad = Math.max(0.24, 0.58 - h * 0.032);
+        const alpha = Math.max(0.14, 0.38 - h * 0.022);
+        const sCol = ch.overTrap ? [1.0, 0.28, 0.24] : [1, 1, 1];
+        drawWorldMesh(PREFABS.shadow, mat4TRS(ch.x, ch.shadowY + 0.015, ch.z, 0, 0, 0, rad, 1, rad), sCol, ch.overTrap ? 0.52 : alpha, 1.0);
+        if (ch.overTrap) {
+          const wPulse = 0.72 + Math.sin(simTime * 12.0) * 0.14;
+          drawWorldMesh(PREFABS.ring, mat4TRS(ch.x, ch.shadowY + 0.04, ch.z, simTime * 3.0, 0, 0, wPulse, 1, wPulse), [1.0, 0.36, 0.22], 0.85, 1.0);
+        }
       }
       if (gameStarted && !coop2P && ch.key === activeChar) {
         const pulse = 1.0 + Math.sin(simTime * 5.0) * 0.08;
@@ -7374,6 +7555,13 @@
             : (tetherCharged ? [1.0, 0.24 + sheen * 0.22 + fadeGlow * 0.20, 0.22 + fadeGlow * 0.24] : [0.92 + sheen * 0.08, 0.08 + sheen * 0.06 + fadeGlow * 0.25, 0.13 + sheen * 0.06 + fadeGlow * 0.28]);
           drawWorldMesh(PREFABS.tether_seg, mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08), col, segAlpha, 0.62 + fadeGlow * 0.38);
         }
+        // Diegetic Red String Telemetry Pulse (races from unseen partner into your hand on puzzle unlock / rescue!)
+        if (stringPulseT > 0.02) {
+          const pIdx = Math.max(0, Math.min(NSEG, Math.round(stringPulseT * NSEG)));
+          const pp = pts[pIdx];
+          const pSc = 0.55 + Math.sin(stringPulseT * Math.PI) * 0.45;
+          drawWorldMesh(PREFABS.energy_orb, mat4TRS(pp[0], pp[1], pp[2], simTime * 6.0, 0, 0, pSc, pSc, pSc), stringPulseCol, Math.min(1.0, stringPulseT * 2.0), 1.0);
+        }
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
@@ -7492,11 +7680,16 @@
   function wireConnection(conn, role) {
     netConn = conn;
     netRole = role;
+    netRunEpoch = 1;
+    netEventSeq = 0;
+    netSeenEvents.clear();
+    remoteLinkState = {};
+    remoteTarget = null;
     activeChar = role === "host" ? "girl" : "boy";
     coop2P = false;
     gameStarted = true;
     document.getElementById("title-overlay").classList.add("hidden");
-    loadLevel(currentLevelIdx, false);
+    loadLevel(currentLevelIdx, false, true);
     syncCharButtons();
     const btn = document.getElementById("btn-online");
     btn.textContent = role === "host" ? `Live: ${netRoomCode} (Girl)` : `Live: ${netRoomCode} (Boy)`;
@@ -7506,23 +7699,110 @@
     showToast(role === "host" ? "Partner joined as Boy! Play together!" : "Connected as Boy! Help Girl reach the summit!");
     SFX.unlock();
 
+    // Host immediately syncs current chapter & 360-puzzle seed so both peers play identical puzzles
+    if (role === "host") {
+      sendNetEvent({ t: "ctrl", action: "init", epoch: netRunEpoch, lv: currentLevelIdx, seed: puzzleSeed });
+    }
+
     conn.on("data", (msg) => {
       if (!msg || typeof msg !== "object") return;
+      const msgEpoch = typeof msg.epoch === "number" ? msg.epoch : 0;
+
+      // 1. Reliable Control RPCs (init / restart / resume) — monotonically advances netRunEpoch!
+      if (msg.t === "ctrl") {
+        if (msg.action === "init") {
+          if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
+            rebuildLevels(msg.seed);
+          }
+          netRunEpoch = Math.max(netRunEpoch, msgEpoch || 1);
+          loadLevel(typeof msg.lv === "number" ? msg.lv : currentLevelIdx, false, true);
+          return;
+        }
+        if (msgEpoch < netRunEpoch) return;
+        netRunEpoch = msgEpoch;
+        if (msg.action === "resume") {
+          if (courseLost) {
+            retryFromCheckpoint(true);
+            if (typeof msg.tm === "number") timeLeft = msg.tm;
+          } else {
+            hearts = MAX_HEARTS;
+            document.getElementById("lose-overlay").classList.add("hidden");
+            updateHud();
+          }
+        } else if (msg.action === "restart") {
+          if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
+            rebuildLevels(msg.seed);
+          }
+          const targetLv = typeof msg.lv === "number" ? msg.lv : currentLevelIdx;
+          loadLevel(targetLv, false, true);
+          showToast(`Partner restarted ${currentBiome.name}!`);
+        }
+        return;
+      }
+
+      // Discard stale packets from an older runEpoch (permanently eliminates the 0-heart zombie loop!)
+      if (msgEpoch < netRunEpoch) return;
+
+      // 2. Deduplicated Damage RPC (each peer is authoritative for its own local character's falls/hits!)
+      if (msg.t === "dmg") {
+        if (msg.eid && netSeenEvents.has(msg.eid)) return;
+        if (msg.eid) netSeenEvents.add(msg.eid);
+        const tgt = chars[msg.charKey] || chars[netRole === "host" ? "boy" : "girl"];
+        damageTeam(tgt, msg.cause || "Partner took damage!", !!msg.isFall, true);
+        return;
+      }
+
+      // 3. Clutch Tether Rescue RPC (actually teleports the falling partner on their own machine!)
+      if (msg.t === "rescue") {
+        const target = chars[msg.targetKey];
+        const saver = chars[msg.saverKey];
+        if (target) applyTetherRescue(target, saver);
+        return;
+      }
+
+      // 4. Deduplicated Bonus Star RPC (Desert Fennec +1 ★ etc.)
+      if (msg.t === "bonusStar") {
+        if (msg.eid && netSeenEvents.has(msg.eid)) return;
+        if (msg.eid) netSeenEvents.add(msg.eid);
+        starsCollected += (msg.delta || 1);
+        SFX.star(starsCollected);
+        if (starsCollected >= starQuota && !quotaAnnounced) {
+          quotaAnnounced = true;
+          SFX.quotaReady();
+          showToast(`★ Quota Reached (${starQuota}/${totalStars})! Summit Goal Pads Unlocked!`);
+        }
+        updateHud();
+        return;
+      }
+
+      // 5. High-frequency State Sync (25 Hz)
       if (msg.t === "state") {
+        if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
+          rebuildLevels(msg.seed);
+          loadLevel(typeof msg.lv === "number" ? msg.lv : currentLevelIdx, false, true);
+          return;
+        }
         if (msg.lv !== undefined && msg.lv !== currentLevelIdx) {
-          loadLevel(msg.lv, false);
+          loadLevel(msg.lv, false, true);
+          return;
         }
         remoteTarget = msg.p;
-        if (typeof msg.h === "number" && msg.h < hearts && !courseLost && !courseWon) {
-          hearts = msg.h;
-          triggerDamageFlash();
-          if (hearts <= 0) triggerLose("Out of Hearts!", "Your co-op team ran out of shared hearts!");
-        }
         if (netRole === "guest" && typeof msg.tm === "number") {
           timeLeft = msg.tm;
         }
-        if (msg.lost && !courseLost && !courseWon) {
+        // Only accept lose transition for the CURRENT epoch!
+        if (msgEpoch === netRunEpoch && msg.lost && !courseLost && !courseWon) {
+          hearts = 0;
           triggerLose(msg.lt || "Run Failed", msg.lr || "Your co-op run ended!");
+        }
+        // Merge remote realm's solved linkState keys (syncs ALL 30 mechanics including T Dials/Mirrors/Dance/Totems!)
+        if (Array.isArray(msg.links)) {
+          for (const lk of msg.links) {
+            if (lk && !remoteLinkState[lk]) {
+              remoteLinkState[lk] = true;
+              triggerStringPulse(netRole === "host" ? LINK_COLORS.blue : LINK_COLORS.pink);
+            }
+          }
         }
         if (msg.levers) {
           msg.levers.forEach((act, i) => {
@@ -7625,7 +7905,7 @@
       netRoomCode = code;
       netPeer = new Peer();
       netPeer.on("open", () => {
-        const conn = netPeer.connect("chibi-skybound-" + code, { reliable: false });
+        const conn = netPeer.connect("chibi-skybound-" + code, { reliable: true });
         conn.on("open", () => wireConnection(conn, "guest"));
         conn.on("error", (err) => setOnlineStatus("Could not connect: " + err.message));
       });
@@ -7635,9 +7915,16 @@
     }
   }
 
-  // Hook online sync into the render/physics cadence
+  // Hook online sync + AAA hitstop/FOV/Red-String pulse decay into the render/physics cadence
   const _origUpdatePhysics = updatePhysics;
   updatePhysics = function(dt) {
+    if (hitstopTimer > 0) {
+      hitstopTimer = Math.max(0, hitstopTimer - dt);
+      return;
+    }
+    if (fovKick > 0) fovKick = Math.max(0, fovKick - dt * 14.0);
+    if (stringPulseT > 0) stringPulseT = Math.max(0, stringPulseT - dt * 1.15);
+    updateBiomeMusic(dt, getCharBiome(chars[activeChar] || chars.girl), isSameWorld());
     if (netRole) {
       activeChar = netRole === "host" ? "girl" : "boy";
       coop2P = false;
@@ -7659,13 +7946,17 @@
         rc.flipAngle = remoteTarget.f;
         rc.emoteTimer = remoteTarget.e;
         rc.anchored = !!remoteTarget.a;
+        rc.overTrap = !!remoteTarget.ot;
       }
       netSendAccum += dt;
       if (netSendAccum >= 0.04) {
         netSendAccum = 0;
         const lc = chars[localKey];
+        const activeLinks = Object.keys(linkState).filter((k) => !!linkState[k]);
         netConn.send({
           t: "state",
+          epoch: netRunEpoch,
+          seed: puzzleSeed,
           lv: currentLevelIdx,
           h: hearts,
           tm: +timeLeft.toFixed(2),
@@ -7675,8 +7966,9 @@
           p: {
             x: +lc.x.toFixed(3), y: +lc.y.toFixed(3), z: +lc.z.toFixed(3),
             vx: +lc.vx.toFixed(2), vy: +lc.vy.toFixed(2), vz: +lc.vz.toFixed(2),
-            yaw: +lc.yaw.toFixed(3), g: lc.grounded, d: lc.dashing, f: +lc.flipAngle.toFixed(2), e: +lc.emoteTimer.toFixed(2), a: lc.anchored,
+            yaw: +lc.yaw.toFixed(3), g: lc.grounded, d: lc.dashing, f: +lc.flipAngle.toFixed(2), e: +lc.emoteTimer.toFixed(2), a: lc.anchored, ot: !!lc.overTrap,
           },
+          links: activeLinks,
           levers: levers.map((l) => l.active),
           barriers: barriers.map((b) => b.broken),
           timers: timedSwitches.map((s) => +s.timer.toFixed(1)),

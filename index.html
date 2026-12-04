@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Chibi Skybound Co-op — 4 Biomes &amp; 20 Prefabs</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%23fb7185'/><path d='M32 14l5.5 11.5 12.5 1.8-9 8.8 2.1 12.5L32 42.6 20.9 48.6 23 36.1l-9-8.8 12.5-1.8z' fill='%23fef08a'/></svg>" />
+  <title>Chibi Skybound Co-op — 3D Tethered Puzzle Platformer</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -71,12 +72,10 @@
     .shadow-md { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25); }
 
     .glass-pill {
-      background: rgba(15, 22, 36, 0.82);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: rgba(13, 20, 34, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.16);
       color: #f8fafc;
-      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.32);
+      box-shadow: 0 6px 20px rgba(10, 16, 30, 0.36);
     }
     .hud-btn {
       padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
@@ -160,7 +159,7 @@
   </div>
 
   <!-- Title Screen Overlay -->
-  <div id="title-overlay" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md">
+  <div id="title-overlay" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md" style="overflow-y:auto; align-items:safe center;">
     <div class="glass-pill animate-pop rounded-3xl max-w-md w-full p-6 text-center space-y-4">
       <div class="space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300">Tethered 3D Co-op Puzzle Platformer</div>
@@ -236,65 +235,79 @@
     </div>
   </div>
 
-  <!-- Top HUD Bar -->
-  <div id="hud-top" class="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2">
-    <!-- Left: Biomes, Hearts, Star Quota, Countdown Timer -->
-    <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center gap-2.5">
-      <div class="flex items-center gap-1">
-        <button class="hud-btn active" data-level="0">1. Forest&#8644;Desert</button>
-        <button class="hud-btn" data-level="1">2. Arctic&#8644;Ocean</button>
-        <button class="hud-btn" data-level="2">3. Desert&#8644;Arctic</button>
-        <button class="hud-btn" data-level="3">4. Forest&#8644;Ocean</button>
+  <!-- Clean Corner-Anchored Top HUD Bar (Zero Overlap!) -->
+  <div id="hud-top" class="pointer-events-none absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2">
+    <!-- Top-Left: Sector Progress + Team Vitals (Hearts, Stars, Friends, Timer) -->
+    <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-1.5 flex flex-wrap items-center gap-2">
+      <div id="hud-sector" class="text-[11px] font-bold text-slate-100 whitespace-nowrap">
+        S1/12 &middot; &#127794;|&#127964; (0%)
       </div>
       <div class="h-4 w-px bg-white/15"></div>
-      <div id="hud-hearts" class="flex items-center gap-1 text-base leading-none font-bold text-rose-400" title="Shared Team Hearts (Refilled at Convergence Hubs)">
+      <div id="hud-hearts" class="flex items-center gap-1 text-base leading-none font-bold text-rose-400" title="Shared Team Hearts">
         &#9829;&#9829;&#9829;&#9829;&#9829;
       </div>
       <div class="h-4 w-px bg-white/15"></div>
-      <div class="flex items-center gap-1.5" title="Collect enough stars to unlock the Summit Goal Pads">
-        <span class="text-amber-400 text-base leading-none">&#9733;</span>
-        <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 100</span>
-        <span id="hud-star-req" class="text-[11px] font-bold text-slate-400">(62 req)</span>
+      <div class="flex items-center gap-1" title="Collect enough stars to unlock the Summit Goal Pads">
+        <span class="text-amber-400 text-sm leading-none">&#9733;</span>
+        <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 99</span>
+        <span id="hud-star-req" class="text-[11px] font-bold text-slate-400">(59 req)</span>
       </div>
       <div class="h-4 w-px bg-white/15"></div>
-      <div class="flex items-center gap-1" title="Befriended Cute Animals (Press T near animals to pet & receive biome blessings!)">
-        <span class="text-sm leading-none">&#128062;</span>
+      <div class="flex items-center gap-1" title="Befriended Cute Animals (Press T near animals)">
+        <span class="text-xs leading-none">&#128062;</span>
         <span id="hud-friends" class="font-mono font-bold text-xs text-pink-300 tabular-nums">0</span>
       </div>
       <div class="h-4 w-px bg-white/15"></div>
       <span id="hud-time" class="font-mono font-bold text-xs text-slate-100 tabular-nums" title="Countdown Timer">30:00.0</span>
     </div>
 
-    <!-- Right: Active Character, Co-op Mode, 3D Controls -->
-    <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center gap-1.5">
-      <button id="btn-char-girl" class="hud-btn active-pink" title="Girl — Spark Mover: F = Slingshot Dash (Tab / C)">Girl &#9889;</button>
-      <button id="btn-char-boy" class="hud-btn" title="Boy — Heavy Anchor: F = Anchor Slam (Tab / C)">Boy &#9875;</button>
-      <button id="btn-coop" class="hud-btn" title="Toggle Solo-Swap vs 2P Local Co-op">Solo Swap</button>
-      <button id="btn-online" class="hud-btn" title="Play Online 2-Player Co-op across two PCs/phones">Online 2P</button>
-      <div class="h-4 w-px bg-white/15 mx-0.5"></div>
-      <button id="btn-shading" class="hud-btn active-sky" title="Toggle Unlit Albedo vs 3-Point Lit (L)">Unlit</button>
-      <button id="btn-outline" class="hud-btn active-sky" title="Toggle Ink Outline (O)">Ink</button>
-      <button id="btn-sound" class="hud-btn active-sky" title="Toggle SFX (M)">SFX</button>
-      <button id="btn-reset" class="hud-btn" title="Restart chapter (R)">Restart</button>
-      <button id="btn-title" class="hud-btn" title="Return to Title Screen">Menu</button>
+    <!-- Top-Right: Red String Telemetry + Compact Abilities + Collapsible Settings Drawer Button -->
+    <div class="pointer-events-auto flex flex-col items-end gap-1.5">
+      <div class="glass-pill rounded-2xl px-2.5 py-1.5 flex flex-wrap items-center justify-end gap-1.5">
+        <div id="hud-tether" class="text-[11px] font-mono font-bold text-rose-300 whitespace-nowrap px-1">
+          Red String 12.0m &middot; UNSEEN
+        </div>
+        <div class="h-4 w-px bg-white/15"></div>
+        <div id="hud-ability" class="text-[11px] font-bold text-pink-300 whitespace-nowrap px-1">
+          F: &#9889; Dash Ready
+        </div>
+        <div id="hud-rescue" class="text-[11px] font-bold text-emerald-300 whitespace-nowrap px-1">
+          G: &#128279; Rescue
+        </div>
+        <button id="btn-hud-drawer" class="hud-btn" type="button" title="Chapters, Mode &amp; Settings (Esc)">&#9881; Menu</button>
+      </div>
+
+      <!-- Collapsible Settings, Chapters & Mode Drawer (keeps live gameplay viewport ultra-clean!) -->
+      <div id="hud-drawer" class="hidden glass-pill rounded-2xl p-3 flex flex-col gap-2" style="max-width:min(460px, 92vw);">
+        <div class="flex flex-wrap items-center gap-1">
+          <button class="hud-btn active" data-level="0">1. Forest&#8644;Desert</button>
+          <button class="hud-btn" data-level="1">2. Arctic&#8644;Ocean</button>
+          <button class="hud-btn" data-level="2">3. Desert&#8644;Arctic</button>
+          <button class="hud-btn" data-level="3">4. Forest&#8644;Ocean</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-char-girl" class="hud-btn active-pink" title="Girl — Spark Mover: F = Slingshot Dash (Tab / C)">Girl &#9889;</button>
+          <button id="btn-char-boy" class="hud-btn" title="Boy — Heavy Anchor: F = Anchor Slam (Tab / C)">Boy &#9875;</button>
+          <button id="btn-coop" class="hud-btn" title="Toggle Solo-Swap vs 2P Local Co-op">Solo Swap</button>
+          <button id="btn-online" class="hud-btn" title="Play Online 2-Player Co-op across two PCs/phones">Online 2P</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-shading" class="hud-btn active-sky" title="Toggle Unlit Albedo vs 3-Point Lit (L)">Unlit</button>
+          <button id="btn-outline" class="hud-btn active-sky" title="Toggle Ink Outline (O)">Ink</button>
+          <button id="btn-sound" class="hud-btn active-sky" title="Toggle Music &amp; SFX (M)">SFX</button>
+          <button id="btn-reset" class="hud-btn" title="Restart chapter (R)">Restart</button>
+          <button id="btn-title" class="hud-btn" title="Return to Title Screen">Title</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Live Sector Convergence, Red String, Role Abilities & Biome Event Strip -->
-  <div id="coop-banner" class="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 px-2">
+  <!-- Non-Colliding Center Objective, Active Blessing & Biome Event Strip -->
+  <div id="coop-banner" class="pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 px-2" style="top:54px; width:min(700px, 92vw);">
+    <div id="coop-hint" class="glass-pill rounded-2xl px-3.5 py-1 text-[11px] font-semibold text-slate-200 text-center" style="max-width:100%; line-height:1.35;">
+      Start in two different biomes and converge across 12 Sectors!
+    </div>
     <div class="flex flex-wrap items-center justify-center gap-1.5">
-      <div id="hud-sector" class="glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-slate-100 whitespace-nowrap">
-        S1/12 &middot; &#127794;Forest &#8644; &#127964;Desert &rarr; &#127794;Forest (0%)
-      </div>
-      <div id="hud-tether" class="glass-pill rounded-full px-3 py-1 text-[11px] font-mono font-bold text-rose-300 whitespace-nowrap">
-        Red String 12.0m &middot; TIED
-      </div>
-      <div id="hud-ability" class="glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-pink-300 whitespace-nowrap">
-        F: &#9889; Dash Ready
-      </div>
-      <div id="hud-rescue" class="glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-emerald-300 whitespace-nowrap">
-        G: &#128279; Rescue Ready
-      </div>
       <div id="hud-blessing" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-pink-300 whitespace-nowrap">
         &#128062; Animal Blessing
       </div>
@@ -302,14 +315,11 @@
         &#127786; DESERT WIND!
       </div>
     </div>
-    <div id="coop-hint" class="glass-pill rounded-full px-4 py-1 text-[11px] font-semibold text-slate-200 text-center whitespace-nowrap">
-      Start in two different biomes and converge across 12 Sectors!
-    </div>
   </div>
 
-  <!-- Toast Banner -->
-  <div id="toast-banner" class="pointer-events-none absolute top-28 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-300" style="top:128px;">
-    <div id="toast-text" class="glass-pill rounded-full px-4 py-1.5 text-xs font-bold tracking-wide text-amber-300"></div>
+  <!-- Toast Banner (Positioned cleanly below objective strip, never overlapping!) -->
+  <div id="toast-banner" class="pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-300" style="top:116px; max-width:90vw;">
+    <div id="toast-text" class="glass-pill rounded-full px-4 py-1.5 text-xs font-bold tracking-wide text-amber-300 text-center"></div>
   </div>
 
   <!-- Online 2P WebRTC Co-op Modal -->
