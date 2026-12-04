@@ -1027,6 +1027,181 @@
       m.addBox(0, 0.5, 0, 1.0, 1.0, 1.0, [1, 1, 1], [1, 1, 1], [1, 1, 1]);
       return m.build();
     })(),
+    // 29-32. Grounded Biome Cliff Foundations (anchors every plateau into the valley/canyon floor — NO floating boxes!)
+    cliff_forest: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.18, [0.58, 0.42, 0.28], [0.46, 0.34, 0.22], [0.32, 0.24, 0.16]);
+      m.addBox(0, -0.06, 0, 1.04, 0.12, 1.04, [0.30, 0.68, 0.34], [0.24, 0.56, 0.28], [0.20, 0.44, 0.22]);
+      return m.build();
+    })(),
+    cliff_desert: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.22, [0.86, 0.58, 0.34], [0.76, 0.46, 0.26], [0.58, 0.34, 0.20]);
+      m.addBox(0, -0.30, 0, 1.08, 0.14, 1.08, [0.92, 0.70, 0.42], [0.80, 0.54, 0.30], [0.66, 0.42, 0.22]);
+      return m.build();
+    })(),
+    cliff_arctic: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.16, [0.54, 0.80, 0.96], [0.38, 0.66, 0.88], [0.24, 0.48, 0.74]);
+      m.addBox(0, -0.05, 0, 1.04, 0.10, 1.04, [0.88, 0.96, 1.0], [0.72, 0.88, 0.98], [0.58, 0.80, 0.94]);
+      return m.build();
+    })(),
+    cliff_ocean: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.20, [0.22, 0.66, 0.72], [0.16, 0.52, 0.60], [0.10, 0.36, 0.46]);
+      m.addBox(0, -0.25, 0, 1.06, 0.12, 1.06, [0.92, 0.58, 0.66], [0.78, 0.44, 0.54], [0.62, 0.34, 0.44]);
+      return m.build();
+    })(),
+    // 33. Rooftop Architectural Support Column (grounds overlapping 2nd-story decks cleanly!)
+    rooftop_pillar: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, -0.5, 0, 0.42, 0.50, 1.0, 10, [1, 1, 1], [0.86, 0.86, 0.90], [0.70, 0.72, 0.78]);
+      m.addBox(0, -0.05, 0, 1.15, 0.10, 1.15, [1, 1, 1], [0.90, 0.90, 0.94], [0.76, 0.78, 0.84]);
+      m.addBox(0, -0.95, 0, 1.22, 0.10, 1.22, [0.94, 0.94, 0.98], [0.82, 0.82, 0.88], [0.68, 0.70, 0.76]);
+      return m.build();
+    })(),
+    // 34-37. Natural Biome Canyon Cliffs & Edge Barriers (blocks off-path movement organically!)
+    ridge_forest: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, 0.42, 0, 1.0, 0.84, 1.0, 0.78, [0.46, 0.36, 0.26], [0.38, 0.30, 0.22], [0.28, 0.22, 0.16]);
+      m.addSphere(-0.24, 0.86, -0.22, 0.34, 0.26, 0.34, 5, 8, [0.24, 0.62, 0.30]);
+      m.addSphere( 0.22, 0.92,  0.18, 0.38, 0.28, 0.36, 5, 8, [0.30, 0.72, 0.36]);
+      m.addSphere( 0.00, 0.82,  0.00, 0.42, 0.24, 0.44, 5, 8, [0.20, 0.54, 0.26]);
+      return m.build();
+    })(),
+    ridge_desert: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, 0.38, 0, 1.0, 0.76, 1.0, 0.80, [0.86, 0.52, 0.30], [0.76, 0.44, 0.24], [0.58, 0.32, 0.18]);
+      m.addTaperedBox(0.06, 0.84, -0.08, 0.76, 0.34, 0.82, 0.62, [0.94, 0.72, 0.44], [0.84, 0.58, 0.34], [0.68, 0.44, 0.24]);
+      return m.build();
+    })(),
+    ridge_arctic: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, 0.42, 0, 1.0, 0.84, 1.0, 0.66, [0.62, 0.88, 0.98], [0.46, 0.76, 0.94], [0.32, 0.60, 0.84]);
+      m.addTaperedBox(-0.18, 0.90, 0.12, 0.46, 0.32, 0.50, 0.12, [0.92, 0.98, 1.0], [0.74, 0.92, 1.0], [0.58, 0.82, 0.96]);
+      m.addTaperedBox( 0.20, 0.86, -0.16, 0.42, 0.28, 0.46, 0.15, [0.86, 0.96, 1.0], [0.66, 0.88, 0.98], [0.50, 0.76, 0.92]);
+      return m.build();
+    })(),
+    ridge_ocean: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, 0.42, 0, 1.0, 0.84, 1.0, 0.78, [0.20, 0.62, 0.68], [0.14, 0.48, 0.56], [0.10, 0.36, 0.44]);
+      m.addSphere(-0.22, 0.88,  0.14, 0.32, 0.24, 0.30, 5, 8, [0.98, 0.56, 0.62]);
+      m.addSphere( 0.22, 0.86, -0.16, 0.30, 0.22, 0.32, 5, 8, [0.96, 0.74, 0.42]);
+      m.addSphere( 0.02, 0.94,  0.00, 0.26, 0.20, 0.26, 5, 8, [0.76, 0.58, 0.96]);
+      return m.build();
+    })(),
+    // 38-41. Natural Biome Partner-Locked Barriers (replaces generic sci-fi walls on locked obstacles!)
+    nat_barrier_forest: (() => {
+      // Tangled Giant Thorny Bramble & Twisted Root Wall
+      const m = createMeshBuilder();
+      const bark = [0.40, 0.26, 0.16], vine = [0.18, 0.48, 0.22], thorn = [0.28, 0.16, 0.24];
+      for (let i = -3; i <= 3; i++) {
+        const x = i * 0.135;
+        m.addCylinder(x, 0.50, (i % 2) * 0.14, 0.045, 0.068, 1.0, 7, bark, bark, [0.26, 0.16, 0.10]);
+      }
+      for (let r = 0; r < 5; r++) {
+        const y = 0.14 + r * 0.19;
+        m.addBox(0, y, 0, 0.98, 0.075, 0.34, vine, [0.14, 0.38, 0.18], [0.10, 0.28, 0.14]);
+        for (let k = -2; k <= 2; k++) {
+          m.addTaperedBox(k * 0.20, y + 0.04, 0.20, 0.045, 0.07, 0.14, 0.1, thorn, thorn, thorn);
+          m.addTaperedBox(k * 0.20, y + 0.04, -0.20, 0.045, 0.07, 0.14, 0.1, thorn, thorn, thorn);
+        }
+      }
+      return m.build();
+    })(),
+    nat_barrier_desert: (() => {
+      // Towering Ancient Sandstone Monolith & Carved Pillar Wall
+      const m = createMeshBuilder();
+      const s1 = [0.88, 0.64, 0.38], s2 = [0.78, 0.50, 0.28], s3 = [0.62, 0.38, 0.20];
+      m.addTaperedBox(0, 0.50, 0, 0.98, 1.0, 0.46, 0.90, s1, s2, s3);
+      for (let i = -2; i <= 2; i++) {
+        m.addTaperedBox(i * 0.21, 0.52, 0, 0.16, 1.04, 0.56, 0.72, [0.94, 0.76, 0.48], s1, s2);
+      }
+      return m.build();
+    })(),
+    nat_barrier_arctic: (() => {
+      // Sheer Jagged Glacier Ice Wall & Razor Frost Spikes
+      const m = createMeshBuilder();
+      const i1 = [0.76, 0.94, 1.0], i2 = [0.46, 0.80, 0.98], i3 = [0.28, 0.60, 0.88];
+      m.addTaperedBox(0, 0.46, 0, 0.98, 0.92, 0.42, 0.86, i1, i2, i3);
+      for (let i = -3; i <= 3; i++) {
+        const h = 0.88 + (Math.abs(i) % 2) * 0.18;
+        m.addTaperedBox(i * 0.14, h * 0.5, (i % 2) * 0.08, 0.16, h, 0.48, 0.08, [0.94, 0.99, 1.0], i1, i2);
+      }
+      return m.build();
+    })(),
+    nat_barrier_ocean: (() => {
+      // Churning Giant Kelp & Jagged Coral Reef Wall
+      const m = createMeshBuilder();
+      const k1 = [0.14, 0.56, 0.52], k2 = [0.10, 0.42, 0.44], cor = [0.96, 0.50, 0.58];
+      for (let i = -3; i <= 3; i++) {
+        const x = i * 0.14;
+        m.addTaperedBox(x, 0.50, (i % 2) * 0.12, 0.13, 1.0, 0.36, 0.42, k1, k2, [0.08, 0.30, 0.34]);
+      }
+      for (let i = -2; i <= 2; i++) {
+        m.addTaperedBox(i * 0.21, 0.26, 0.18, 0.14, 0.52, 0.24, 0.20, cor, [0.84, 0.38, 0.48], [0.68, 0.28, 0.38]);
+        m.addTaperedBox(i * 0.21, 0.26, -0.18, 0.14, 0.52, 0.24, 0.20, cor, [0.84, 0.38, 0.48], [0.68, 0.28, 0.38]);
+      }
+      return m.build();
+    })(),
+    // 42-45. Natural Biome Trap Floors (replaces empty sky void wherever characters can fall!)
+    trap_forest: (() => {
+      // Bubbling Poison Thorn-Bramble Swamp Bog
+      const m = createMeshBuilder();
+      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.22, 0.48, 0.24], [0.16, 0.34, 0.18], [0.12, 0.24, 0.14]);
+      // Swirling toxic violet-emerald bog patches + sharp thorn briar spikes
+      for (let ix = -2; ix <= 2; ix++) {
+        for (let iz = -1; iz <= 1; iz++) {
+          const px = ix * 0.18 + (iz % 2) * 0.05;
+          const pz = iz * 0.30;
+          m.addSphere(px, 0.02, pz, 0.055, 0.06, 0.08, 4, 6, [0.54, 0.24, 0.66]);
+          m.addTaperedBox(px + 0.04, 0.14, pz + 0.06, 0.022, 0.28, 0.036, 0.06, [0.24, 0.14, 0.12], [0.18, 0.10, 0.08], [0.12, 0.06, 0.06]);
+        }
+      }
+      return m.build();
+    })(),
+    trap_desert: (() => {
+      // Swirling Golden Quicksand Vortex Pit & Sandstone Canyon Spines
+      const m = createMeshBuilder();
+      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.88, 0.68, 0.36], [0.76, 0.54, 0.28], [0.62, 0.42, 0.20]);
+      for (let ix = -2; ix <= 2; ix++) {
+        const px = ix * 0.19;
+        m.addCylinder(px, 0.03, 0.12 * (ix % 2), 0.075, 0.09, 0.06, 10, [0.72, 0.48, 0.22], [0.64, 0.42, 0.18], [0.56, 0.36, 0.16]);
+        m.addCylinder(px, 0.05, 0.12 * (ix % 2), 0.035, 0.045, 0.06, 8, [0.54, 0.34, 0.14], [0.46, 0.28, 0.12], [0.40, 0.24, 0.10]);
+        m.addTaperedBox(px + 0.07, 0.14, -0.22, 0.026, 0.26, 0.042, 0.08, [0.76, 0.44, 0.24], [0.64, 0.36, 0.18], [0.50, 0.28, 0.14]);
+      }
+      return m.build();
+    })(),
+    trap_arctic: (() => {
+      // Freezing Glacial Abyss Water, Cracked Ice Floes & Razor Icicle Pit
+      const m = createMeshBuilder();
+      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.12, 0.34, 0.62], [0.08, 0.24, 0.48], [0.06, 0.18, 0.36]);
+      for (let ix = -2; ix <= 2; ix++) {
+        for (let iz = -1; iz <= 1; iz++) {
+          const px = ix * 0.19 + (iz % 2) * 0.04;
+          const pz = iz * 0.30;
+          m.addBox(px, 0.03, pz, 0.09, 0.05, 0.12, [0.84, 0.95, 1.0], [0.62, 0.84, 0.96], [0.44, 0.70, 0.88]);
+          m.addTaperedBox(px + 0.04, 0.17, pz - 0.05, 0.024, 0.34, 0.038, 0.05, [0.90, 0.98, 1.0], [0.56, 0.86, 0.98], [0.34, 0.68, 0.90]);
+        }
+      }
+      return m.build();
+    })(),
+    trap_ocean: (() => {
+      // Churning Deep Whirlpool Trench & Glowing Spiny Sea-Urchin Bed
+      const m = createMeshBuilder();
+      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.08, 0.42, 0.62], [0.06, 0.30, 0.48], [0.04, 0.22, 0.36]);
+      for (let ix = -2; ix <= 2; ix++) {
+        for (let iz = -1; iz <= 1; iz++) {
+          const px = ix * 0.19 + (iz % 2) * 0.05;
+          const pz = iz * 0.29;
+          // Foaming whirlpool ring
+          m.addCylinder(px, 0.03, pz, 0.065, 0.075, 0.05, 10, [0.64, 0.94, 0.98], [0.34, 0.78, 0.90], [0.18, 0.60, 0.78]);
+          // Spiny purple sea urchin
+          m.addSphere(px + 0.05, 0.10, pz + 0.06, 0.036, 0.12, 0.055, 5, 8, [0.52, 0.18, 0.72]);
+        }
+      }
+      return m.build();
+    })(),
   };
 
   // =========================================================================
@@ -1088,6 +1263,10 @@
     tick: () => playTone(880, 660, 0.06, "square", 0.05),
     swap: () => { playTone(480, 740, 0.09, "sine", 0.09); playTone(740, 980, 0.09, "triangle", 0.07, 0.05); },
     fall: () => playTone(300, 105, 0.28, "sawtooth", 0.09),
+    trapForest: () => { playTone(260, 90, 0.26, "sawtooth", 0.11); playTone(420, 180, 0.20, "triangle", 0.08, 0.06); },
+    trapDesert: () => { playTone(180, 68, 0.34, "triangle", 0.12); playTone(120, 55, 0.30, "sine", 0.10, 0.08); },
+    trapArctic: () => { playTone(980, 320, 0.18, "sine", 0.11); playTone(1320, 540, 0.22, "triangle", 0.09, 0.05); },
+    trapOcean:  () => { playTone(360, 120, 0.28, "sine", 0.12); playTone(540, 200, 0.22, "triangle", 0.09, 0.05); },
     critter: () => { playTone(660, 880, 0.08, "sine", 0.09); playTone(880, 1175, 0.11, "triangle", 0.08, 0.06); },
     lose: () => { [392, 349, 311, 233].forEach((f, i) => playTone(f, f * 0.94, 0.24, "sawtooth", 0.10, i * 0.12)); },
     win: () => { [523, 659, 784, 1046, 987, 1046, 1318].forEach((f, i) => playTone(f, f, 0.22, "triangle", 0.13, i * 0.09)); },
@@ -1115,24 +1294,44 @@
     forest: {
       name: "Forest", icon: "🌲", plat: "grass_island", props: ["blossom_tree", "pine_tree"],
       envModel: "forest_tree", critter: "forest_fox", obstacle: "forest_obstacle",
+      cliff: "cliff_forest", ridge: "ridge_forest", natBarrier: "nat_barrier_forest", trap: "trap_forest",
+      pillarTint: [0.62, 0.46, 0.30],
+      barrierName: "🌿 Thorny Bramble Wall", barrierVerb: "clear the vines",
+      trapName: "Forest Thorn Bramble Swamp", trapIcon: "🌿", trapSfx: "trapForest",
+      trapCol: [0.30, 0.78, 0.32], trapCol2: [0.60, 0.26, 0.74],
       friction: 40.0, bounceTint: [0.98, 0.38, 0.50], bumperTint: [0.58, 0.38, 0.22],
       sky: { bot: [0.84, 0.96, 0.99], mid: [0.46, 0.79, 0.97], top: [0.22, 0.56, 0.90], sun: [1.0, 0.95, 0.76], fog: [0.78, 0.92, 0.99] },
     },
     desert: {
       name: "Desert", icon: "🏜", plat: "sand_island", props: ["cactus_pillar", "pyramid_obelisk"],
       envModel: "desert_ruin", critter: "desert_fennec", obstacle: "desert_obstacle",
+      cliff: "cliff_desert", ridge: "ridge_desert", natBarrier: "nat_barrier_desert", trap: "trap_desert",
+      pillarTint: [0.92, 0.74, 0.46],
+      barrierName: "🪨 Ancient Sandstone Monolith", barrierVerb: "lower the stone wall",
+      trapName: "Desert Quicksand Pit", trapIcon: "🏜", trapSfx: "trapDesert",
+      trapCol: [0.94, 0.76, 0.42], trapCol2: [0.82, 0.56, 0.28],
       friction: 38.0, bounceTint: [0.98, 0.66, 0.22], bumperTint: [0.76, 0.48, 0.24],
       sky: { bot: [0.99, 0.84, 0.62], mid: [0.96, 0.64, 0.42], top: [0.46, 0.42, 0.72], sun: [1.0, 0.90, 0.56], fog: [0.96, 0.78, 0.58] },
     },
     arctic: {
       name: "Arctic", icon: "❄", plat: "ice_island", props: ["ice_crystal", "ice_crystal"],
       envModel: "arctic_pine", critter: "arctic_penguin", obstacle: "arctic_obstacle",
+      cliff: "cliff_arctic", ridge: "ridge_arctic", natBarrier: "nat_barrier_arctic", trap: "trap_arctic",
+      pillarTint: [0.76, 0.92, 1.0],
+      barrierName: "🧊 Sheer Glacier Wall", barrierVerb: "shatter the ice wall",
+      trapName: "Freezing Glacial Crevasse", trapIcon: "❄", trapSfx: "trapArctic",
+      trapCol: [0.58, 0.90, 1.0], trapCol2: [0.22, 0.56, 0.88],
       friction: 9.5, bounceTint: [0.42, 0.86, 1.0], bumperTint: [0.58, 0.86, 0.98],
       sky: { bot: [0.68, 0.92, 0.98], mid: [0.28, 0.64, 0.86], top: [0.12, 0.22, 0.48], sun: [0.82, 0.96, 1.0], fog: [0.66, 0.88, 0.96] },
     },
     ocean: {
       name: "Ocean", icon: "🌊", plat: "coral_island", props: ["coral_arch", "coral_arch"],
       envModel: "ocean_coral", critter: "ocean_otter", obstacle: "ocean_obstacle",
+      cliff: "cliff_ocean", ridge: "ridge_ocean", natBarrier: "nat_barrier_ocean", trap: "trap_ocean",
+      pillarTint: [0.36, 0.78, 0.82],
+      barrierName: "🌊 Reef & Giant Kelp Wall", barrierVerb: "part the reef barrier",
+      trapName: "Spiny Urchin Whirlpool", trapIcon: "🌊", trapSfx: "trapOcean",
+      trapCol: [0.18, 0.76, 0.88], trapCol2: [0.62, 0.26, 0.82],
       friction: 40.0, bounceTint: [0.20, 0.88, 0.84], bumperTint: [0.98, 0.42, 0.36],
       sky: { bot: [0.76, 0.97, 0.96], mid: [0.22, 0.78, 0.92], top: [0.10, 0.46, 0.82], sun: [1.0, 0.96, 0.72], fog: [0.68, 0.93, 0.95] },
     },
@@ -1644,6 +1843,147 @@
       }
     }
 
+    // =========================================================================
+    // GROUNDED BIOME TERRAIN, NATURAL BIOME BARRIERS & NATURAL BIOME TRAP BEDS
+    // =========================================================================
+    const hazardZones = [];
+    const cliffPillars = [];
+    const rooftopPillars = [];
+    const naturalWalls = [];
+
+    const TERRAIN_PREFABS = new Set(["grass_island", "sand_island", "ice_island", "coral_island"]);
+
+    // 1. Continuous Stepped Natural Biome Trap Floors beneath every chasm, valley & bridge!
+    const realms = [
+      { cx: GX, biome: gB, zStart: 12, zEnd: -1004, xMin: GX - 40, xMax: GX + 40 },
+      { cx: BX, biome: bB, zStart: 12, zEnd: -1004, xMin: BX - 40, xMax: BX + 40 },
+      { cx: 0,  biome: eB, zStart: -990, zEnd: Math.floor(z) - 24, xMin: -40, xMax: 40 },
+    ];
+    for (const rl of realms) {
+      for (let cz = rl.zStart; cz >= rl.zEnd; cz -= 22) {
+        let localMinY = 9999, localMaxY = -9999;
+        let sliceMinX = rl.cx - 6.0, sliceMaxX = rl.cx + 6.0;
+        let found = false;
+        for (const p of platforms) {
+          if (p.x < rl.xMin || p.x > rl.xMax || Math.abs(p.z - cz) > 28) continue;
+          found = true;
+          const pyLow = p.y + Math.min(0, p.liftY || 0);
+          if (pyLow < localMinY) localMinY = pyLow;
+          if (p.y > localMaxY) localMaxY = p.y;
+          if (Math.abs(p.z - cz) <= 20) {
+            sliceMinX = Math.min(sliceMinX, p.x - p.sx * 0.5);
+            sliceMaxX = Math.max(sliceMaxX, p.x + p.sx * 0.5);
+          }
+        }
+        if (!found) continue;
+        const trapY = +(localMinY - 4.2).toFixed(2);
+        hazardZones.push({ x: rl.cx, y: trapY, z: cz, sx: 58, sz: 26, biome: rl.biome });
+
+        // Flanking Natural Biome Canyon Walls framing both sides of the gorge!
+        const wallH = Math.max(12.0, (localMaxY + 8.5) - (trapY - 2.0));
+        naturalWalls.push({ x: +(sliceMinX - 5.4).toFixed(2), y: +(trapY - 2.0).toFixed(2), z: cz, sx: 7.4, sy: +wallH.toFixed(2), sz: 24, biome: rl.biome, isCanyon: true });
+        naturalWalls.push({ x: +(sliceMaxX + 5.4).toFixed(2), y: +(trapY - 2.0).toFixed(2), z: cz, sx: 7.4, sy: +wallH.toFixed(2), sz: 24, biome: rl.biome, isCanyon: true });
+      }
+    }
+
+    // Helper: Find local trap floor height underneath any (x, z)
+    function getTrapYAt(px, pz) {
+      let best = null, bestD = 9999;
+      for (const hz of hazardZones) {
+        if (Math.abs(px - hz.x) > hz.sx * 0.5 + 8) continue;
+        const d = Math.abs(pz - hz.z);
+        if (d < bestD) { bestD = d; best = hz; }
+      }
+      return best ? best.y : -10.0;
+    }
+
+    // 2. Ground every Terrain Plateau with a Biome Cliff Pillar (or 4 Architectural Columns on 2nd-story rooftops!)
+    const solidPlats = platforms.filter((p) => TERRAIN_PREFABS.has(p.prefab));
+    const rooftopSet = new Set();
+    for (const p of solidPlats) {
+      const under = solidPlats.find((o) =>
+        o !== p && o.y < p.y - 1.5 &&
+        Math.abs(o.x - p.x) < (o.sx + p.sx) * 0.45 &&
+        Math.abs(o.z - p.z) < (o.sz + p.sz) * 0.45
+      );
+      if (under) {
+        rooftopSet.add(p);
+        const topY = p.y - p.sy;
+        const colH = Math.max(1.0, topY - under.y);
+        const dx = p.sx * 0.5 - 0.65, dz = p.sz * 0.5 - 0.65;
+        for (const sxSign of [-1, 1]) {
+          for (const szSign of [-1, 1]) {
+            rooftopPillars.push({
+              x: +(p.x + sxSign * dx).toFixed(2),
+              y: +topY.toFixed(2),
+              z: +(p.z + szSign * dz).toFixed(2),
+              sy: +colH.toFixed(2),
+              biome: p.biome,
+            });
+          }
+        }
+      } else {
+        const trapY = getTrapYAt(p.x, p.z);
+        const topY = p.y - p.sy;
+        const cliffH = Math.max(4.5, topY - (trapY - 2.4));
+        cliffPillars.push({
+          x: p.x,
+          y: +topY.toFixed(2),
+          z: p.z,
+          sx: +(p.sx * 0.90).toFixed(2),
+          sy: +cliffH.toFixed(2),
+          sz: +(p.sz * 0.90).toFixed(2),
+          biome: p.biome,
+        });
+      }
+    }
+
+    // 3. Organic Natural Edge Barriers (brambles, sandstone bluffs, snowbanks, reef walls) on safe outer platform rims
+    const interactObjs = [...levers, ...plates, ...timedSwitches, ...crates, ...barriers, ...bounces, ...fans, ...props, ...critters];
+    for (const p of solidPlats) {
+      if (rooftopSet.has(p) || p.sx < 5.0 || p.sz < 3.4) continue;
+      for (const side of [-1, 1]) {
+        const edgeX = p.x + side * (p.sx * 0.5 - 0.36);
+        const wallSz = Math.min(p.sz * 0.52, 4.2);
+        // Never block a lateral neighbor platform, bounce tower, switchback, or portal!
+        const hasSidePlat = platforms.some((o) =>
+          o !== p &&
+          side * (o.x - p.x) > 1.2 &&
+          Math.abs(o.x - p.x) < (o.sx + p.sx) * 0.5 + 4.5 &&
+          Math.abs(o.z - p.z) < (o.sz + p.sz) * 0.5 + 2.8
+        );
+        if (hasSidePlat) continue;
+        // Never overlap any lever, plate, crate, barrier, bounce, fan, portal, prop, critter, or bumper patrol!
+        const hitsObj = interactObjs.some((o) =>
+          Math.abs(o.y - p.y) < 1.2 &&
+          Math.abs(o.x - edgeX) < 1.35 &&
+          Math.abs(o.z - p.z) < wallSz * 0.5 + 1.0
+        );
+        if (hitsObj) continue;
+        const hitsBumper = bumpers.some((bp) =>
+          Math.abs(bp.y - p.y) < 1.2 &&
+          Math.abs(bp.z - p.z) < wallSz * 0.5 + 1.1 &&
+          Math.abs(bp.x - edgeX) <= (bp.ax || 0) + 1.2
+        );
+        if (hitsBumper) continue;
+        const hitsPortal = portals.some((pt) =>
+          (Math.abs(pt.a[0] - edgeX) < 1.8 && Math.abs(pt.a[2] - p.z) < wallSz * 0.5 + 1.5) ||
+          (Math.abs(pt.b[0] - edgeX) < 1.8 && Math.abs(pt.b[2] - p.z) < wallSz * 0.5 + 1.5)
+        );
+        if (hitsPortal) continue;
+        naturalWalls.push({
+          x: +edgeX.toFixed(2),
+          y: p.y,
+          z: p.z,
+          sx: 0.72,
+          sy: 1.55,
+          sz: +wallSz.toFixed(2),
+          biome: p.biome,
+          isEdge: true,
+        });
+      }
+    }
+
     const gName = BIOME_THEMES[cfg.girlBiome].name;
     const bName = BIOME_THEMES[cfg.boyBiome].name;
     const eName = BIOME_THEMES[cfg.endBiome].name;
@@ -1673,6 +2013,7 @@
       sectorMarks,
       hint: `Unseen Realms: Girl in ${gName} · Boy in ${bName} — climb & descend 11 Sectors until you reunite in the ${eName} Temple!`,
       platforms, levers, plates, timedSwitches, crates, barriers, fans, portals, gates, bounces, bumpers, stars, crystals, props, critters,
+      hazardZones, cliffPillars, rooftopPillars, naturalWalls,
     };
   }
 
@@ -1786,6 +2127,10 @@
   let crystals = [];
   let props = [];
   let critters = [];
+  let hazardZones = [];
+  let cliffPillars = [];
+  let rooftopPillars = [];
+  let naturalWalls = [];
   let particles = [];
   let linkState = {};
   let barrierHintCd = 0;
@@ -2101,7 +2446,7 @@
   function isFallingDanger(ch, other) {
     const overVoid = ch.shadowY < -500;
     const refY = ch.lastSafePos ? ch.lastSafePos[1] : ch.spawn[1];
-    return !ch.grounded && ch.vy < -2.0 && (overVoid || ch.y < Math.min(refY, other.y) - 6.5);
+    return !ch.grounded && ch.vy < -2.0 && (overVoid || ch.y < Math.min(refY, other.y) - 2.2);
   }
 
   function triggerTetherPull(initiator) {
@@ -2232,9 +2577,9 @@
         if (Math.hypot(cr.x - br.x, cr.z - br.z) < 4.2 && Math.abs(cr.y - br.y) < 0.8) cr.guardBarrier = br;
       }
     }
-    fans = (lv.fans || []).map((f) => ({ ...f, spin: 0, active: !(f.linkId || f.linkIds) }));
-    portals = (lv.portals || []).map((pt) => ({ ...pt, active: !pt.linkId }));
-    gates  = (lv.gates || []).map((g) => ({ ...g, openT: 0.0 }));
+    fans = (lv.fans || []).map((f) => ({ ...f, spin: 0, active: !(f.linkId || f.linkIds), biome: f.biome || (Math.abs(f.x) < 40 ? lv.endBiome : (f.x < 0 ? lv.girlBiome : lv.boyBiome)) }));
+    portals = (lv.portals || []).map((pt) => ({ ...pt, active: !pt.linkId, biome: pt.biome || (Math.abs(pt.a[0]) < 40 ? lv.endBiome : (pt.a[0] < 0 ? lv.girlBiome : lv.boyBiome)) }));
+    gates  = (lv.gates || []).map((g) => ({ ...g, openT: 0.0, biome: g.biome || (Math.abs(g.x) < 40 ? lv.endBiome : (g.x < 0 ? lv.girlBiome : lv.boyBiome)) }));
     bounces = (lv.bounces || []).map((b) => ({ ...b, anim: 0 }));
     bumpers = (lv.bumpers || []).map((bp) => ({ ...bp, baseX: bp.x, baseZ: bp.z, stunTimer: 0, animT: 0, facingYaw: 0 }));
     stars = lv.stars.map((s) => ({ x: s[0], y: s[1], z: s[2], collected: false, phase: Math.random() * 6.28 }));
@@ -2252,6 +2597,10 @@
       squashY: 1.0,
       squashXZ: 1.0,
     }));
+    hazardZones = (lv.hazardZones || []).map((hz) => ({ ...hz }));
+    cliffPillars = (lv.cliffPillars || []).map((cp) => ({ ...cp }));
+    rooftopPillars = (lv.rooftopPillars || []).map((rp) => ({ ...rp }));
+    naturalWalls = (lv.naturalWalls || []).map((nw) => ({ ...nw }));
     totalStars = stars.length;
 
     chars.girl.spawn = [...lv.spawnGirl];
@@ -2791,25 +3140,33 @@
         }
       };
 
-      // 1. Solid Sky-High & Side-Winged Energy Gates when closed (IMPASSABLE — cannot jump over from rooftop or curve around side!)
+      // 0. Solid Natural Biome Canyon Walls & Organic Edge Barriers (blocks characters naturally inside the biome!)
+      for (const nw of naturalWalls) {
+        if (Math.abs(nw.z - ch.z) > nw.sz * 0.5 + 4 || Math.abs(nw.x - ch.x) > nw.sx * 0.5 + 4) continue;
+        resolveBox(nw.x, nw.y + nw.sy, nw.y, nw.z, nw.sx * 0.5, nw.sz * 0.5, false, null);
+      }
+
+      // 1. Solid Sky-High & Side-Winged Natural Biome Barriers on Closed Gates (IMPASSABLE!)
       for (const g of gates) {
         if (g.openT < 0.85 && Math.abs(g.z - ch.z) < 8 && Math.abs(g.x - ch.x) < 22) {
           const topY = g.y + 18.0 * (1 - g.openT);
           const hitG = resolveBox(g.x, topY, g.y - 6.0, g.z, g.sx * 0.5 + 3.8, 0.36, false, null);
           if (hitG === "side") {
-            notifyPartnerLock("🔒 Locked Energy Gate! Your partner must activate their linked switch to open it!", LINK_COLORS[g.color]);
+            const bt = BIOME_THEMES[g.biome || charBiome] || BIOME_THEMES.forest;
+            notifyPartnerLock(`${bt.barrierName}! Your partner must trigger their linked switch to ${bt.barrierVerb}!`, LINK_COLORS[g.color]);
           }
         }
       }
 
-      // 2. Impassable Partner-Lock Forcefields on Retracted Drawbridges & Unpowered Co-op Lifts (flush at ledge edge!)
+      // 2. Impassable Natural Biome Barriers on Retracted Drawbridges & Unpowered Co-op Lifts (flush at ledge edge!)
       for (const p of platforms) {
         if (p.fallen || Math.abs(p.x - ch.x) > 22 || Math.abs(p.z - ch.z) > 16) continue;
         if (p.prefab === "drawbridge" && p.linkId && p.ext < 0.65) {
           const wallZ = p.z + p.sz * 0.42;
           const hitD = resolveBox(p.x, p.y + 18.0, p.y - 8.0, wallZ, p.sx * 0.5 + 6.8, 0.36, false, null);
           if (hitD === "side") {
-            notifyPartnerLock("🔒 Bridge Locked! Your partner must activate the linked switch to extend it!", LINK_COLORS[p.color]);
+            const bt = BIOME_THEMES[p.biome || charBiome] || BIOME_THEMES.forest;
+            notifyPartnerLock(`${bt.barrierName} blocks the chasm! Your partner must extend the bridge to ${bt.barrierVerb}!`, LINK_COLORS[p.color]);
           }
         } else if (p.prefab === "coop_lift" && p.linkId && p.liftT < 0.45) {
           const wallZ = p.z - p.sz * 0.5 - 0.15;
@@ -2817,12 +3174,13 @@
           const maxY = Math.max(p.baseY, p.baseY + p.liftY) + 18.0;
           const hitL = resolveBox(p.x, maxY, minY, wallZ, 8.8, 0.36, false, null);
           if (hitL === "side") {
-            notifyPartnerLock("🔒 Unpowered Lift! Wait for your partner to activate this co-op elevator!", LINK_COLORS[p.color]);
+            const bt = BIOME_THEMES[p.biome || charBiome] || BIOME_THEMES.forest;
+            notifyPartnerLock(`${bt.barrierName}! Wait for your partner to power this co-op lift!`, LINK_COLORS[p.color]);
           }
         }
       }
 
-      // 3. Impassable Partner-Lock Forcefields on Unpowered Linked Wind Fans (flush at fan rim!)
+      // 3. Impassable Natural Biome Barriers on Unpowered Linked Wind Fans (flush at fan rim!)
       for (const fan of fans) {
         if ((!fan.linkId && !fan.linkIds) || fan.active) continue;
         if (Math.abs(fan.z - ch.z) > 14 || Math.abs(fan.x - ch.x) > 22) continue;
@@ -2831,10 +3189,11 @@
         const halfW = isS12Twin ? 10.5 : 8.8;
         const hitF = resolveBox(wallX, fan.y + 18.0, fan.y - 6.0, fan.z - 1.75, halfW, 0.36, false, null);
         if (hitF === "side") {
+          const bt = BIOME_THEMES[fan.biome || charBiome] || BIOME_THEMES.forest;
           notifyPartnerLock(
             isS12Twin
-              ? "🔒 Twin Temple Cores Required! Lock BOTH West (Girl) & East (Boy) crates to power the Wind Fans!"
-              : "🔒 Wind Fan Unpowered! Your partner must activate the linked switch to power it!",
+              ? `${bt.barrierName}! Lock BOTH West (Girl) & East (Boy) Temple Cores to power the Twin Wind Fans!`
+              : `${bt.barrierName}! Your partner must power this Wind Fan to ${bt.barrierVerb}!`,
             LINK_COLORS[fan.color]
           );
         }
@@ -3106,18 +3465,23 @@
       }
     }
 
-    // Dynamic Local Fall-Out Check (supports deep intentional UP & DOWN drops into sunken valleys & basins!)
-    let minLocalY = 9999;
-    for (const p of platforms) {
-      if (p.fallen || Math.abs(p.x - ch.x) > 38 || Math.abs(p.z - ch.z) > 26) continue;
-      const pyLow = p.y + Math.min(0, p.liftY || 0);
-      if (pyLow < minLocalY) minLocalY = pyLow;
+    // Natural Biome Trap Floor Check (Forest Thorn Swamp, Desert Quicksand, Arctic Glacial Crevasse, Ocean Urchin Whirlpool!)
+    let activeTrap = null, bestTrapD = 9999;
+    for (const hz of hazardZones) {
+      if (Math.abs(ch.x - hz.x) > hz.sx * 0.5 + 12) continue;
+      const d = Math.abs(ch.z - hz.z);
+      if (d < bestTrapD) { bestTrapD = d; activeTrap = hz; }
     }
-    const refFloor = minLocalY < 9000 ? minLocalY : Math.min(ch.spawn[1], ch.lastSafePos ? ch.lastSafePos[1] : ch.spawn[1]);
-    const fallLimit = refFloor - 11.5;
-    if (ch.y < fallLimit) {
+    const trapLimit = activeTrap ? (activeTrap.y + 0.52) : (ch.spawn[1] - 11.5);
+    if (ch.y < trapLimit) {
+      const trapBiome = (activeTrap && activeTrap.biome) || charBiome;
+      const bt = BIOME_THEMES[trapBiome] || BIOME_THEMES.forest;
+      const hitY = activeTrap ? activeTrap.y + 0.35 : ch.y + 0.3;
+      spawnParticles(ch.x, hitY, ch.z, 22, bt.trapCol, 4.4, 3.8);
+      spawnParticles(ch.x, hitY, ch.z, 14, bt.trapCol2, 3.2, 2.8);
+      if (SFX[bt.trapSfx]) SFX[bt.trapSfx]();
       if (gameStarted && !courseWon && !courseLost) {
-        damageTeam(ch, `${ch.key === "girl" ? "Girl" : "Boy"} fell into the sky!`, true);
+        damageTeam(ch, `${bt.trapIcon} ${ch.key === "girl" ? "Girl" : "Boy"} fell into the ${bt.trapName}!`, true);
         if (!courseLost) respawnChar(ch, false);
       } else {
         respawnChar(ch, false);
@@ -3557,6 +3921,30 @@
       }
     }
 
+    // Ambient Natural Biome Trap Particles (swamp bubbles, quicksand puffs, frost mist, whirlpool foam!)
+    if (Math.random() < 0.42) {
+      const focus = chars[activeChar] || chars.girl;
+      for (const hz of hazardZones) {
+        if (Math.abs(hz.x - focus.x) < 28 && Math.abs(hz.z - focus.z) < 26) {
+          const bt = BIOME_THEMES[hz.biome] || BIOME_THEMES.forest;
+          const col = Math.random() < 0.55 ? bt.trapCol : bt.trapCol2;
+          particles.push({
+            x: focus.x + (Math.random() - 0.5) * 18.0,
+            y: hz.y + 0.15,
+            z: focus.z + (Math.random() - 0.5) * 20.0,
+            vx: (Math.random() - 0.5) * 0.8,
+            vy: 1.8 + Math.random() * 1.8,
+            vz: (Math.random() - 0.5) * 0.8,
+            life: 0.75 + Math.random() * 0.55,
+            maxLife: 1.3,
+            scale: 0.34 + Math.random() * 0.32,
+            col,
+          });
+          break;
+        }
+      }
+    }
+
     // Animate Bounce Pads & Particles
     for (const b of bounces) if (b.anim > 0) b.anim = Math.max(0, b.anim - dt * 3.5);
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -3989,6 +4377,38 @@
     gl.uniform3fv(wLoc.uCamPos, [camX, camY, camZ]);
     gl.uniform3fv(wLoc.uFogCol, sky.fog);
 
+    // Grounded Natural Biome Trap Floors (Thorn Swamp / Quicksand Pit / Glacial Crevasse / Urchin Whirlpool!)
+    for (const hz of hazardZones) {
+      if (!inRealm(hz.x, hz.z)) continue;
+      const bt = BIOME_THEMES[hz.biome] || BIOME_THEMES.forest;
+      const m = PREFABS[bt.trap] || PREFABS.trap_forest;
+      const waveY = (hz.biome === "ocean" || hz.biome === "arctic" || hz.biome === "forest")
+        ? Math.sin(simTime * 2.0 + hz.z * 0.12) * 0.14
+        : 0.0;
+      const swirlX = hz.biome === "desert" ? Math.sin(simTime * 1.3 + hz.z * 0.09) * 0.28 : 0.0;
+      drawWorldMesh(m, mat4TRS(hz.x + swirlX, hz.y + waveY, hz.z, 0, 0, 0, hz.sx, 1.0, hz.sz));
+    }
+    // Grounded Biome Cliff Pillars (anchors every terrain plateau down into the canyon floor — ZERO floating boxes!)
+    for (const cp of cliffPillars) {
+      if (!inRealm(cp.x, cp.z)) continue;
+      const bt = BIOME_THEMES[cp.biome] || BIOME_THEMES.forest;
+      const m = PREFABS[bt.cliff] || PREFABS.cliff_forest;
+      drawWorldMesh(m, mat4TRS(cp.x, cp.y, cp.z, 0, 0, 0, cp.sx, cp.sy, cp.sz));
+    }
+    // Architectural Columns supporting overlapping 2nd-story rooftops!
+    for (const rp of rooftopPillars) {
+      if (!inRealm(rp.x, rp.z)) continue;
+      const bt = BIOME_THEMES[rp.biome] || BIOME_THEMES.forest;
+      drawWorldMesh(PREFABS.rooftop_pillar, mat4TRS(rp.x, rp.y, rp.z, 0, 0, 0, 0.72, rp.sy, 0.72), bt.pillarTint || [1, 1, 1]);
+    }
+    // Natural Biome Canyon Walls & Organic Ledge Barriers (mossy brambles, red-rock bluffs, ice ridges, coral reefs!)
+    for (const nw of naturalWalls) {
+      if (!inRealm(nw.x, nw.z)) continue;
+      const bt = BIOME_THEMES[nw.biome] || BIOME_THEMES.forest;
+      const m = PREFABS[bt.ridge] || PREFABS.ridge_forest;
+      drawWorldMesh(m, mat4TRS(nw.x, nw.y, nw.z, 0, 0, 0, nw.sx, nw.sy, nw.sz));
+    }
+
     for (const p of platforms) {
       if (p.fallen || !inRealm(p.x, p.z) || (p.prefab === "drawbridge" && p.ext < 0.04)) continue;
       const m = PREFABS[p.prefab] || PREFABS.grass_island;
@@ -4009,10 +4429,46 @@
       const col = pl.pressed ? [0.32, 0.96, 0.62] : LINK_COLORS[pl.color];
       drawWorldMesh(PREFABS.pressure_plate, mat4TRS(pl.x, pl.y, pl.z, 0, 0, 0, 1, sy, 1), col);
     }
+    // Natural Biome Partner-Locked Barriers on Closed Gates, Retracted Drawbridges, Unpowered Lifts, Fans & Portals!
     for (const g of gates) {
-      if (g.openT >= 0.98 || !inRealm(g.x, g.z)) continue;
-      const sy = (1.0 - g.openT) * 1.48;
-      drawWorldMesh(PREFABS.energy_gate, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx, sy, 1), LINK_COLORS[g.color]);
+      if (g.openT >= 0.96 || !inRealm(g.x, g.z)) continue;
+      const bt = BIOME_THEMES[g.biome] || BIOME_THEMES.forest;
+      const bm = PREFABS[bt.natBarrier] || PREFABS.nat_barrier_forest;
+      const h = (1.0 - g.openT) * 7.8;
+      drawWorldMesh(bm, mat4TRS(g.x, g.y - 0.1, g.z, 0, 0, 0, g.sx + 2.2, h, 1.35));
+    }
+    for (const p of platforms) {
+      if (p.fallen || !inRealm(p.x, p.z)) continue;
+      const bt = BIOME_THEMES[p.biome] || BIOME_THEMES.forest;
+      const bm = PREFABS[bt.natBarrier] || PREFABS.nat_barrier_forest;
+      if (p.prefab === "drawbridge" && p.linkId && p.ext < 0.65) {
+        const rise = (1.0 - p.ext / 0.65);
+        drawWorldMesh(bm, mat4TRS(p.x, p.y - 0.5, p.z + p.sz * 0.42, 0, 0, 0, p.sx + 4.0, 5.8 * rise, 1.25));
+      } else if (p.prefab === "coop_lift" && p.linkId && p.liftT < 0.45) {
+        const rise = (1.0 - p.liftT / 0.45);
+        const wallZ = p.z - p.sz * 0.5 - 0.15;
+        drawWorldMesh(bm, mat4TRS(p.x, p.y - 0.2, wallZ, 0, 0, 0, 7.2, 6.2 * rise, 1.25));
+      }
+    }
+    let drewSolidS12FanWall = false;
+    for (const fan of fans) {
+      if ((!fan.linkId && !fan.linkIds) || fan.active || !inRealm(fan.x, fan.z)) continue;
+      const isS12Twin = Math.abs(fan.x) < 20;
+      if (isS12Twin && drewSolidS12FanWall) continue;
+      if (isS12Twin) drewSolidS12FanWall = true;
+      const bt = BIOME_THEMES[fan.biome] || BIOME_THEMES.forest;
+      const bm = PREFABS[bt.natBarrier] || PREFABS.nat_barrier_forest;
+      drawWorldMesh(bm, mat4TRS(isS12Twin ? 0.0 : fan.x, fan.y - 0.3, fan.z - 1.75, 0, 0, 0, isS12Twin ? 17.2 : 9.4, 6.4, 1.30));
+    }
+    for (const pt of portals) {
+      if (!pt.linkId || pt.active || !inRealm(pt.a[0], pt.a[2])) continue;
+      const bt = BIOME_THEMES[pt.biome] || BIOME_THEMES.forest;
+      const bm = PREFABS[bt.natBarrier] || PREFABS.nat_barrier_forest;
+      if (Math.abs(pt.b[0] - pt.a[0]) > 3.5) {
+        drawWorldMesh(bm, mat4TRS(pt.b[0] + 2.8, pt.a[1] + 0.1, pt.b[2], Math.PI * 0.5, 0, 0, 5.8, 6.0, 1.25));
+      } else if (pt.b[2] < pt.a[2] - 8.0) {
+        drawWorldMesh(bm, mat4TRS(pt.a[0], pt.a[1] - 0.3, pt.a[2] - 3.2, 0, 0, 0, 9.6, 6.8, 1.30));
+      }
     }
     for (const bp of bumpers) {
       if (!inRealm(bp.x, bp.z) || (bp.meshKey && WORLD_MESHES[bp.meshKey])) continue;
@@ -4221,7 +4677,7 @@
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
-    const lockPulse = 0.24 + 0.08 * Math.sin(simTime * 4.5);
+    const lockPulse = 0.13 + 0.05 * Math.sin(simTime * 4.5);
 
     // A. Sky-high Forcefield Curtains on Closed Energy Gates
     for (const g of gates) {
