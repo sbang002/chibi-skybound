@@ -1386,6 +1386,61 @@
       m.addSphere( 0.34, 0.22, -0.22, 0.15, 0.08, 0.16, 5, 8, [1, 1, 1]);
       return m.build();
     })(),
+    // 65. Musical Crystal Wind-Chime Bell (Simon-Says melody puzzle!)
+    chime_bell: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.14, 0, 0.44, 0.56, 0.28, 10, [0.28, 0.32, 0.42], [0.22, 0.26, 0.36], [0.16, 0.20, 0.28]);
+      m.addCylinder(0, 0.88, 0, 0.08, 0.08, 1.25, 8, [0.94, 0.82, 0.38], [0.82, 0.70, 0.28], [0.68, 0.56, 0.22]);
+      // Hanging crystal bell dome + clapper
+      m.addCylinder(0, 1.38, 0, 0.22, 0.42, 0.50, 12, [1, 1, 1], [0.92, 0.96, 1.0], [0.80, 0.88, 0.96]);
+      m.addSphere(0, 1.06, 0, 0.14, 0.14, 0.14, 6, 8, [1.0, 0.92, 0.40]);
+      return m.build();
+    })(),
+    // 66. Spirit Lantern Brazier (Eternal Flame source & Unlit Spirit Lantern target!)
+    flame_brazier: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.42, 0, 0.34, 0.46, 0.84, 10, [0.34, 0.36, 0.44], [0.26, 0.28, 0.36], [0.18, 0.20, 0.28]);
+      m.addCylinder(0, 0.92, 0, 0.58, 0.36, 0.28, 12, [0.88, 0.74, 0.38], [0.76, 0.62, 0.28], [0.62, 0.48, 0.20]);
+      // Inner flame crystal core (tinted orange/emerald when lit, cool slate when unlit!)
+      m.addTaperedBox(0, 1.28, 0, 0.36, 0.56, 0.36, 0.08, [1, 1, 1], [0.98, 0.94, 0.88], [0.92, 0.86, 0.78]);
+      return m.build();
+    })(),
+    // 67. Lights-Out Glow Floor Tile (2x2 stepping logic grid!)
+    flip_tile: (() => {
+      const m = createMeshBuilder();
+      m.addBox(0, 0.06, 0, 1.62, 0.12, 1.62, [0.24, 0.28, 0.38], [0.18, 0.22, 0.30], [0.14, 0.18, 0.24]);
+      m.addBox(0, 0.14, 0, 1.34, 0.08, 1.34, [1, 1, 1], [0.92, 0.96, 1.0], [0.82, 0.88, 0.96]);
+      return m.build();
+    })(),
+    // 68. Magnetic Energy Orb (trails behind player until delivered to Orb Socket!)
+    energy_orb: (() => {
+      const m = createMeshBuilder();
+      m.addSphere(0, 0, 0, 0.44, 0.44, 0.44, 8, 14, [1, 1, 1]);
+      m.addCylinder(0, 0, 0, 0.62, 0.62, 0.07, 14, [1.0, 0.94, 0.56], [0.94, 0.82, 0.36], [0.84, 0.70, 0.26]);
+      return m.build();
+    })(),
+    // 69. Magnetic Orb Pedestal Socket
+    orb_socket: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.34, 0, 0.62, 0.78, 0.68, 12, [0.30, 0.34, 0.46], [0.22, 0.26, 0.36], [0.16, 0.20, 0.28]);
+      m.addCylinder(0, 0.72, 0, 0.54, 0.44, 0.18, 12, [1, 1, 1], [0.92, 0.96, 1.0], [0.80, 0.88, 0.96]);
+      return m.build();
+    })(),
+    // 70. Resonance Target Crystal (shattered by Dash F, Anchor Slam F, or Jump Strike!)
+    target_crystal: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0,  0.46, 0, 0.46, 0.92, 0.46, 0.06, [1, 1, 1], [0.94, 0.96, 1.0], [0.82, 0.88, 0.96]);
+      m.addTaperedBox(0, -0.34, 0, 0.08, 0.68, 0.08, 5.6,  [1, 1, 1], [0.92, 0.96, 1.0], [0.80, 0.86, 0.94]);
+      return m.build();
+    })(),
+    // 71. Channeling Shrine Altar (hold inside ring for 2.4s while dodging/shielding!)
+    charge_shrine: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.10, 0, 1.48, 1.62, 0.20, 16, [0.26, 0.30, 0.40], [0.20, 0.24, 0.32], [0.14, 0.18, 0.24]);
+      m.addCylinder(0, 0.22, 0, 1.18, 1.24, 0.08, 16, [1, 1, 1], [0.92, 0.96, 1.0], [0.82, 0.88, 0.96]);
+      m.addTaperedBox(0, 0.68, 0, 0.42, 0.84, 0.42, 0.14, [1, 1, 1], [0.94, 0.96, 1.0], [0.82, 0.88, 0.96]);
+      return m.build();
+    })(),
   };
 
   // =========================================================================
@@ -1457,6 +1512,12 @@
     runeFail: () => { playTone(220, 140, 0.20, "sawtooth", 0.10); playTone(180, 110, 0.22, "square", 0.06, 0.06); },
     mirrorTurn: () => { playTone(740, 988, 0.11, "sine", 0.10); playTone(1175, 1319, 0.09, "triangle", 0.07, 0.04); },
     syncCharge: () => { playTone(440, 880, 0.18, "sine", 0.11); playTone(659, 1319, 0.16, "triangle", 0.08, 0.05); },
+    chimeNote: (n = 0) => { const f = [523.25, 587.33, 659.25, 783.99][n % 4]; playTone(f, f * 1.01, 0.26, "sine", 0.12); playTone(f * 2, f * 2, 0.18, "triangle", 0.05, 0.02); },
+    flamePick: () => { playTone(320, 680, 0.18, "triangle", 0.11); playTone(480, 960, 0.16, "sine", 0.08, 0.04); },
+    flameLight: () => { playTone(520, 1040, 0.20, "triangle", 0.12); playTone(780, 1320, 0.18, "sine", 0.09, 0.05); },
+    tileFlip: () => { playTone(460, 640, 0.09, "triangle", 0.10); },
+    orbAttach: () => { playTone(420, 840, 0.14, "sine", 0.10); playTone(630, 1060, 0.12, "triangle", 0.07, 0.03); },
+    shrinePulse: (p = 0) => { const f = 380 + p * 520; playTone(f, f * 1.08, 0.12, "sine", 0.08); },
     lose: () => { [392, 349, 311, 233].forEach((f, i) => playTone(f, f * 0.94, 0.24, "sawtooth", 0.10, i * 0.12)); },
     win: () => { [523, 659, 784, 1046, 987, 1046, 1318].forEach((f, i) => playTone(f, f, 0.22, "triangle", 0.13, i * 0.09)); },
   };
@@ -1564,15 +1625,21 @@
   ];
 
   const MECHANIC_SPECS = [
-    { key: "crystal_lever", name: "Crystal Seal Lever",    icon: "💎", hint: "Shatter the Cracked Seal (F) & flip the Lever" },
-    { key: "crate_plate",   name: "Sealed Rune Crate",     icon: "📦", hint: "Break the Seal (F) & push the Rune Crate onto the Plate" },
-    { key: "ordered_runes", name: "3-Rune Pillar Order",   icon: "🔮", hint: "Activate the 3 Rune Pillars in glowing 1→2→3 order" },
-    { key: "sync_stomp",    name: "Dual-Realm Sync Stomp", icon: "⚡", hint: "Charge BOTH Girl & Boy Sync Pads within 5.5s (Tab to swap!)" },
-    { key: "mirror_beam",   name: "Mirror Light-Beam",     icon: "🔦", hint: "Rotate the Crystal Mirror (touch or T) to fire the beam into the Prism" },
-    { key: "dash_rings",    name: "Aerial Dash-Bell Rings",icon: "🔔", hint: "Bounce & soar through all 3 floating Aerial Bell Rings" },
-    { key: "animal_totem",  name: "Animal Paw-Totem",      icon: "🐾", hint: "Pet the cute biome animal (T) & lead it onto the Paw Totem" },
-    { key: "dual_crates",   name: "Twin Counterweight",    icon: "⚖", hint: "Push BOTH Heavy Rune Crates onto the Twin Pressure Plates" },
-    { key: "timed_relay",   name: "Timed Switch Relay",    icon: "⏱", hint: "Hit the 15s Countdown Switch & swap to cross before it expires" },
+    { key: "crystal_lever",    name: "Crystal Seal Lever",    icon: "💎", hint: "Shatter the Cracked Seal (F) & flip the Lever" },
+    { key: "crate_plate",      name: "Sealed Rune Crate",     icon: "📦", hint: "Break the Seal (F) & push the Rune Crate onto the Plate" },
+    { key: "ordered_runes",    name: "3-Rune Pillar Order",   icon: "🔮", hint: "Activate the 3 Rune Pillars in glowing 1→2→3 order" },
+    { key: "sync_stomp",       name: "Dual-Realm Sync Stomp", icon: "⚡", hint: "Charge BOTH Girl & Boy Sync Pads within 5.5s (Tab to swap!)" },
+    { key: "mirror_beam",      name: "Mirror Light-Beam",     icon: "🔦", hint: "Rotate the Crystal Mirror (touch or T) to fire the beam into the Prism" },
+    { key: "dash_rings",       name: "Aerial Dash-Bell Rings",icon: "🔔", hint: "Bounce & soar through all 3 floating Aerial Bell Rings" },
+    { key: "animal_totem",     name: "Animal Paw-Totem",      icon: "🐾", hint: "Pet the cute biome animal (T) & lead it onto the Paw Totem" },
+    { key: "dual_crates",      name: "Twin Counterweight",    icon: "⚖", hint: "Push BOTH Heavy Rune Crates onto the Twin Pressure Plates" },
+    { key: "timed_relay",      name: "Timed Switch Relay",    icon: "⏱", hint: "Hit the 15s Countdown Switch & swap to cross before it expires" },
+    { key: "music_chimes",     name: "Musical Chime Melody",  icon: "🎵", hint: "Ring the 3 glowing Crystal Wind-Chimes in melodic order!" },
+    { key: "lantern_braziers", name: "Spirit Torch Relay",    icon: "🔥", hint: "Touch the Eternal Flame & carry Spirit Fire to light both Cold Braziers!" },
+    { key: "flip_tiles",       name: "Lights-Out Glow Grid",  icon: "💠", hint: "Step on the 2×2 Glow Tiles (each flips itself + clockwise neighbor) until all 4 shine!" },
+    { key: "magnet_orb",       name: "Magnetic Orb Escort",   icon: "🧲", hint: "Touch the floating Energy Orb so it trails behind you & escort it into the Socket!" },
+    { key: "target_crystals",  name: "Resonance Targets",     icon: "🎯", hint: "Shatter all 3 floating Resonance Crystals (Dash F, Anchor Slam F, or Jump-Strike)!" },
+    { key: "charge_shrine",    name: "Channeling Shrine Hold",icon: "🛡", hint: "Stand inside the glowing Shrine for 2.4s to charge it while dodging or Anchor-Shielding (F)!" },
   ];
 
   const PUZZLE_CATALOG = [];
@@ -1601,6 +1668,7 @@
     const barriers = [], fans = [], portals = [], gates = [], bounces = [], bumpers = [];
     const stars = [], crystals = [], props = [], critters = [], milestoneZones = [], sectorMarks = [];
     const runePillars = [], syncPads = [], beamRelays = [], dashRings = [], animalTotems = [], comboLinks = [];
+    const chimeBells = [], flameBraziers = [], flipTiles = [], magnetOrbs = [], targetCrystals = [], chargeShrines = [];
     const pfx = cfg.id;
     const chIdx = cfg.chIdx || 0;
     const pSeed = cfg.puzzleSeed || 0;
@@ -1631,7 +1699,7 @@
       }
     }
 
-    // Unified Interactive Co-op Puzzle Placer (instantiates ANY of the 9 interactive mechanics cleanly on an arena!)
+    // Unified Interactive Co-op Puzzle Placer (instantiates ANY of the 15 interactive mechanics cleanly on an arena!)
     function placeInteractivePuzzle(mechIdx, opts) {
       const { cx, y, z, role, color, linkId, grants, syncId, biome, secNum, actionMsg, compact } = opts;
       const sgn = role === "girl" ? -1 : 1;
@@ -1676,7 +1744,6 @@
         const mx = +(cx - sgn * 2.2 * sc).toFixed(2);
         const rx = +(cx + sgn * 2.4 * sc).toFixed(2);
         const mz = +(z + 0.2).toFixed(2);
-        // DIRS: 0=(0,+1), 1=(+1,0), 2=(0,-1), 3=(-1,0)
         const targetStep = sgn > 0 ? 1 : 3;
         const startStep = (targetStep + 1 + ((secNum + chIdx) % 3)) % 4;
         beamRelays.push({
@@ -1719,7 +1786,7 @@
         plates.push({ x: +(cx - 2.1 * sc).toFixed(2), y, z: +(z - 1.8 * sc).toFixed(2), linkId: w1, color, msg: `S${secNum}: Counterweight 1/2 locked — push the second Rune Crate!` });
         plates.push({ x: +(cx + 2.1 * sc).toFixed(2), y, z: +(z - 1.8 * sc).toFixed(2), linkId: w2, color, msg: `S${secNum}: Counterweight 2/2 locked!` });
         comboLinks.push({ requires: [w1, w2], grants: linkId, msg: `S${secNum}: ⚖ ${who} balanced BOTH Counterweight Plates & ${actionMsg}` });
-      } else {
+      } else if (mechIdx === 8) {
         // 8. Timed Switch Relay (15s Countdown Switch guarded by biome patrol obstacle!)
         timedSwitches.push({
           x: +(cx - sgn * 2.0 * sc).toFixed(2), y, z: +(z + 0.5).toFixed(2),
@@ -1727,6 +1794,88 @@
           msg: `S${secNum}: ${who} triggered the 15s Relay Switch & ${actionMsg}`,
         });
         BP(cx, y, +(z - 1.7 * sc).toFixed(2), compact ? 2.1 : 3.2, 2.6, role === "girl" ? 0.0 : 1.8, biome);
+      } else if (mechIdx === 9) {
+        // 9. Musical Chime Melody (4 colorful crystal wind-chimes; ring the 3-note melody!)
+        const chimeId = `${pTag}_chime`;
+        const melPatterns = [[0, 2, 3], [1, 3, 0], [2, 0, 1], [3, 1, 2]];
+        const melody = melPatterns[(secNum + chIdx) % melPatterns.length];
+        const cPts = [
+          [cx - 3.0 * sc, z + 1.4 * sc],
+          [cx - 1.1 * sc, z - 1.7 * sc],
+          [cx + 1.1 * sc, z - 1.7 * sc],
+          [cx + 3.0 * sc, z + 1.4 * sc],
+        ];
+        cPts.forEach((pt, idx) => {
+          chimeBells.push({
+            x: +pt[0].toFixed(2), y, z: +pt[1].toFixed(2),
+            chimeId, noteIdx: idx, melody, linkId, color,
+            msg: `S${secNum}: 🎵 ${who} harmonized the Crystal Chime Melody & ${actionMsg}`,
+          });
+        });
+      } else if (mechIdx === 10) {
+        // 10. Spirit Torch-Carry Relay (touch Eternal Flame -> carry 9s Spirit Fire to light both Cold Braziers!)
+        const brazierSetId = `${pTag}_flame`;
+        flameBraziers.push({ x: +cx.toFixed(2), y, z: +(z + 2.2 * sc).toFixed(2), setId: brazierSetId, isSource: true, linkId, color });
+        flameBraziers.push({
+          x: +(cx - 2.9 * sc).toFixed(2), y, z: +(z - 1.9 * sc).toFixed(2),
+          setId: brazierSetId, isSource: false, linkId, color,
+          msg: `S${secNum}: 🔥 ${who} ignited BOTH Spirit Lanterns & ${actionMsg}`,
+        });
+        flameBraziers.push({
+          x: +(cx + 2.9 * sc).toFixed(2), y, z: +(z - 1.9 * sc).toFixed(2),
+          setId: brazierSetId, isSource: false, linkId, color,
+          msg: `S${secNum}: 🔥 ${who} ignited BOTH Spirit Lanterns & ${actionMsg}`,
+        });
+      } else if (mechIdx === 11) {
+        // 11. Lights-Out 2x2 Glow Tile Grid (stepping flips tile + clockwise neighbor; guaranteed 2-step solvable!)
+        const gridId = `${pTag}_grid`;
+        const step = compact ? 1.05 : 1.45;
+        const initStates = (secNum % 2 === 0) ? [false, true, false, true] : [true, false, true, false];
+        const gPts = [
+          [cx - step, z - step], // 0: TL
+          [cx + step, z - step], // 1: TR
+          [cx + step, z + step], // 2: BR
+          [cx - step, z + step], // 3: BL
+        ];
+        gPts.forEach((pt, idx) => {
+          flipTiles.push({
+            x: +pt[0].toFixed(2), y, z: +pt[1].toFixed(2),
+            gridId, tileIdx: idx, lit: initStates[idx], linkId, color,
+            msg: `S${secNum}: 💠 ${who} illuminated the entire Glow Grid & ${actionMsg}`,
+          });
+        });
+      } else if (mechIdx === 12) {
+        // 12. Magnetic Energy Orb Escort (touch floating Orb -> magnetically trails you into Pedestal Socket!)
+        magnetOrbs.push({
+          x: +(cx - sgn * 2.8 * sc).toFixed(2), y: +(y + 1.15).toFixed(2), z: +(z + 2.0 * sc).toFixed(2),
+          sx: +(cx + sgn * 2.6 * sc).toFixed(2), sy: y, sz: +(z - 1.9 * sc).toFixed(2),
+          linkId, color,
+          msg: `S${secNum}: 🧲 ${who} docked the Magnetic Energy Orb & ${actionMsg}`,
+        });
+        BP(cx, y, z, compact ? 1.8 : 2.8, 2.3, role === "girl" ? 0.5 : 2.2, biome);
+      } else if (mechIdx === 13) {
+        // 13. Resonance Target Crystals (shatter all 3 floating targets via Dash F, Anchor Slam F, or Jump-Strike!)
+        const tSetId = `${pTag}_tgt`;
+        const tPts = [
+          [cx - 2.9 * sc, y + 1.55, z + 1.5 * sc],
+          [cx,            y + 2.25, z - 1.9 * sc],
+          [cx + 2.9 * sc, y + 1.55, z + 1.5 * sc],
+        ];
+        tPts.forEach((pt, idx) => {
+          targetCrystals.push({
+            x: +pt[0].toFixed(2), y: +pt[1].toFixed(2), z: +pt[2].toFixed(2),
+            tSetId, idx, role, linkId, color,
+            msg: `S${secNum}: 🎯 ${who} shattered all 3 Resonance Targets & ${actionMsg}`,
+          });
+        });
+      } else {
+        // 14. Channeling Shrine Hold (stand inside glowing altar for 2.4s while dodging/shielding patrol!)
+        chargeShrines.push({
+          x: +cx.toFixed(2), y, z: +(z + 0.3).toFixed(2),
+          duration: 2.4, linkId, color,
+          msg: `S${secNum}: 🛡 ${who} fully charged the Channeling Shrine & ${actionMsg}`,
+        });
+        BP(cx, y, +(z + 0.3).toFixed(2), compact ? 2.1 : 3.2, 2.2, role === "girl" ? 0.0 : 1.7, biome);
       }
     }
 
@@ -1753,21 +1902,21 @@
     }
 
     // -----------------------------------------------------------------------
-    // 12 UNIQUE SECTORS PER CHAPTER (ZERO REPEAT PUZZLE IDs ACROSS ALL 48 STAGES!)
-    // Sectors 1-11: All 11 distinct Separate-Realm Terrain Topologies (tIdx 0..10)
-    // Sector 12:    Unified Grand Convergence Temple at x = 0 (tIdx 11)
+    // 12 UNIQUE SECTORS PER CHAPTER (15 MECHANICS -> ZERO REPEATED MECHANICS
+    // WITHIN A CHAPTER AND ZERO REPEATED PUZZLES ACROSS ALL 48 STAGES!)
     // -----------------------------------------------------------------------
     let z = 0.0, y = 0.0, sepEndZ = 0.0;
     const chapterPuzzleIds = [];
+    const N_MECH = MECHANIC_SPECS.length; // 15
 
     for (let s = 0; s < 12; s++) {
       const id = `${pfx}_s${s}`;
       const secNum = s + 1;
       const isConverged = (s === 11);
       const tIdx = s; // Every sector uses a distinct terrain topology (0..11)!
-      // Guaranteed zero repeats across chIdx = 0..3 since gcd(2, 9) = 1, and smooth 9-mechanic cycle across S1-S12!
-      const mIdx = (s + chIdx * 2 + pSeed) % 9;
-      const puz = PUZZLE_CATALOG[tIdx * 9 + mIdx];
+      // gcd(4, 15) = 1 -> 12 distinct mechanics per chapter AND 48 distinct puzzles across Chapters 1-4!
+      const mIdx = (s + chIdx * 4 + pSeed) % N_MECH;
+      const puz = PUZZLE_CATALOG[tIdx * N_MECH + mIdx];
       chapterPuzzleIds.push(puz.id);
 
       sectorMarks.push({
@@ -2359,9 +2508,11 @@
 
     // 3. Organic Natural Edge Barriers on safe outer platform rims (strictly avoiding ALL puzzle objects!)
     const beamReceivers = beamRelays.map((br) => ({ x: br.rx, y: br.y, z: br.rz }));
+    const orbSockets = magnetOrbs.map((ob) => ({ x: ob.sx, y: ob.sy, z: ob.sz }));
     const interactObjs = [
       ...levers, ...plates, ...timedSwitches, ...crates, ...barriers, ...bounces, ...fans, ...props, ...critters,
       ...runePillars, ...syncPads, ...beamRelays, ...beamReceivers, ...animalTotems,
+      ...chimeBells, ...flameBraziers, ...flipTiles, ...magnetOrbs, ...orbSockets, ...targetCrystals, ...chargeShrines,
     ];
     for (const p of solidPlats) {
       if (rooftopSet.has(p) || p.sx < 5.0 || p.sz < 3.4) continue;
@@ -2487,9 +2638,10 @@
       milestoneZones,
       sectorMarks,
       chapterPuzzleIds,
-      hint: `Unseen Realms: Girl in ${gName} · Boy in ${bName} — 12 unique puzzles from the 108-Puzzle Codex until you reunite in the ${eName} Temple!`,
+      hint: `Unseen Realms: Girl in ${gName} · Boy in ${bName} — 12 unique puzzles from the 180-Puzzle Codex until you reunite in the ${eName} Temple!`,
       platforms, levers, plates, timedSwitches, crates, barriers, fans, portals, gates, bounces, bumpers, stars, crystals, props, critters,
       runePillars, syncPads, beamRelays, dashRings, animalTotems, comboLinks,
+      chimeBells, flameBraziers, flipTiles, magnetOrbs, targetCrystals, chargeShrines,
       hazardZones, cliffPillars, rooftopPillars, naturalWalls, details,
     };
   }
@@ -2544,7 +2696,8 @@
   let puzzleSeed = 0;
   let LEVELS = [];
   function rebuildLevels(seed = 0) {
-    puzzleSeed = ((seed % 9) + 9) % 9;
+    const nM = MECHANIC_SPECS.length;
+    puzzleSeed = ((seed % nM) + nM) % nM;
     LEVELS = CHAPTER_CONFIGS.map((c, idx) => buildEpicChapter({ ...c, chIdx: idx, puzzleSeed }));
   }
   rebuildLevels(0);
@@ -2608,6 +2761,13 @@
   let animalTotems = [];
   let comboLinks = [];
   let seqProgress = {};
+  let chimeBells = [];
+  let flameBraziers = [];
+  let flipTiles = [];
+  let magnetOrbs = [];
+  let targetCrystals = [];
+  let chargeShrines = [];
+  let chimeProgress = {};
   let hazardZones = [];
   let cliffPillars = [];
   let rooftopPillars = [];
@@ -2712,6 +2872,7 @@
       windShield: 0,
       iceGrip: 0,
       jumpBuff: 0,
+      flameTimer: 0,
       onGoalPad: false,
       dashing: false,
     };
@@ -2916,6 +3077,25 @@
             bp.stunTimer = 3.8;
             SFX.stun();
             spawnParticles(bp.x, bp.y + 0.8, bp.z, 18, LINK_COLORS.blue, 4.2, 3.0);
+          }
+        }
+        for (const tc of targetCrystals) {
+          if (tc.broken) continue;
+          if (Math.hypot(ch.x - tc.x, ch.z - tc.z) < 3.25 && Math.abs((ch.y + 1.0) - tc.y) < 2.6) {
+            tc.broken = true;
+            smashed = true;
+            camShake = Math.max(camShake, 0.22);
+            SFX.shatter();
+            spawnParticles(tc.x, tc.y, tc.z, 24, LINK_COLORS[tc.color] || LINK_COLORS.blue, 4.6, 3.8);
+            const grp = targetCrystals.filter((o) => o.tSetId === tc.tSetId);
+            const done = grp.filter((o) => o.broken).length;
+            if (done >= grp.length) {
+              for (const o of grp) o.solved = true;
+              SFX.unlock();
+              showToast(tc.msg);
+            } else {
+              showToast(`🎯 Boy's Anchor Slam shattered Target ${done}/${grp.length}!`);
+            }
           }
         }
         if (!smashed) {
@@ -3182,6 +3362,7 @@
     particles = [];
     linkState = {};
     seqProgress = {};
+    chimeProgress = {};
     goalPos = [...lv.goal];
 
     platforms = lv.platforms.map((p) => ({
@@ -3261,6 +3442,12 @@
     dashRings = (lv.dashRings || []).map((dr) => ({ ...dr, collected: false, solved: false }));
     animalTotems = (lv.animalTotems || []).map((tm) => ({ ...tm, solved: false, hintCd: 0 }));
     comboLinks = (lv.comboLinks || []).map((cl) => ({ ...cl, active: false, announced: false }));
+    chimeBells = (lv.chimeBells || []).map((cb) => ({ ...cb, solved: false, wasNear: false, cd: 0, ringAnim: 0 }));
+    flameBraziers = (lv.flameBraziers || []).map((fb) => ({ ...fb, lit: !!fb.isSource, solved: false, cd: 0 }));
+    flipTiles = (lv.flipTiles || []).map((ft) => ({ ...ft, solved: false, wasNear: false, cd: 0 }));
+    magnetOrbs = (lv.magnetOrbs || []).map((ob) => ({ ...ob, baseX: ob.x, baseY: ob.y, baseZ: ob.z, carrier: null, solved: false }));
+    targetCrystals = (lv.targetCrystals || []).map((tc) => ({ ...tc, broken: false, solved: false }));
+    chargeShrines = (lv.chargeShrines || []).map((cs) => ({ ...cs, charge: 0, solved: false, pulseCd: 0 }));
     hazardZones = (lv.hazardZones || []).map((hz) => ({ ...hz }));
     cliffPillars = (lv.cliffPillars || []).map((cp) => ({ ...cp }));
     rooftopPillars = (lv.rooftopPillars || []).map((rp) => ({ ...rp }));
@@ -3282,6 +3469,7 @@
     chars.girl.windShield = 0; chars.boy.windShield = 0;
     chars.girl.iceGrip = 0; chars.boy.iceGrip = 0;
     chars.girl.jumpBuff = 0; chars.boy.jumpBuff = 0;
+    chars.girl.flameTimer = 0; chars.boy.flameTimer = 0;
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
 
@@ -3475,6 +3663,7 @@
       if (fch.windShield > 0) buffs.push(`🦊 Wind Shield ${fch.windShield.toFixed(0)}s`);
       if (fch.iceGrip > 0)    buffs.push(`🐧 Ice-Grip ${fch.iceGrip.toFixed(0)}s`);
       if (fch.jumpBuff > 0)   buffs.push(`🦦 Jump+ ${fch.jumpBuff.toFixed(0)}s`);
+      if (fch.flameTimer > 0) buffs.push(`🔥 Spirit Fire ${fch.flameTimer.toFixed(1)}s`);
       if (gameStarted && !courseWon && !courseLost && buffs.length > 0) {
         blEl.classList.remove("hidden");
         blEl.textContent = buffs.join(" · ");
@@ -3693,10 +3882,11 @@
     btnShufflePuzzles.addEventListener("click", () => {
       rebuildLevels(puzzleSeed + 1);
       loadLevel(currentLevelIdx, true);
+      const nDeals = MECHANIC_SPECS.length;
       const seedEl = document.getElementById("title-puzzle-seed");
-      if (seedEl) seedEl.textContent = `108-Puzzle Codex · Deal #${puzzleSeed + 1}/9 (48 Unique Stages across 4 Chapters)`;
+      if (seedEl) seedEl.textContent = `180-Puzzle Codex (15 Mechanics) · Deal #${puzzleSeed + 1}/${nDeals} (48 Unique Stages)`;
       SFX.unlock();
-      showToast(`🎲 Dealt 48 Fresh Unique Puzzles (Deal #${puzzleSeed + 1}/9 of 108-Puzzle Codex)!`);
+      showToast(`🎲 Dealt 48 Fresh Unique Puzzles (Deal #${puzzleSeed + 1}/${nDeals} of 180-Puzzle Codex)!`);
     });
   }
 
@@ -4710,6 +4900,243 @@
       }
     }
 
+    // 10. Evaluate Musical Crystal Wind-Chime Melodies (3-note musical sequence!)
+    for (const cb of chimeBells) {
+      if (cb.cd > 0) cb.cd = Math.max(0, cb.cd - dt);
+      if (cb.ringAnim > 0) cb.ringAnim = Math.max(0, cb.ringAnim - dt * 2.4);
+      if (cb.solved) {
+        nextLinks[cb.linkId] = true;
+        continue;
+      }
+      let nearChar = null;
+      for (const ch of [chars.girl, chars.boy]) {
+        if (Math.hypot(ch.x - cb.x, ch.z - cb.z) < 1.48 && Math.abs(ch.y - cb.y) < 1.8) {
+          nearChar = ch;
+          break;
+        }
+      }
+      if (nearChar && !cb.wasNear && cb.cd <= 0 && gameStarted && !courseWon && !courseLost) {
+        cb.ringAnim = 1.0;
+        cb.cd = 0.55;
+        const step = chimeProgress[cb.chimeId] || 0;
+        const expectedNote = cb.melody[step];
+        if (cb.noteIdx === expectedNote) {
+          SFX.chimeNote(cb.noteIdx);
+          spawnParticles(cb.x, cb.y + 1.3, cb.z, 16, LINK_COLORS.gold, 3.2, 3.0);
+          chimeProgress[cb.chimeId] = step + 1;
+          if (step + 1 >= cb.melody.length) {
+            for (const o of chimeBells) if (o.chimeId === cb.chimeId) o.solved = true;
+            nextLinks[cb.linkId] = true;
+            SFX.unlock();
+            spawnParticles(cb.x, cb.y + 1.4, cb.z, 26, [0.34, 0.98, 0.66], 4.5, 4.0);
+            nearChar.spawn = [cb.x, cb.y + 0.1, cb.z];
+            showToast(cb.msg);
+          } else {
+            showToast(`🎵 Melody Note ${step + 1}/${cb.melody.length} harmonized — ring the next glowing chime!`);
+          }
+        } else {
+          chimeProgress[cb.chimeId] = 0;
+          SFX.runeFail();
+          spawnParticles(cb.x, cb.y + 1.2, cb.z, 12, [1.0, 0.30, 0.36], 3.0, 2.4);
+          showToast("🎵 Off-key chime! Follow the glowing golden halo note!");
+        }
+      }
+      cb.wasNear = !!nearChar;
+    }
+
+    // 11. Evaluate Spirit Lantern Torch-Carry Relay (carry 9.0s Spirit Fire to both Cold Braziers!)
+    for (const ch of [chars.girl, chars.boy]) {
+      if (ch.flameTimer > 0) {
+        ch.flameTimer = Math.max(0, ch.flameTimer - dt);
+        if (Math.random() < 0.48) {
+          spawnParticles(ch.x + (Math.random() - 0.5) * 0.5, ch.y + 1.15, ch.z + (Math.random() - 0.5) * 0.5, 1, [1.0, 0.58, 0.16], 1.2, 2.2);
+        }
+      }
+    }
+    for (const fb of flameBraziers) {
+      if (fb.cd > 0) fb.cd = Math.max(0, fb.cd - dt);
+      if (fb.solved) {
+        nextLinks[fb.linkId] = true;
+        continue;
+      }
+      for (const ch of [chars.girl, chars.boy]) {
+        if (Math.hypot(ch.x - fb.x, ch.z - fb.z) < 1.52 && Math.abs(ch.y - fb.y) < 1.4 && gameStarted && !courseWon && !courseLost) {
+          if (fb.isSource) {
+            if (ch.flameTimer < 7.5 && fb.cd <= 0) {
+              ch.flameTimer = 9.0;
+              fb.cd = 0.8;
+              SFX.flamePick();
+              spawnParticles(fb.x, fb.y + 1.2, fb.z, 16, [1.0, 0.62, 0.18], 3.4, 3.2);
+              showToast("🔥 Carrying Spirit Fire (9s)! Run to both Cold Spirit Lanterns!");
+            }
+          } else if (!fb.lit && ch.flameTimer > 0) {
+            fb.lit = true;
+            SFX.flameLight();
+            spawnParticles(fb.x, fb.y + 1.25, fb.z, 22, [1.0, 0.68, 0.22], 3.8, 3.6);
+            const targets = flameBraziers.filter((o) => o.setId === fb.setId && !o.isSource);
+            const litCount = targets.filter((o) => o.lit).length;
+            if (litCount >= targets.length) {
+              for (const o of flameBraziers) if (o.setId === fb.setId) o.solved = true;
+              nextLinks[fb.linkId] = true;
+              SFX.unlock();
+              ch.spawn = [fb.x, fb.y + 0.1, fb.z];
+              showToast(fb.msg);
+            } else {
+              showToast(`🔥 Spirit Lantern ${litCount}/${targets.length} lit — light the second one!`);
+            }
+          }
+        }
+      }
+    }
+
+    // 12. Evaluate Lights-Out 2x2 Glow Tile Grid (stepping flips tile + clockwise neighbor!)
+    for (const ft of flipTiles) {
+      if (ft.cd > 0) ft.cd = Math.max(0, ft.cd - dt);
+      if (ft.solved) {
+        nextLinks[ft.linkId] = true;
+        continue;
+      }
+      let nearChar = null;
+      for (const ch of [chars.girl, chars.boy]) {
+        if (Math.hypot(ch.x - ft.x, ch.z - ft.z) < 0.88 && Math.abs(ch.y - ft.y) < 0.85) {
+          nearChar = ch;
+          break;
+        }
+      }
+      if (nearChar && !ft.wasNear && ft.cd <= 0 && gameStarted && !courseWon && !courseLost) {
+        const grp = flipTiles.filter((o) => o.gridId === ft.gridId);
+        const nextIdx = (ft.tileIdx + 1) % 4;
+        for (const o of grp) {
+          if (o.tileIdx === ft.tileIdx || o.tileIdx === nextIdx) {
+            o.lit = !o.lit;
+            o.cd = 0.35;
+          }
+        }
+        SFX.tileFlip();
+        spawnParticles(ft.x, ft.y + 0.3, ft.z, 12, ft.lit ? [0.34, 0.98, 0.66] : LINK_COLORS.gold, 2.8, 2.4);
+        if (grp.every((o) => o.lit)) {
+          for (const o of grp) o.solved = true;
+          nextLinks[ft.linkId] = true;
+          SFX.unlock();
+          spawnParticles(ft.x, ft.y + 0.5, ft.z, 26, [0.34, 0.98, 0.66], 4.4, 3.8);
+          nearChar.spawn = [ft.x, ft.y + 0.1, ft.z];
+          showToast(ft.msg);
+        }
+      }
+      ft.wasNear = !!nearChar;
+    }
+
+    // 13. Evaluate Magnetic Energy Orb Escort (touch orb -> trails behind you -> dock in Socket!)
+    for (const ob of magnetOrbs) {
+      if (ob.solved) {
+        nextLinks[ob.linkId] = true;
+        continue;
+      }
+      if (!ob.carrier && gameStarted && !courseWon && !courseLost) {
+        for (const ch of [chars.girl, chars.boy]) {
+          if (Math.hypot(ch.x - ob.x, (ch.y + 0.95) - ob.y, ch.z - ob.z) < 1.65) {
+            ob.carrier = ch.key;
+            SFX.orbAttach();
+            spawnParticles(ob.x, ob.y, ob.z, 18, LINK_COLORS[ob.color] || LINK_COLORS.gold, 3.4, 3.0);
+            showToast("🧲 Energy Orb tethered! Escort it into the glowing Pedestal Socket!");
+            break;
+          }
+        }
+      }
+      if (ob.carrier) {
+        const ch = chars[ob.carrier];
+        if (!ch || Math.abs(ch.y - ob.sy) > 4.5 || Math.hypot(ch.x - ob.baseX, ch.z - ob.baseZ) > 16.0) {
+          ob.carrier = null;
+          ob.x = ob.baseX; ob.y = ob.baseY; ob.z = ob.baseZ;
+        } else {
+          const tx = ch.x - Math.sin(ch.yaw) * 1.15;
+          const ty = ch.y + 1.25 + Math.sin(simTime * 4.2) * 0.14;
+          const tz = ch.z - Math.cos(ch.yaw) * 1.15;
+          const lerp = Math.min(1, 6.5 * dt);
+          ob.x += (tx - ob.x) * lerp;
+          ob.y += (ty - ob.y) * lerp;
+          ob.z += (tz - ob.z) * lerp;
+          if (Math.random() < 0.35) {
+            spawnParticles(ob.x, ob.y, ob.z, 1, LINK_COLORS[ob.color] || LINK_COLORS.gold, 1.0, 1.0);
+          }
+          if (Math.hypot(ob.x - ob.sx, ob.z - ob.sz) < 1.65 && Math.abs(ob.y - (ob.sy + 1.0)) < 1.8) {
+            ob.solved = true;
+            ob.carrier = null;
+            ob.x = ob.sx; ob.y = ob.sy + 1.18; ob.z = ob.sz;
+            nextLinks[ob.linkId] = true;
+            SFX.crystalDone();
+            spawnParticles(ob.sx, ob.sy + 1.1, ob.sz, 28, [0.34, 0.98, 0.66], 4.6, 4.0);
+            ch.spawn = [ob.sx, ob.sy + 0.1, ob.sz];
+            showToast(ob.msg);
+          }
+        }
+      }
+    }
+
+    // 14. Evaluate Resonance Target Crystals (shattered by Dash F, Anchor Slam F, or Jump-Strike!)
+    for (const tc of targetCrystals) {
+      if (tc.solved) {
+        nextLinks[tc.linkId] = true;
+        continue;
+      }
+      if (!tc.broken && gameStarted && !courseWon && !courseLost) {
+        for (const ch of [chars.girl, chars.boy]) {
+          const d = Math.hypot(ch.x - tc.x, (ch.y + 0.95) - tc.y, ch.z - tc.z);
+          if (d < 1.55) {
+            tc.broken = true;
+            camShake = Math.max(camShake, 0.18);
+            SFX.shatter();
+            spawnParticles(tc.x, tc.y, tc.z, 24, LINK_COLORS[tc.color] || LINK_COLORS.gold, 4.4, 3.6);
+            const grp = targetCrystals.filter((o) => o.tSetId === tc.tSetId);
+            const done = grp.filter((o) => o.broken).length;
+            if (done >= grp.length) {
+              for (const o of grp) o.solved = true;
+              nextLinks[tc.linkId] = true;
+              SFX.unlock();
+              showToast(tc.msg);
+            } else {
+              showToast(`🎯 Resonance Target ${done}/${grp.length} shattered!`);
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    // 15. Evaluate Channeling Shrine Hold (stand inside glowing altar for 2.4s to fully charge!)
+    for (const cs of chargeShrines) {
+      if (cs.pulseCd > 0) cs.pulseCd = Math.max(0, cs.pulseCd - dt);
+      if (cs.solved) {
+        nextLinks[cs.linkId] = true;
+        continue;
+      }
+      let insideCh = null;
+      for (const ch of [chars.girl, chars.boy]) {
+        if (Math.hypot(ch.x - cs.x, ch.z - cs.z) < 1.75 && Math.abs(ch.y - cs.y) < 1.4) {
+          insideCh = ch;
+          break;
+        }
+      }
+      if (insideCh && gameStarted && !courseWon && !courseLost) {
+        cs.charge = Math.min(1.0, cs.charge + dt / cs.duration);
+        if (cs.pulseCd <= 0) {
+          cs.pulseCd = 0.34;
+          SFX.shrinePulse(cs.charge);
+          spawnParticles(cs.x, cs.y + 0.5 + cs.charge * 1.4, cs.z, 6, LINK_COLORS.gold, 2.4, 2.6);
+        }
+        if (cs.charge >= 1.0) {
+          cs.solved = true;
+          nextLinks[cs.linkId] = true;
+          SFX.crystalDone();
+          spawnParticles(cs.x, cs.y + 1.2, cs.z, 30, [0.34, 0.98, 0.66], 4.8, 4.4);
+          insideCh.spawn = [cs.x, cs.y + 0.1, cs.z];
+          showToast(cs.msg);
+        }
+      } else if (cs.charge > 0) {
+        cs.charge = Math.max(0, cs.charge - dt * 0.25);
+      }
+    }
+
     linkState = nextLinks;
 
     // Update Wind Fans & Warp Portals active states + ambient wind/portal particles
@@ -5579,6 +6006,66 @@
       if (!tm.solved) {
         const pSc = 0.98 + Math.sin(simTime * 4.5) * 0.10;
         drawWorldMesh(PREFABS.ring, mat4TRS(tm.x, tm.y + 0.28, tm.z, simTime * 1.8, 0, 0, pSc, 1, pSc), LINK_COLORS.pink, 1.0, 0.90);
+      }
+    }
+    // Musical Crystal Wind-Chime Bells (golden halo marks next melody note!)
+    const CHIME_COLS = [[1.0, 0.45, 0.65], [1.0, 0.86, 0.30], [0.36, 0.88, 1.0], [0.74, 0.52, 1.0]];
+    for (const cb of chimeBells) {
+      if (!inRealm(cb.x, cb.z)) continue;
+      const step = chimeProgress[cb.chimeId] || 0;
+      const isNext = !cb.solved && cb.melody[step] === cb.noteIdx;
+      const sway = cb.ringAnim > 0 ? Math.sin(cb.ringAnim * Math.PI * 5.0) * 0.28 * cb.ringAnim : Math.sin(simTime * 2.0 + cb.noteIdx) * 0.04;
+      const col = cb.solved ? [0.34, 0.98, 0.66] : CHIME_COLS[cb.noteIdx % 4];
+      drawWorldMesh(PREFABS.chime_bell, mat4TRS(cb.x, cb.y, cb.z, 0, 0, sway, 1, 1, 1), col, 1.0, (isNext || cb.ringAnim > 0 || cb.solved) ? 0.65 : 0.20);
+      if (isNext) {
+        const hSc = 0.86 + Math.sin(simTime * 6.0) * 0.16;
+        drawWorldMesh(PREFABS.ring, mat4TRS(cb.x, cb.y + 1.48 + Math.sin(simTime * 4.5) * 0.10, cb.z, simTime * 3.0, 0, 0, hSc, 1, hSc), LINK_COLORS.gold, 1.0, 0.95);
+      }
+    }
+    // Spirit Lantern Braziers (Eternal Flame source + Cold/Lit Spirit Lanterns!)
+    for (const fb of flameBraziers) {
+      if (!inRealm(fb.x, fb.z)) continue;
+      const col = fb.solved ? [0.34, 0.98, 0.66] : (fb.isSource ? [1.0, 0.56, 0.14] : (fb.lit ? [1.0, 0.72, 0.22] : [0.44, 0.52, 0.64]));
+      const flicker = (fb.isSource || fb.lit) ? (1.0 + Math.sin(simTime * 11.0 + fb.x) * 0.06) : 1.0;
+      drawWorldMesh(PREFABS.flame_brazier, mat4TRS(fb.x, fb.y, fb.z, 0, 0, 0, 1, flicker, 1), col, 1.0, (fb.isSource || fb.lit) ? 0.75 : 0.08);
+      if (fb.isSource && !fb.solved) {
+        drawWorldMesh(PREFABS.ring, mat4TRS(fb.x, fb.y + 0.35, fb.z, simTime * 2.2, 0, 0, 1.15, 1, 1.15), [1.0, 0.58, 0.18], 1.0, 0.92);
+      }
+    }
+    // Lights-Out 2x2 Glow Floor Tiles
+    for (const ft of flipTiles) {
+      if (!inRealm(ft.x, ft.z)) continue;
+      const col = ft.solved ? [0.34, 0.98, 0.66] : (ft.lit ? [1.0, 0.88, 0.34] : [0.28, 0.34, 0.46]);
+      drawWorldMesh(PREFABS.flip_tile, mat4TRS(ft.x, ft.y, ft.z, 0, 0, 0, 1, ft.lit ? 1.15 : 0.85, 1), col, 1.0, ft.lit ? 0.75 : 0.10);
+    }
+    // Magnetic Energy Orbs & Pedestal Sockets
+    for (const ob of magnetOrbs) {
+      if (!inRealm(ob.x, ob.z) && !inRealm(ob.sx, ob.sz)) continue;
+      const col = ob.solved ? [0.34, 0.98, 0.66] : (LINK_COLORS[ob.color] || LINK_COLORS.gold);
+      drawWorldMesh(PREFABS.orb_socket, mat4TRS(ob.sx, ob.sy, ob.sz, 0, 0, 0, 1, 1, 1), col, 1.0, ob.solved ? 0.72 : 0.25);
+      if (!ob.solved) {
+        const sSc = 0.94 + Math.sin(simTime * 5.0) * 0.12;
+        drawWorldMesh(PREFABS.ring, mat4TRS(ob.sx, ob.sy + 0.82, ob.sz, simTime * 2.5, 0, 0, sSc, 1, sSc), col, 1.0, 0.92);
+      }
+      const bob = ob.solved ? 0 : Math.sin(simTime * 4.0) * 0.14;
+      drawWorldMesh(PREFABS.energy_orb, mat4TRS(ob.x, ob.y + bob, ob.z, simTime * 2.6, simTime * 1.4, 0, 1, 1, 1), col, 1.0, 0.88);
+    }
+    // Resonance Target Crystals
+    for (const tc of targetCrystals) {
+      if (tc.broken || !inRealm(tc.x, tc.z)) continue;
+      const bob = Math.sin(simTime * 3.4 + tc.idx * 1.5) * 0.18;
+      const col = LINK_COLORS[tc.color] || LINK_COLORS.gold;
+      drawWorldMesh(PREFABS.target_crystal, mat4TRS(tc.x, tc.y + bob, tc.z, simTime * 2.4 + tc.idx, 0, 0, 1, 1, 1), col, 1.0, 0.68);
+    }
+    // Channeling Shrine Altars (with rising progress ring!)
+    for (const cs of chargeShrines) {
+      if (!inRealm(cs.x, cs.z)) continue;
+      const col = cs.solved ? [0.34, 0.98, 0.66] : (cs.charge > 0.02 ? [1.0, 0.88, 0.32] : (LINK_COLORS[cs.color] || LINK_COLORS.gold));
+      drawWorldMesh(PREFABS.charge_shrine, mat4TRS(cs.x, cs.y, cs.z, 0, 0, 0, 1, 1, 1), col, 1.0, (cs.solved || cs.charge > 0.02) ? 0.70 : 0.28);
+      if (!cs.solved) {
+        const rSc = 1.38 - cs.charge * 0.55;
+        const rY = cs.y + 0.30 + cs.charge * 1.35;
+        drawWorldMesh(PREFABS.ring, mat4TRS(cs.x, rY, cs.z, simTime * (2.2 + cs.charge * 6.0), 0, 0, rSc, 1, rSc), col, 1.0, 0.95);
       }
     }
     for (const br of barriers) {
