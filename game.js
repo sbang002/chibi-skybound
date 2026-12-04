@@ -998,14 +998,15 @@
   function buildEpicChapter(cfg) {
     const platforms = [], levers = [], plates = [], timedSwitches = [], crates = [];
     const barriers = [], fans = [], portals = [], gates = [], bounces = [], bumpers = [];
-    const stars = [], crystals = [], props = [], sharedZones = [], sectorMarks = [];
+    const stars = [], crystals = [], props = [], milestoneZones = [], sectorMarks = [];
     const pfx = cfg.id;
     const speedMul = cfg.speedMul || 1.0;
 
-    function bSide(side, secIdx) {
-      if (secIdx >= 8) return cfg.endBiome; // Sectors 9-12: Both worlds have converged into the SAME biome!
-      return side === "girl" ? cfg.girlBiome : cfg.boyBiome;
-    }
+    // Completely separate realms for Sectors 1-11 so Girl & Boy CANNOT see each other on the map!
+    // At the end of Sector 11, Grand Convergence Portals bring both to x = 0 (Sector 12, endBiome)!
+    const GX = -140.0;
+    const BX =  140.0;
+
     function platPref(b) { return BIOME_THEMES[b].plat; }
     function propPref(b, k = 0) { return BIOME_THEMES[b].props[k % 2]; }
     function P(p, biome) { platforms.push({ ...p, biome }); }
@@ -1014,405 +1015,441 @@
     function BP(x, y, z, ax, speed, phase = 0, biome = cfg.endBiome) {
       bumpers.push({ x, y, z, ax, az: 0, speed: +(speed * speedMul).toFixed(2), phase, biome });
     }
+    // Helper: Walkable terraced staircase from (x, y0, z0) stepping along dz per step (auto-step-up <= 0.68m!)
+    function addStairs(cx, y0, z0, steps, dyStep, dzStep, sx, sz, biome) {
+      for (let i = 1; i <= steps; i++) {
+        P({ x: cx, y: +(y0 + dyStep * i).toFixed(2), z: +(z0 + dzStep * i).toFixed(2), sx, sy: 1.0, sz, prefab: platPref(biome) }, biome);
+      }
+    }
 
-    // Starting Islands (Girl = girlBiome, Boy = boyBiome)
-    P({ x: -6.0, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: platPref(cfg.girlBiome) }, cfg.girlBiome);
-    P({ x:  6.0, y: 0, z: 0, sx: 5.4, sy: 1.0, sz: 5.8, prefab: platPref(cfg.boyBiome)  }, cfg.boyBiome);
-    PR(cfg.girlBiome, -7.8, 0, 2.0, 1.05, 0);
-    PR(cfg.boyBiome,   7.8, 0, 2.0, 1.05, 1);
+    // Starting Courtyards (Girl in girlBiome at GX=-140, Boy in boyBiome at BX=+140)
+    const gB = cfg.girlBiome;
+    const bB = cfg.boyBiome;
+    const eB = cfg.endBiome;
+    P({ x: GX, y: 0, z: 0, sx: 9.2, sy: 1.1, sz: 7.4, prefab: platPref(gB) }, gB);
+    P({ x: BX, y: 0, z: 0, sx: 9.2, sy: 1.1, sz: 7.4, prefab: platPref(bB) }, bB);
+    PR(gB, GX - 3.6, 0, 2.4, 1.05, 0); PR(gB, GX + 3.6, 0, 2.4, 0.95, 1);
+    PR(bB, BX - 3.6, 0, 2.4, 1.05, 0); PR(bB, BX + 3.6, 0, 2.4, 0.95, 1);
 
-    // Helper: Sector Exit Connector Islands (smoothly aligns both lanes at exact zEnd, yEnd)
-    function addLandingPair(z, y, gB, bB) {
-      P({ x: -6.0, y, z, sx: 5.4, sy: 1.0, sz: 5.8, prefab: platPref(gB) }, gB);
-      P({ x:  6.0, y, z, sx: 5.4, sy: 1.0, sz: 5.8, prefab: platPref(bB) }, bB);
-      PR(gB, -7.8, y, z - 1.8, 0.88, 0);
-      PR(bB,  7.8, y, z - 1.8, 0.88, 1);
+    function addCourtyardPair(z, y) {
+      P({ x: GX, y, z, sx: 9.2, sy: 1.1, sz: 7.2, prefab: platPref(gB) }, gB);
+      P({ x: BX, y, z, sx: 9.2, sy: 1.1, sz: 7.2, prefab: platPref(bB) }, bB);
+      PR(gB, GX - 3.7, y, z + 2.2, 0.92, 0);
+      PR(bB, BX + 3.7, y, z + 2.2, 0.92, 1);
     }
 
     // -----------------------------------------------------------------------
-    // 12 HANDCRAFTED, ESCALATING PUZZLE-PLATFORMING SECTORS (~1,050m TOTAL!)
+    // 12 MULTI-ELEVATION UP-AND-DOWN PLATFORMER SECTORS (~1,086m TOTAL!)
+    // Sectors 1-11: Unseen Separate Realms (GX = -140 vs BX = +140)
+    // Sector 12:    Grand Convergence Temple at CX = 0 (Reunited in endBiome!)
     // -----------------------------------------------------------------------
     const SECTOR_TITLES = [
-      "Awakening Split",          // S1  (0)
-      "Pendulum Crossing",        // S2  (1)
-      "Convergence Hub I",        // S3  (2) - Shared Hub + Twin Wind Fans
-      "Mirror Toggles",           // S4  (3) - Alternating Toggle Bridges + Sky-Nest Portal
-      "Vertical Spire Ascent",    // S5  (4) - Vertical Elevators + Timed Wind Fan
-      "Convergence Hub II",       // S6  (5) - Shared Hub + Dual-Crate Lock
-      "Portal Labyrinth",         // S7  (6) - Paired Warp Portals + Cracked Shortcuts
-      "Crumbling Gauntlet",       // S8  (7) - Fast Crumble Chains + Timed Bridges
-      "Convergence Hub III",      // S9  (8) - BIOMES UNITE into endBiome!
-      "Converged Skyway",         // S10 (9) - Unified Biome Dual Crate & Wind Fan
-      "The Skybound Trial",       // S11 (10)- All Mechanics Combined!
-      "Grand Convergence Summit", // S12 (11)- Final Ascent & Dual Summit Arch!
+      "Terraced Cliffs & Valley",     // S1  (0)  - Up stairs, down into sunken valley, bounce/lift back up
+      "Two-Story Sky Fortress",       // S2  (1)  - Overlapping rooftop deck above courtyard + lower moat
+      "Deep Basin Sanctuary I",       // S3  (2)  - Checkpoint + Drop -6.5m into basin, Wind Fan +9.5m up!
+      "Descending Vault & Spire",     // S4  (3)  - Net DOWNHILL! Descending lift -5.5m -> Portal +11m -> cliff descent
+      "Switchback Mountain I",        // S5  (4)  - Zigzag mountain climb +7m -> canyon plunge -> fan
+      "Deep Basin Sanctuary II",      // S6  (5)  - Checkpoint + Deep basin dual-crate puzzle + Wind Fan climb
+      "Switchback Mountain II",       // S7  (6)  - Elevated switchback terraces + canyon drop
+      "Twin-Deck Citadel",            // S8  (7)  - Overlapping 2-story citadel + vertical elevator
+      "Deep Basin Sanctuary III",     // S9  (8)  - Checkpoint + Deep basin + Sky-Nest warp
+      "Sunken Catacomb Descent",      // S10 (9)  - Net DOWNHILL! Descending lift vault -> spire -> 4-tier cliff descent
+      "Convergence Peak & Portal",    // S11 (10) - Mountain ascent -> canyon -> GRAND CONVERGENCE PORTAL!
+      "Grand Convergence Temple",     // S12 (11) - REUNITED AT x=0 in endBiome! Sunken Chamber -> Fans -> Summit!
     ];
 
     let z = 0.0, y = 0.0;
 
     for (let s = 0; s < 12; s++) {
       const id = `${pfx}_s${s}`;
-      const gB = bSide("girl", s);
-      const bB = bSide("boy",  s);
-      const isHub = (s === 2 || s === 5 || s === 8);
-      const isConverged = (s >= 8);
-      sectorMarks.push({ sec: s + 1, z, name: SECTOR_TITLES[s], converged: isConverged, gB, bB });
+      const isConverged = (s === 11);
+      sectorMarks.push({ sec: s + 1, z, name: SECTOR_TITLES[s], converged: isConverged, gB: isConverged ? eB : gB, bB: isConverged ? eB : bB });
 
-      // Resonance Crystal suspended mid-chasm in every sector (+15s time & +300 score!)
-      crystals.push({ x: 0, y: y + 1.5, z: z - 2.6, bonusTime: 15, label: `Sector ${s + 1} · ${SECTOR_TITLES[s]}` });
+      // Paired Echo Resonance Crystals in Sectors 1-11 (one in each unseen realm), Center Crystal in Sector 12!
+      if (!isConverged) {
+        crystals.push({ x: GX, y: y + 1.5, z: z - 2.2, bonusTime: 12, echo: true, label: `S${s + 1} Girl Echo · ${SECTOR_TITLES[s]}` });
+        crystals.push({ x: BX, y: y + 1.5, z: z - 2.2, bonusTime: 12, echo: true, label: `S${s + 1} Boy Echo · ${SECTOR_TITLES[s]}` });
+      }
 
-      if (s === 0 || s === 9) {
+      if (s === 0) {
         // ===================================================================
-        // ARCHETYPE A (Sectors 1 & 10): Crate-Gate + Cracked Alcoves + Co-op Lift
-        // Length: 86m, Climb: +4.6m
+        // ARCHETYPE 1 (Sector 1): Terraced Cliffs & Sunken Valley
+        // Up stairs (+3.0m -> +4.6m overlook) -> Plunge DOWN (-3.5m valley) -> Bounce/Lift UP (+2.0m)!
+        // Length: 88m, Net Δy: +2.0m, Local elevation span: 8.1m!
         // ===================================================================
-        // Girl Left: Crumble -> Lever Island (+ Pink Crystal Bonus Alcove) -> Bridge -> Gated Island -> Mover -> Crumble -> Lever 2 -> Drawbridge -> Landing
-        P({ x: -6.0, y: y + 0.6, z: z - 7.0,  sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(gB), crumble: true }, gB);
-        P({ x: -6.0, y: y + 1.2, z: z - 14.2, sx: 5.4, sy: 1.0,  sz: 5.6, prefab: platPref(gB) }, gB);
-        P({ x: -10.8,y: y + 1.2, z: z - 14.2, sx: 4.4, sy: 0.85, sz: 3.6, prefab: platPref(gB) }, gB);
-        barriers.push({ x: -8.4, y: y + 1.2, z: z - 14.2, sx: 0.9, sz: 2.8, role: "girl", color: "pink" });
-        levers.push({ x: -6.0, y: y + 1.2, z: z - 15.8, linkId: `${id}_b1`, color: "pink", msg: `S${s+1}: Girl extended Boy's Drawbridge!` });
-        P({ x: -6.0, y: y + 1.6, z: z - 21.2, sx: 2.0, sy: 0.30, sz: 6.6, prefab: "wood_bridge" }, gB);
-        P({ x: -6.0, y: y + 2.0, z: z - 29.0, sx: 5.2, sy: 1.0,  sz: 6.2, prefab: platPref(gB) }, gB);
-        gates.push({ x: -6.0, y: y + 2.0, z: z - 28.2, sx: 4.8, linkId: `${id}_g1`, color: "blue" });
-        P({ x: -6.0, y: y + 2.4, z: z - 37.0, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.85 } }, gB);
-        P({ x: -6.0, y: y + 3.0, z: z - 44.5, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(gB), crumble: true }, gB);
-        P({ x: -6.0, y: y + 3.6, z: z - 52.5, sx: 5.4, sy: 1.0,  sz: 6.0, prefab: platPref(gB) }, gB);
-        levers.push({ x: -6.0, y: y + 3.6, z: z - 54.4, linkId: `${id}_lift`, color: "pink", msg: `S${s+1}: Girl powered Boy's Co-op Lift!` });
-        BP(-6.0, y + 3.6, z - 51.0, 2.0, 2.6, 0.5, gB);
-        P({ x: -6.0, y: y + 4.0, z: z - 60.8, sx: 2.5, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: `${id}_b2`, color: "blue" }, gB);
-        P({ x: -6.0, y: y + 4.3, z: z - 69.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 0, ay: 0, az: 1.8, speed: 1.9 } }, gB);
-        P({ x: -6.0, y: y + 4.5, z: z - 77.5, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(gB), crumble: true }, gB);
+        // --- GIRL (GX = -140) ---
+        addStairs(GX, y, z - 2.4, 4, 0.60, -3.2, 5.2, 3.6, gB); // z -5.6, -8.8, -12.0, -15.2 (y +0.6 -> +2.4)
+        P({ x: GX, y: y + 3.0, z: z - 21.0, sx: 8.8, sy: 1.1, sz: 7.4, prefab: platPref(gB) }, gB);
+        // Side Cliff Overlook (+1.6m higher) with Cracked Crystal + Lever for Boy's Valley Bridge
+        P({ x: GX - 5.4, y: y + 3.8, z: z - 21.0, sx: 2.8, sy: 0.9, sz: 3.4, prefab: platPref(gB) }, gB);
+        P({ x: GX - 9.4, y: y + 4.6, z: z - 21.0, sx: 5.8, sy: 1.0, sz: 5.6, prefab: platPref(gB) }, gB);
+        barriers.push({ x: GX - 7.1, y: y + 4.6, z: z - 21.0, sx: 0.9, sz: 3.2, role: "girl", color: "pink" });
+        levers.push({ x: GX - 10.6, y: y + 4.6, z: z - 21.0, linkId: `${id}_b1`, color: "pink", msg: "S1: Girl extended Boy's Cliff Drawbridge!" });
+        // Stepped Cliff Drop DOWN into Wide Sunken Valley (-6.5m drop!)
+        P({ x: GX, y: y + 1.0, z: z - 28.4, sx: 6.4, sy: 1.0, sz: 5.4, prefab: platPref(gB) }, gB);
+        P({ x: GX, y: y - 1.4, z: z - 35.4, sx: 6.4, sy: 1.0, sz: 5.4, prefab: platPref(gB) }, gB);
+        P({ x: GX, y: y - 3.5, z: z - 44.5, sx: 11.4, sy: 1.2, sz: 11.4, prefab: platPref(gB) }, gB);
+        PR(gB, GX - 4.4, y - 3.5, z - 41.0, 0.9, 0); PR(gB, GX + 4.4, y - 3.5, z - 41.0, 0.9, 1);
+        BP(GX, y - 3.5, z - 42.6, 3.6, 2.5, 0.0, gB);
+        gates.push({ x: GX, y: y - 3.5, z: z - 46.6, sx: 10.8, linkId: `${id}_g1`, color: "blue" });
+        // Bounce Pad rockets Girl +4.7m UP out of the valley onto Upper Rim!
+        bounces.push({ x: GX, y: y - 3.5, z: z - 48.6 });
+        P({ x: GX, y: y + 1.2, z: z - 56.4, sx: 8.6, sy: 1.1, sz: 7.8, prefab: platPref(gB) }, gB);
+        // Lateral Switchback Right -> Pink Lever (Boy's Canyon Lift) -> Drawbridge -> Exit
+        P({ x: GX + 6.4, y: y + 2.0, z: z - 64.2, sx: 6.8, sy: 1.0, sz: 6.4, prefab: platPref(gB) }, gB);
+        levers.push({ x: GX + 7.4, y: y + 2.0, z: z - 65.4, linkId: `${id}_lift`, color: "pink", msg: "S1: Girl powered Boy's Canyon Elevator!" });
+        BP(GX + 6.4, y + 2.0, z - 62.6, 2.2, 2.6, 0.7, gB);
+        P({ x: GX + 3.4, y: y + 2.0, z: z - 73.0, sx: 3.4, sy: 0.35, sz: 8.2, prefab: "drawbridge", linkId: `${id}_b2`, color: "blue" }, gB);
+        P({ x: GX + 1.4, y: y + 2.0, z: z - 80.8, sx: 5.6, sy: 0.9, sz: 5.0, prefab: platPref(gB) }, gB);
 
-        // Boy Right: Drawbridge -> Mover -> Crate & Plate Island -> Crumble -> Sweeper -> Lift -> High Lever (+ Blue Boulder Alcove) -> Crumble -> Mover -> Landing
-        P({ x:  6.0, y: y + 0.9, z: z - 8.2,  sx: 2.5, sy: 0.35, sz: 7.4, prefab: "drawbridge", linkId: `${id}_b1`, color: "pink" }, bB);
-        P({ x:  6.0, y: y + 1.5, z: z - 16.2, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 2.0, ay: 0, az: 0, speed: 1.9 } }, bB);
-        P({ x:  6.0, y: y + 2.0, z: z - 25.0, sx: 5.8, sy: 1.0,  sz: 7.6, prefab: platPref(bB) }, bB);
-        crates.push({ x: 7.4, y: y + 2.0, z: z - 25.2 });
-        plates.push({ x: 6.0, y: y + 2.0, z: z - 27.4, linkId: `${id}_g1`, color: "blue", msg: `S${s+1}: Crate Plate held — Girl's Gate opened!` });
-        BP(6.0, y + 2.0, z - 22.8, 2.2, 2.8, 0.0, bB);
-        P({ x:  6.0, y: y + 2.2, z: z - 33.5, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(bB), crumble: true }, bB);
-        P({ x:  6.0, y: y + 2.4, z: z - 41.5, sx: 5.2, sy: 1.0,  sz: 6.2, prefab: platPref(bB) }, bB);
-        BP(6.0, y + 2.4, z - 41.5, 2.0, 2.9, 1.4, bB);
-        P({ x:  6.0, y: y + 2.5, z: z - 49.5, sx: 4.1, sy: 0.42, sz: 4.3, prefab: "coop_lift", linkId: `${id}_lift`, liftY: 2.0, color: "pink" }, bB);
-        P({ x:  6.0, y: y + 4.5, z: z - 58.2, sx: 5.4, sy: 1.0,  sz: 6.2, prefab: platPref(bB) }, bB);
-        P({ x: 10.8, y: y + 4.5, z: z - 58.2, sx: 4.4, sy: 0.85, sz: 3.6, prefab: platPref(bB) }, bB);
-        barriers.push({ x: 8.4, y: y + 4.5, z: z - 58.2, sx: 0.9, sz: 2.8, role: "boy", color: "blue" });
-        levers.push({ x:  6.0, y: y + 4.5, z: z - 60.0, linkId: `${id}_b2`, color: "blue", msg: `S${s+1}: Boy extended Girl's Upper Drawbridge!` });
-        P({ x:  6.0, y: y + 4.5, z: z - 66.2, sx: 2.8, sy: 0.55, sz: 3.0, prefab: platPref(bB), crumble: true }, bB);
-        P({ x:  6.0, y: y + 4.6, z: z - 73.5, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.95, phase: 1.5 } }, bB);
-        P({ x:  6.0, y: y + 4.6, z: z - 80.2, sx: 2.8, sy: 0.55, sz: 3.0, prefab: platPref(bB), crumble: true }, bB);
+        // --- BOY (BX = +140) ---
+        P({ x: BX, y: y + 0.2, z: z - 8.2, sx: 3.4, sy: 0.35, sz: 8.2, prefab: "drawbridge", linkId: `${id}_b1`, color: "pink" }, bB);
+        addStairs(BX, y + 0.2, z - 11.4, 3, 0.60, -3.2, 5.2, 3.6, bB); // z -14.6, -17.8, -21.0 (y +0.8 -> +2.0)
+        P({ x: BX, y: y + 2.0, z: z - 25.0, sx: 8.2, sy: 1.1, sz: 6.0, prefab: platPref(bB) }, bB);
+        // Stepped Cliff Drop DOWN into Boy's Wide Sunken Valley (-5.5m drop!)
+        P({ x: BX, y: y - 0.6, z: z - 31.8, sx: 6.4, sy: 1.0, sz: 5.4, prefab: platPref(bB) }, bB);
+        P({ x: BX, y: y - 3.5, z: z - 41.2, sx: 11.8, sy: 1.2, sz: 11.6, prefab: platPref(bB) }, bB);
+        PR(bB, BX - 4.6, y - 3.5, z - 37.4, 0.9, 0); PR(bB, BX + 4.6, y - 3.5, z - 37.4, 0.9, 1);
+        // Boy smashes Blue Boulder -> pushes Rune Crate onto Plate (opens Girl's Valley Gate!)
+        barriers.push({ x: BX + 2.0, y: y - 3.5, z: z - 41.2, sx: 0.9, sz: 3.4, role: "boy", color: "blue" });
+        crates.push({ x: BX + 4.0, y: y - 3.5, z: z - 41.2 });
+        plates.push({ x: BX - 1.6, y: y - 3.5, z: z - 43.2, linkId: `${id}_g1`, color: "blue", msg: "S1: Boy weighted the Valley Plate — Girl's Gate opened!" });
+        BP(BX, y - 3.5, z - 38.2, 3.6, 2.5, 1.5, bB);
+        // Valley Bridge -> Co-op Lift rising +5.5m UP out of the Sunken Valley!
+        P({ x: BX, y: y - 3.5, z: z - 50.6, sx: 3.8, sy: 0.35, sz: 6.8, prefab: "wood_bridge" }, bB);
+        P({ x: BX, y: y - 3.5, z: z - 57.6, sx: 5.2, sy: 0.44, sz: 5.2, prefab: "coop_lift", linkId: `${id}_lift`, liftY: 5.5, color: "pink" }, bB);
+        // Upper Canyon Rim -> Blue Lever (Girl's Drawbridge) -> Switchback Mover -> Exit
+        P({ x: BX, y: y + 2.0, z: z - 66.0, sx: 8.6, sy: 1.1, sz: 7.4, prefab: platPref(bB) }, bB);
+        levers.push({ x: BX, y: y + 2.0, z: z - 68.0, linkId: `${id}_b2`, color: "blue", msg: "S1: Boy extended Girl's Upper Canyon Bridge!" });
+        BP(BX, y + 2.0, z - 64.4, 2.8, 2.6, 0.4, bB);
+        P({ x: BX - 3.8, y: y + 2.0, z: z - 74.6, sx: 4.0, sy: 0.40, sz: 4.0, prefab: "mover_platform", move: { ax: 2.0, ay: 0, az: 0, speed: 1.85 } }, bB);
+        P({ x: BX - 1.2, y: y + 2.0, z: z - 81.4, sx: 5.4, sy: 0.9, sz: 4.8, prefab: platPref(bB) }, bB);
 
-        ST(-6.0, y + 2.1, z - 7.0);  ST(-11.4, y + 2.6, z - 14.2); ST(6.0, y + 2.4, z - 8.2);
-        ST(6.0, y + 3.4, z - 25.0);  ST(-6.0, y + 3.9, z - 37.0);  ST(6.0, y + 5.9, z - 49.5);
-        ST(11.4, y + 5.9, z - 58.2); ST(-6.0, y + 5.6, z - 60.8);  ST(6.0, y + 6.0, z - 73.5);
+        ST(GX, y + 2.6, z - 12.0); ST(GX - 9.4, y + 6.0, z - 21.0); ST(GX, y - 2.0, z - 44.5);
+        ST(GX, y + 2.8, z - 56.4); ST(GX + 6.4, y + 3.5, z - 64.2); ST(BX, y + 1.8, z - 8.2);
+        ST(BX, y - 2.0, z - 41.2); ST(BX, y + 3.4, z - 57.6); ST(BX - 3.8, y + 3.4, z - 74.6);
 
-        z -= 86.0; y += 4.6;
-        addLandingPair(z, y, gB, bB);
+        z -= 88.0; y += 2.0;
+        addCourtyardPair(z, y);
 
       } else if (s === 1 || s === 7) {
         // ===================================================================
-        // ARCHETYPE B (Sectors 2 & 8): Pendulum Bounce Vault + Crumble Gauntlet + Timed Bridge
-        // Length: 88m, Climb: +4.8m
+        // ARCHETYPE 2 (Sectors 2 & 8): Two-Story Sky Fortress!
+        // Wide Lower Courtyard (y) WITH an OVERLAPPING 2nd-Story Rooftop Deck (y+5.4) directly above!
+        // Climb up -> solve rooftop puzzle -> drop DOWN off balcony -> pass lower gate -> drop to moat -> vertical elevator UP!
+        // Length: 90m, Net Δy: +3.0m, Local elevation span: 8.6m!
         // ===================================================================
-        // Boy leads first: Crumble -> Lever 1 -> Wood Bridge -> Bounce Pad (+4.0m!) -> High Crate Island -> Timed Switch -> Movers -> Landing
-        P({ x:  6.0, y: y + 0.6, z: z - 7.2,  sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(bB), crumble: true }, bB);
-        P({ x:  6.0, y: y + 1.0, z: z - 14.8, sx: 5.4, sy: 1.0,  sz: 5.8, prefab: platPref(bB) }, bB);
-        levers.push({ x: 6.0, y: y + 1.0, z: z - 16.4, linkId: `${id}_gbridge`, color: "blue", msg: `S${s+1}: Boy extended Girl's Drawbridge!` });
-        P({ x:  6.0, y: y + 1.2, z: z - 22.4, sx: 2.0, sy: 0.30, sz: 6.6, prefab: "wood_bridge" }, bB);
-        P({ x:  6.0, y: y + 1.4, z: z - 30.2, sx: 5.2, sy: 1.0,  sz: 6.0, prefab: platPref(bB) }, bB);
-        gates.push({ x: 6.0, y: y + 1.4, z: z - 29.0, sx: 4.8, linkId: `${id}_bgate`, color: "pink" });
-        bounces.push({ x: 6.0, y: y + 1.4, z: z - 31.8 });
-        P({ x:  6.0, y: y + 4.8, z: z - 40.5, sx: 5.8, sy: 1.0,  sz: 7.4, prefab: platPref(bB) }, bB);
-        crates.push({ x: 7.4, y: y + 4.8, z: z - 39.8 });
-        plates.push({ x: 6.0, y: y + 4.8, z: z - 42.6, linkId: `${id}_glift`, color: "blue", msg: `S${s+1}: Boy's Crate raised Girl's Lift!` });
-        BP(6.0, y + 4.8, z - 38.2, 2.2, 2.9, 1.0, bB);
-        P({ x:  6.0, y: y + 4.8, z: z - 49.0, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(bB), crumble: true }, bB);
-        P({ x:  6.0, y: y + 4.8, z: z - 56.5, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(bB), crumble: true }, bB);
-        P({ x:  6.0, y: y + 4.8, z: z - 64.5, sx: 5.4, sy: 1.0,  sz: 6.2, prefab: platPref(bB) }, bB);
-        timedSwitches.push({ x: 6.0, y: y + 4.8, z: z - 65.4, linkId: `${id}_tbridge`, duration: 12.0, color: "gold", msg: `S${s+1}: Timed Bridge extended for Girl (12s)!` });
-        BP(6.0, y + 4.8, z - 62.6, 2.1, 3.0, 2.1, bB);
-        P({ x:  6.0, y: y + 4.8, z: z - 73.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.0, phase: 0 } }, bB);
-        P({ x:  6.0, y: y + 4.8, z: z - 80.5, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(bB), crumble: true }, bB);
+        // --- GIRL (GX = -140) ---
+        // Ground Floor Courtyard (y) with closed Energy Gate at front exit (z - 21.2)
+        P({ x: GX, y: y, z: z - 15.0, sx: 11.4, sy: 1.1, sz: 13.6, prefab: platPref(gB) }, gB);
+        gates.push({ x: GX, y: y, z: z - 20.6, sx: 10.8, linkId: `${id}_ggate`, color: "blue" });
+        // Side Bounce Tower on West side (x = GX - 7.8) to climb UP onto Overlapping Rooftop Deck (y + 5.4)!
+        P({ x: GX - 7.8, y: y + 0.4, z: z - 13.6, sx: 4.6, sy: 1.0, sz: 5.0, prefab: platPref(gB) }, gB);
+        bounces.push({ x: GX - 7.8, y: y + 0.4, z: z - 13.6 });
+        // OVERLAPPING 2ND-STORY ROOFTOP DECK directly above Lower Courtyard (clearance 4.5m!)
+        P({ x: GX, y: y + 5.4, z: z - 15.0, sx: 9.6, sy: 0.9, sz: 9.4, prefab: platPref(gB) }, gB);
+        barriers.push({ x: GX + 1.8, y: y + 5.4, z: z - 15.0, sx: 0.9, sz: 3.4, role: "girl", color: "pink" });
+        levers.push({ x: GX + 3.6, y: y + 5.4, z: z - 15.0, linkId: `${id}_bgate`, color: "pink", msg: `S${s+1}: Girl flipped Rooftop Lever — Boy's Lower Gate opened!` });
+        // Drop DOWN off the rooftop back onto Ground Floor (y), walk through opened Gate -> step DOWN into Lower Moat (y - 2.4)!
+        P({ x: GX, y: y - 1.2, z: z - 27.6, sx: 6.2, sy: 1.0, sz: 5.2, prefab: platPref(gB) }, gB);
+        P({ x: GX, y: y - 2.4, z: z - 35.2, sx: 8.6, sy: 1.1, sz: 7.4, prefab: platPref(gB) }, gB);
+        BP(GX, y - 2.4, z - 35.2, 3.0, 2.7, 0.2, gB);
+        // Vertical Moving Elevator climbing UP from Moat (y - 2.4) to Upper Rampart (y + 2.4)!
+        P({ x: GX, y: y + 0.0, z: z - 43.4, sx: 4.2, sy: 0.42, sz: 4.2, prefab: "mover_platform", move: { ax: 0, ay: 2.3, az: 0, speed: 1.75 } }, gB);
+        P({ x: GX, y: y + 2.4, z: z - 51.6, sx: 8.6, sy: 1.1, sz: 7.4, prefab: platPref(gB) }, gB);
+        timedSwitches.push({ x: GX, y: y + 2.4, z: z - 52.8, linkId: `${id}_bbridge`, duration: 13.0, color: "gold", msg: `S${s+1}: Girl powered Boy's High Rampart Bridge (13s)!` });
+        // Timed Drawbridge + Bounce Vault UP to High Tower (y + 6.2) -> Stepped Roof Descent DOWN to y + 3.0!
+        P({ x: GX, y: y + 2.4, z: z - 60.6, sx: 3.4, sy: 0.35, sz: 8.2, prefab: "drawbridge", linkId: `${id}_gbridge`, color: "gold" }, gB);
+        P({ x: GX, y: y + 2.4, z: z - 68.4, sx: 6.4, sy: 1.0, sz: 5.6, prefab: platPref(gB) }, gB);
+        bounces.push({ x: GX, y: y + 2.4, z: z - 69.4 });
+        P({ x: GX, y: y + 6.2, z: z - 76.6, sx: 7.2, sy: 1.0, sz: 6.4, prefab: platPref(gB) }, gB);
+        P({ x: GX, y: y + 4.4, z: z - 83.2, sx: 5.8, sy: 0.9, sz: 4.6, prefab: platPref(gB) }, gB);
 
-        // Girl Left: Drawbridge -> Mover -> Sweeper Island (Pink Lever -> Boy Gate) -> Crumble -> Co-op Lift (+3.4m) -> High Island -> Mover -> Timed Drawbridge -> Landing
-        P({ x: -6.0, y: y + 0.9, z: z - 8.2,  sx: 2.5, sy: 0.35, sz: 7.4, prefab: "drawbridge", linkId: `${id}_gbridge`, color: "blue" }, gB);
-        P({ x: -6.0, y: y + 1.2, z: z - 16.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 2.0, ay: 0, az: 0, speed: 1.95 } }, gB);
-        P({ x: -6.0, y: y + 1.4, z: z - 25.0, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(gB) }, gB);
-        levers.push({ x: -6.0, y: y + 1.4, z: z - 26.8, linkId: `${id}_bgate`, color: "pink", msg: `S${s+1}: Girl opened Boy's Gate!` });
-        BP(-6.0, y + 1.4, z - 23.2, 2.1, 2.8, 0.3, gB);
-        P({ x: -6.0, y: y + 1.4, z: z - 33.2, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(gB), crumble: true }, gB);
-        P({ x: -6.0, y: y + 1.4, z: z - 41.2, sx: 4.1, sy: 0.42, sz: 4.3, prefab: "coop_lift", linkId: `${id}_glift`, liftY: 3.4, color: "blue" }, gB);
-        P({ x: -6.0, y: y + 4.8, z: z - 50.0, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(gB) }, gB);
-        P({ x: -10.8,y: y + 4.8, z: z - 50.0, sx: 4.4, sy: 0.85, sz: 3.6, prefab: platPref(gB) }, gB);
-        barriers.push({ x: -8.4, y: y + 4.8, z: z - 50.0, sx: 0.9, sz: 2.8, role: "girl", color: "pink" });
-        P({ x: -6.0, y: y + 4.8, z: z - 58.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.0, phase: 3.14 } }, gB);
-        P({ x: -6.0, y: y + 4.8, z: z - 66.8, sx: 5.0, sy: 1.0,  sz: 5.6, prefab: platPref(gB) }, gB);
-        P({ x: -6.0, y: y + 4.8, z: z - 76.2, sx: 2.6, sy: 0.35, sz: 9.8, prefab: "drawbridge", linkId: `${id}_tbridge`, color: "gold" }, gB);
+        // --- BOY (BX = +140) ---
+        // Ground Floor Courtyard (y) with closed Energy Gate at front exit (z - 20.6)
+        P({ x: BX, y: y, z: z - 15.0, sx: 11.4, sy: 1.1, sz: 13.6, prefab: platPref(bB) }, bB);
+        gates.push({ x: BX, y: y, z: z - 20.6, sx: 10.8, linkId: `${id}_bgate`, color: "pink" });
+        // Side Bounce Tower on East side (x = BX + 7.8) to climb UP onto Overlapping Rooftop Deck (y + 5.4)!
+        P({ x: BX + 7.8, y: y + 0.4, z: z - 13.6, sx: 4.6, sy: 1.0, sz: 5.0, prefab: platPref(bB) }, bB);
+        bounces.push({ x: BX + 7.8, y: y + 0.4, z: z - 13.6 });
+        // OVERLAPPING 2ND-STORY ROOFTOP DECK directly above Boy's Courtyard (Crate + Boulder + Plate!)
+        P({ x: BX, y: y + 5.4, z: z - 15.0, sx: 10.0, sy: 0.9, sz: 9.6, prefab: platPref(bB) }, bB);
+        barriers.push({ x: BX - 1.6, y: y + 5.4, z: z - 15.0, sx: 0.9, sz: 3.4, role: "boy", color: "blue" });
+        crates.push({ x: BX - 3.4, y: y + 5.4, z: z - 15.0 });
+        plates.push({ x: BX + 2.2, y: y + 5.4, z: z - 16.6, linkId: `${id}_ggate`, color: "blue", msg: `S${s+1}: Boy's Rooftop Crate opened Girl's Courtyard Gate!` });
+        // Drop DOWN to ground floor, pass Gate -> step DOWN into Lower Moat (y - 2.4)!
+        P({ x: BX, y: y - 1.2, z: z - 27.6, sx: 6.2, sy: 1.0, sz: 5.2, prefab: platPref(bB) }, bB);
+        P({ x: BX, y: y - 2.4, z: z - 35.2, sx: 8.6, sy: 1.1, sz: 7.4, prefab: platPref(bB) }, bB);
+        BP(BX, y - 2.4, z - 35.2, 3.0, 2.7, 1.8, bB);
+        // Vertical Moving Elevator UP to Upper Rampart (y + 2.4)
+        P({ x: BX, y: y + 0.0, z: z - 43.4, sx: 4.2, sy: 0.42, sz: 4.2, prefab: "mover_platform", move: { ax: 0, ay: 2.3, az: 0, speed: 1.75, phase: 1.5 } }, bB);
+        P({ x: BX, y: y + 2.4, z: z - 51.6, sx: 8.6, sy: 1.1, sz: 7.4, prefab: platPref(bB) }, bB);
+        timedSwitches.push({ x: BX, y: y + 2.4, z: z - 52.8, linkId: `${id}_gbridge`, duration: 13.0, color: "gold", msg: `S${s+1}: Boy powered Girl's High Rampart Bridge (13s)!` });
+        // Timed Drawbridge + Bounce Vault UP to High Tower (y + 6.2) -> Stepped Roof Descent DOWN!
+        P({ x: BX, y: y + 2.4, z: z - 60.6, sx: 3.4, sy: 0.35, sz: 8.2, prefab: "drawbridge", linkId: `${id}_bbridge`, color: "gold" }, bB);
+        P({ x: BX, y: y + 2.4, z: z - 68.4, sx: 6.4, sy: 1.0, sz: 5.6, prefab: platPref(bB) }, bB);
+        bounces.push({ x: BX, y: y + 2.4, z: z - 69.4 });
+        P({ x: BX, y: y + 6.2, z: z - 76.6, sx: 7.2, sy: 1.0, sz: 6.4, prefab: platPref(bB) }, bB);
+        P({ x: BX, y: y + 4.4, z: z - 83.2, sx: 5.8, sy: 0.9, sz: 4.6, prefab: platPref(bB) }, bB);
 
-        ST(6.0, y + 2.0, z - 7.2);   ST(-6.0, y + 2.3, z - 8.2);  ST(6.0, y + 4.8, z - 35.8);
-        ST(6.0, y + 6.2, z - 40.5);  ST(-6.0, y + 6.2, z - 41.2); ST(-11.4, y + 6.2, z - 50.0);
-        ST(6.0, y + 6.2, z - 56.5);  ST(-6.0, y + 6.2, z - 75.5); ST(6.0, y + 6.2, z - 73.5);
+        ST(GX, y + 6.8, z - 15.0); ST(BX, y + 6.8, z - 15.0); ST(GX, y - 0.9, z - 35.2);
+        ST(BX, y - 0.9, z - 35.2); ST(GX, y + 3.8, z - 60.6); ST(BX, y + 3.8, z - 60.6);
+        ST(GX, y + 7.6, z - 76.6); ST(BX, y + 7.6, z - 76.6);
 
-        z -= 88.0; y += 4.8;
-        addLandingPair(z, y, gB, bB);
+        z -= 90.0; y += 3.0;
+        addCourtyardPair(z, y);
 
-      } else if (isHub) {
+      } else if (s === 2 || s === 5 || s === 8) {
         // ===================================================================
-        // ARCHETYPE C (Sectors 3, 6 & 9): SHARED CONVERGENCE SANCTUARY HUB!
-        // Red String weaves together! Heart Refill + Checkpoint!
-        // Hub 1 (S3): Boulder+Crate -> Twin Wind Fans
-        // Hub 2 (S6): Dual Crates behind Pink Crystal & Blue Boulder -> Dual Bridges
-        // Hub 3 (S9): BIOMES CONVERGE into endBiome! Crate -> Twin Warp Portals!
-        // Length: 90m, Climb: +6.0m
+        // ARCHETYPE 3 (Sectors 3, 6 & 9): Deep Basin Plunge & Wind-Fan Ascent!
+        // MILESTONE CHECKPOINT + +1 HEART REFILL!
+        // Plunge -6.5m DOWN into a 12x12m Deep Basin -> Dual Crate/Barrier puzzle -> Wind Fan rockets +9.5m UP to Upper Rim!
+        // Length: 90m, Net Δy: +2.5m, Local elevation span: 10.5m!
         // ===================================================================
-        const hubB = s === 8 ? cfg.endBiome : (s === 2 ? cfg.girlBiome : cfg.boyBiome);
-        const hubZ = z - 14.0;
-        const hubY = y + 0.6;
-        // Approach bridges into Shared Hub Plaza
-        P({ x: -4.8, y: y + 0.3, z: z - 6.6, sx: 2.6, sy: 0.35, sz: 6.4, prefab: "wood_bridge" }, gB);
-        P({ x:  4.8, y: y + 0.3, z: z - 6.6, sx: 2.6, sy: 0.35, sz: 6.4, prefab: "wood_bridge" }, bB);
-        // Shared Hub Plaza (split visual props on S3/S6; unified endBiome on S9!)
-        P({ x:  0.0, y: hubY, z: hubZ, sx: 13.4, sy: 1.2, sz: 9.6, prefab: platPref(hubB) }, hubB);
-        sharedZones.push([hubZ - 5.6, hubZ + 5.6]);
-        PR(s === 8 ? cfg.endBiome : cfg.girlBiome, -5.6, hubY, hubZ + 3.4, 1.0, 0);
-        PR(s === 8 ? cfg.endBiome : cfg.boyBiome,   5.6, hubY, hubZ + 3.4, 1.0, 1);
-        BP(0.0, hubY, hubZ + 2.4, 4.2, 2.7, s, hubB);
+        // Milestone Sanctuary Courtyard (saves checkpoint & refills +1 ♥ in each unseen realm!)
+        const hubZ = z - 9.5;
+        P({ x: GX, y: y, z: hubZ, sx: 10.4, sy: 1.1, sz: 8.6, prefab: platPref(gB) }, gB);
+        P({ x: BX, y: y, z: hubZ, sx: 10.4, sy: 1.1, sz: 8.6, prefab: platPref(bB) }, bB);
+        milestoneZones.push({ idx: milestoneZones.length, zMin: hubZ - 4.4, zMax: hubZ + 4.4, title: `Sanctuary Milestone ${milestoneZones.length + 1}` });
+        PR(gB, GX - 4.2, y, hubZ + 3.0, 1.0, 0); PR(bB, BX + 4.2, y, hubZ + 3.0, 1.0, 1);
 
-        const upY = hubY + 4.6;
-        const upZ = hubZ - 11.0;
+        // 3-Tier Dramatic Cliff Plunge DOWN (-6.5m!) into Huge 12x12m Deep Basin!
+        P({ x: GX, y: y - 2.0, z: z - 18.2, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(gB) }, gB);
+        P({ x: GX, y: y - 4.2, z: z - 25.0, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(gB) }, gB);
+        P({ x: GX, y: y - 6.5, z: z - 35.5, sx: 12.0, sy: 1.2, sz: 12.2, prefab: platPref(gB) }, gB);
 
-        if (s === 2) {
-          // HUB 1: Boy smashes Cracked Boulder -> Push Crate onto Center Gold Plate -> Twin Wind Fans!
-          barriers.push({ x: 3.0, y: hubY, z: hubZ - 0.6, sx: 0.9, sz: 3.0, role: "boy", color: "blue" });
-          crates.push({ x: 4.8, y: hubY, z: hubZ - 0.6 });
-          plates.push({ x: 0.0, y: hubY, z: hubZ - 0.6, linkId: `${id}_fans`, color: "gold", msg: "Convergence Hub I Powered — Twin Wind Fans Active!" });
-          fans.push({ x: -4.4, y: hubY, z: hubZ - 3.2, vx: -2.1, vy: 19.8, vz: -10.3, linkId: `${id}_fans`, color: "pink" });
-          fans.push({ x:  4.4, y: hubY, z: hubZ - 3.2, vx:  2.1, vy: 19.8, vz: -10.3, linkId: `${id}_fans`, color: "blue" });
-          P({ x: -6.0, y: upY, z: upZ, sx: 5.6, sy: 1.0, sz: 6.2, prefab: platPref(gB) }, gB);
-          P({ x:  6.0, y: upY, z: upZ, sx: 5.6, sy: 1.0, sz: 6.2, prefab: platPref(bB) }, bB);
-          ST(-5.2, upY + 0.5, hubZ - 7.0); ST(5.2, upY + 0.5, hubZ - 7.0);
-        } else if (s === 5) {
-          // HUB 2: Dual Crates (behind Pink Crystal + Blue Boulder) -> Dual Plates -> Twin Drawbridges + Lifts!
-          barriers.push({ x: -3.1, y: hubY, z: hubZ - 0.5, sx: 0.9, sz: 3.0, role: "girl", color: "pink" });
-          barriers.push({ x:  3.1, y: hubY, z: hubZ - 0.5, sx: 0.9, sz: 3.0, role: "boy",  color: "blue" });
-          crates.push({ x: -4.8, y: hubY, z: hubZ - 0.5 });
-          crates.push({ x:  4.8, y: hubY, z: hubZ - 0.5 });
-          plates.push({ x: -2.0, y: hubY, z: hubZ - 2.8, linkId: `${id}_hl`, color: "pink", msg: "West Hub Lock Active — Girl's Bridge Extended!" });
-          plates.push({ x:  2.0, y: hubY, z: hubZ - 2.8, linkId: `${id}_hr`, color: "blue", msg: "East Hub Lock Active — Boy's Bridge Extended!" });
-          P({ x: -6.0, y: hubY + 0.4, z: hubZ - 8.8, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_hl`, color: "pink" }, gB);
-          P({ x:  6.0, y: hubY + 0.4, z: hubZ - 8.8, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_hr`, color: "blue" }, bB);
-          // Always-on Twin Wind Fans right after the bridges lift both up to upY!
-          P({ x: -6.0, y: hubY + 0.6, z: hubZ - 16.0, sx: 5.2, sy: 1.0, sz: 5.4, prefab: platPref(gB) }, gB);
-          P({ x:  6.0, y: hubY + 0.6, z: hubZ - 16.0, sx: 5.2, sy: 1.0, sz: 5.4, prefab: platPref(bB) }, bB);
-          fans.push({ x: -6.0, y: hubY + 0.6, z: hubZ - 17.5, vx: 0, vy: 19.6, vz: -10.8, color: "pink" });
-          fans.push({ x:  6.0, y: hubY + 0.6, z: hubZ - 17.5, vx: 0, vy: 19.6, vz: -10.8, color: "blue" });
-          P({ x: -6.0, y: upY, z: hubZ - 26.0, sx: 5.6, sy: 1.0, sz: 6.4, prefab: platPref(gB) }, gB);
-          P({ x:  6.0, y: upY, z: hubZ - 26.0, sx: 5.6, sy: 1.0, sz: 6.4, prefab: platPref(bB) }, bB);
-          ST(-6.0, hubY + 2.0, hubZ - 8.8); ST(6.0, hubY + 2.0, hubZ - 8.8);
-        } else {
-          // HUB 3 (Sector 9): BIOMES UNITE into endBiome! Free Crate -> Core Plate -> Twin Warp Portals!
-          barriers.push({ x: -3.1, y: hubY, z: hubZ - 0.4, sx: 0.9, sz: 3.0, role: "girl", color: "pink" });
-          crates.push({ x: -4.8, y: hubY, z: hubZ - 0.4 });
-          plates.push({ x: 0.0, y: hubY, z: hubZ - 0.6, linkId: `${id}_portals`, color: "gold", msg: `✨ Biomes Converged! Twin ${BIOME_THEMES[cfg.endBiome].name} Portals Lit!` });
-          P({ x: -6.0, y: upY, z: upZ, sx: 5.6, sy: 1.0, sz: 6.4, prefab: platPref(cfg.endBiome) }, cfg.endBiome);
-          P({ x:  6.0, y: upY, z: upZ, sx: 5.6, sy: 1.0, sz: 6.4, prefab: platPref(cfg.endBiome) }, cfg.endBiome);
-          portals.push({ a: [-4.6, hubY, hubZ - 3.2], b: [-6.0, upY, upZ + 1.4], color: "pink", linkId: `${id}_portals`, msg: `Warped to Converged ${BIOME_THEMES[cfg.endBiome].name} Realm!` });
-          portals.push({ a: [ 4.6, hubY, hubZ - 3.2], b: [ 6.0, upY, upZ + 1.4], color: "blue", linkId: `${id}_portals`, msg: `Warped to Converged ${BIOME_THEMES[cfg.endBiome].name} Realm!` });
-          ST(-4.6, hubY + 1.8, hubZ - 0.4); ST(4.4, hubY + 1.6, hubZ - 0.4);
+        P({ x: BX, y: y - 2.0, z: z - 18.2, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(bB) }, bB);
+        P({ x: BX, y: y - 4.2, z: z - 25.0, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(bB) }, bB);
+        P({ x: BX, y: y - 6.5, z: z - 35.5, sx: 12.0, sy: 1.2, sz: 12.2, prefab: platPref(bB) }, bB);
+
+        // Deep Basin Dual Crate & Barrier Puzzle -> Powers Partner's Basin Wind Fan!
+        barriers.push({ x: GX - 2.2, y: y - 6.5, z: z - 34.5, sx: 0.9, sz: 3.4, role: "girl", color: "pink" });
+        crates.push({ x: GX - 4.2, y: y - 6.5, z: z - 34.5 });
+        plates.push({ x: GX + 2.2, y: y - 6.5, z: z - 36.2, linkId: `${id}_bfan`, color: "pink", msg: `S${s+1}: Girl weighted Basin Plate — Boy's Canyon Wind Fan active!` });
+        BP(GX, y - 6.5, z - 32.0, 3.8, 2.6, 0.0, gB);
+
+        barriers.push({ x: BX + 2.2, y: y - 6.5, z: z - 34.5, sx: 0.9, sz: 3.4, role: "boy", color: "blue" });
+        crates.push({ x: BX + 4.2, y: y - 6.5, z: z - 34.5 });
+        plates.push({ x: BX - 2.2, y: y - 6.5, z: z - 36.2, linkId: `${id}_gfan`, color: "blue", msg: `S${s+1}: Boy weighted Basin Plate — Girl's Canyon Wind Fan active!` });
+        BP(BX, y - 6.5, z - 32.0, 3.8, 2.6, 1.5, bB);
+
+        // HIGH-POWERED BASIN WIND FANS: Rocket +9.5m UP out of the deep basin onto Upper Rim Overlook (z - 50.8, y + 3.0)!
+        fans.push({ x: GX, y: y - 6.5, z: z - 39.8, vx: 0, vy: 25.4, vz: -9.9, lockTime: 1.12, linkId: `${id}_gfan`, color: "blue" });
+        fans.push({ x: BX, y: y - 6.5, z: z - 39.8, vx: 0, vy: 25.4, vz: -9.9, lockTime: 1.12, linkId: `${id}_bfan`, color: "pink" });
+
+        // Upper Rim Overlook (+9.5m above the basin floor!)
+        P({ x: GX, y: y + 3.0, z: z - 50.8, sx: 10.2, sy: 1.1, sz: 9.2, prefab: platPref(gB) }, gB);
+        P({ x: BX, y: y + 3.0, z: z - 50.8, sx: 10.2, sy: 1.1, sz: 9.2, prefab: platPref(bB) }, bB);
+
+        // Alternating Toggle Bridge + Bonus Elevated Sky-Nest (+3.8m UP via Portal!)
+        P({ x: GX, y: y + 3.2, z: z - 60.4, sx: 3.2, sy: 0.35, sz: 8.2, prefab: "drawbridge", linkId: `${id}_alt`, invertLink: true, color: "pink" }, gB);
+        P({ x: BX, y: y + 3.2, z: z - 60.4, sx: 3.2, sy: 0.35, sz: 8.2, prefab: "drawbridge", linkId: `${id}_alt`, color: "pink" }, bB);
+        P({ x: GX, y: y + 3.4, z: z - 69.2, sx: 8.6, sy: 1.1, sz: 7.4, prefab: platPref(gB) }, gB);
+        P({ x: BX, y: y + 3.4, z: z - 69.2, sx: 8.6, sy: 1.1, sz: 7.4, prefab: platPref(bB) }, bB);
+        levers.push({ x: GX, y: y + 3.4, z: z - 71.0, linkId: `${id}_alt`, color: "pink", toggle: true, msg: `S${s+1}: Toggle Lever flipped — Boy's Upper Bridge extended!` });
+        timedSwitches.push({ x: BX, y: y + 3.4, z: z - 68.0, linkId: `${id}_nest`, duration: 13.0, color: "gold", msg: `S${s+1}: Bonus Sky-Nest Portal opened (13s)!` });
+        // Girl's Bonus Elevated Sky-Nest (+3.8m higher, drops right back down to Upper Rim!)
+        P({ x: GX - 8.2, y: y + 7.2, z: z - 69.2, sx: 5.4, sy: 0.9, sz: 5.4, prefab: platPref(gB) }, gB);
+        portals.push({ a: [GX - 3.0, y + 3.4, z - 69.2], b: [GX - 8.2, y + 7.2, z - 69.2], color: "gold", linkId: `${id}_nest`, msg: "Warped to the Elevated Sky-Nest!" });
+        // Stepped Terrace Descent into Sector Exit Courtyard (y + 3.4 -> y + 2.5)
+        P({ x: GX, y: y + 3.0, z: z - 77.4, sx: 4.4, sy: 0.42, sz: 4.4, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.9 } }, gB);
+        P({ x: BX, y: y + 3.0, z: z - 77.4, sx: 4.4, sy: 0.42, sz: 4.4, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.9, phase: 3.14 } }, bB);
+        P({ x: GX, y: y + 2.7, z: z - 83.4, sx: 5.6, sy: 0.9, sz: 4.4, prefab: platPref(gB) }, gB);
+        P({ x: BX, y: y + 2.7, z: z - 83.4, sx: 5.6, sy: 0.9, sz: 4.4, prefab: platPref(bB) }, bB);
+
+        ST(GX, y - 5.0, z - 35.5); ST(BX, y - 5.0, z - 35.5); ST(GX, y + 4.0, z - 45.2);
+        ST(BX, y + 4.0, z - 45.2); ST(GX - 8.2, y + 8.6, z - 69.2); ST(GX - 6.8, y + 8.6, z - 69.2);
+        ST(GX, y + 4.4, z - 77.4); ST(BX, y + 4.4, z - 77.4);
+
+        z -= 90.0; y += 2.5;
+        addCourtyardPair(z, y);
+
+      } else if (s === 3 || s === 9) {
+        // ===================================================================
+        // ARCHETYPE 4 (Sectors 4 & 10): Descending Lift Vault & Sky Spire!
+        // NET DOWNHILL SECTOR (Δy = -1.5m)!
+        // Descending Co-op Lift (-5.5m DOWN) -> Paired Warp Portal (+11.0m UP to Sky Spire!) -> 4-Tier Mountain Descent DOWN!
+        // Length: 90m, Net Δy: -1.5m, Local elevation span: 11.0m!
+        // ===================================================================
+        // Vault Rim Courtyards
+        P({ x: GX, y: y, z: z - 10.2, sx: 9.0, sy: 1.1, sz: 7.4, prefab: platPref(gB) }, gB);
+        P({ x: BX, y: y, z: z - 10.2, sx: 9.0, sy: 1.1, sz: 7.4, prefab: platPref(bB) }, bB);
+
+        // --- BOY descends stepped vault cliffs DOWN (-5.5m) -> flips Lever lowering Girl's Descending Lift! ---
+        P({ x: BX, y: y - 2.4, z: z - 18.2, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(bB) }, bB);
+        P({ x: BX, y: y - 5.5, z: z - 28.5, sx: 11.0, sy: 1.2, sz: 11.2, prefab: platPref(bB) }, bB);
+        levers.push({ x: BX + 2.6, y: y - 5.5, z: z - 27.6, linkId: `${id}_glift`, color: "blue", msg: `S${s+1}: Boy lowered Girl's Descending Vault Lift (-5.5m)!` });
+        BP(BX, y - 5.5, z - 25.4, 3.6, 2.7, 0.5, bB);
+        // Boy's Sky Spire Warp Portal (+11.0m UP to y + 5.5, powered by Girl in her Sunken Vault!)
+        portals.push({ a: [BX, y - 5.5, z - 31.8], b: [BX, y + 5.5, z - 46.8], color: "pink", linkId: `${id}_bport`, msg: `S${s+1}: Boy warped +11m UP to the Sky Spire!` });
+
+        // --- GIRL rides Descending Co-op Lift (liftY = -5.5!) DOWN into her Sunken Vault! ---
+        P({ x: GX, y: y, z: z - 18.2, sx: 5.2, sy: 0.44, sz: 5.2, prefab: "coop_lift", linkId: `${id}_glift`, liftY: -5.5, color: "blue" }, gB);
+        P({ x: GX, y: y - 5.5, z: z - 28.5, sx: 11.0, sy: 1.2, sz: 11.2, prefab: platPref(gB) }, gB);
+        barriers.push({ x: GX - 1.8, y: y - 5.5, z: z - 28.5, sx: 0.9, sz: 3.4, role: "girl", color: "pink" });
+        levers.push({ x: GX - 3.8, y: y - 5.5, z: z - 28.5, linkId: `${id}_bport`, color: "pink", msg: `S${s+1}: Girl powered Boy's Sky Spire Portal!` });
+        BP(GX, y - 5.5, z - 25.4, 3.6, 2.7, 2.0, gB);
+        // Girl's Sky Spire Warp Portal (+11.0m UP to y + 5.5, powered by Boy's Crate-Plate on the Spire!)
+        portals.push({ a: [GX, y - 5.5, z - 31.8], b: [GX, y + 5.5, z - 46.8], color: "blue", linkId: `${id}_gport`, msg: `S${s+1}: Girl warped +11m UP to the Sky Spire!` });
+
+        // --- SKY SPIRE PEAKS (+11.0m above the Sunken Vaults!) ---
+        P({ x: BX, y: y + 5.5, z: z - 49.0, sx: 10.8, sy: 1.1, sz: 10.0, prefab: platPref(bB) }, bB);
+        barriers.push({ x: BX + 2.0, y: y + 5.5, z: z - 49.5, sx: 0.9, sz: 3.4, role: "boy", color: "blue" });
+        crates.push({ x: BX + 3.8, y: y + 5.5, z: z - 49.5 });
+        plates.push({ x: BX - 2.0, y: y + 5.5, z: z - 51.2, linkId: `${id}_gport`, color: "blue", msg: `S${s+1}: Boy weighted Spire Plate — Girl's Warp Portal active!` });
+
+        P({ x: GX, y: y + 5.5, z: z - 49.0, sx: 10.4, sy: 1.1, sz: 10.0, prefab: platPref(gB) }, gB);
+        timedSwitches.push({ x: GX, y: y + 5.5, z: z - 51.6, linkId: `${id}_bdesc`, duration: 13.0, color: "gold", msg: `S${s+1}: Girl extended Boy's Cliff Descent Bridge (13s)!` });
+
+        // --- 4-TIER MOUNTAIN DESCENT DOWN (y + 5.5 -> y + 3.6 -> y + 1.6 -> y - 0.2 -> y - 1.5!) ---
+        P({ x: GX, y: y + 3.6, z: z - 59.0, sx: 6.4, sy: 1.0, sz: 5.6, prefab: platPref(gB) }, gB);
+        P({ x: GX + 4.4, y: y + 1.6, z: z - 66.8, sx: 5.8, sy: 1.0, sz: 5.4, prefab: platPref(gB) }, gB);
+        P({ x: GX + 2.2, y: y - 0.2, z: z - 74.6, sx: 4.2, sy: 0.40, sz: 4.2, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.95 } }, gB);
+        P({ x: GX, y: y - 1.2, z: z - 82.4, sx: 5.6, sy: 0.9, sz: 5.0, prefab: platPref(gB) }, gB);
+
+        P({ x: BX, y: y + 4.5, z: z - 58.6, sx: 3.4, sy: 0.35, sz: 8.2, prefab: "drawbridge", linkId: `${id}_bdesc`, color: "gold" }, bB);
+        P({ x: BX, y: y + 2.6, z: z - 66.8, sx: 6.4, sy: 1.0, sz: 5.6, prefab: platPref(bB) }, bB);
+        P({ x: BX - 4.0, y: y + 0.6, z: z - 74.6, sx: 5.8, sy: 1.0, sz: 5.4, prefab: platPref(bB) }, bB);
+        P({ x: BX - 1.4, y: y - 0.8, z: z - 82.4, sx: 5.6, sy: 0.9, sz: 5.0, prefab: platPref(bB) }, bB);
+
+        ST(GX, y - 4.0, z - 28.5); ST(BX, y - 4.0, z - 28.5); ST(GX, y + 7.0, z - 49.0);
+        ST(BX, y + 7.0, z - 49.0); ST(GX + 4.4, y + 3.0, z - 66.8); ST(BX, y + 4.0, z - 66.8);
+        ST(GX + 2.2, y + 1.2, z - 74.6); ST(BX - 4.0, y + 2.0, z - 74.6);
+
+        z -= 90.0; y -= 1.5;
+        addCourtyardPair(z, y);
+
+      } else if (s === 4 || s === 6 || s === 10) {
+        // ===================================================================
+        // ARCHETYPE 5 (Sectors 5, 7 & 11): Switchback Mountain & Canyon Loop!
+        // Lateral zigzag mountain climb UP (+7.0m!) -> Peak co-op puzzle -> Canyon plunge DOWN (-7.5m!) -> Wind Fan UP (+3.0m)!
+        // At the end of Sector 11 (s === 10): GRAND CONVERGENCE PORTALS into Sector 12 (x = 0, endBiome)!
+        // Length: 90m, Net Δy: +2.5m, Local elevation span: 7.5m!
+        // ===================================================================
+        // --- SWITCHBACK MOUNTAIN CLIMB (y -> y + 7.0m via lateral terraces + stairs + bounce!) ---
+        // Girl zigzags West -> East -> Peak
+        P({ x: GX - 5.2, y: y + 1.2, z: z - 8.0,  sx: 6.4, sy: 1.0, sz: 5.6, prefab: platPref(gB) }, gB);
+        addStairs(GX - 5.2, y + 1.2, z - 10.6, 3, 0.60, -3.1, 5.0, 3.4, gB); // y +1.8 -> +3.0 at z -19.9
+        P({ x: GX + 1.6, y: y + 3.4, z: z - 23.6, sx: 7.4, sy: 1.0, sz: 5.8, prefab: platPref(gB) }, gB);
+        bounces.push({ x: GX + 3.4, y: y + 3.4, z: z - 24.4 });
+        P({ x: GX, y: y + 7.0, z: z - 33.0, sx: 10.0, sy: 1.1, sz: 9.2, prefab: platPref(gB) }, gB);
+        barriers.push({ x: GX - 1.8, y: y + 7.0, z: z - 33.4, sx: 0.9, sz: 3.4, role: "girl", color: "pink" });
+        levers.push({ x: GX - 3.8, y: y + 7.0, z: z - 33.4, linkId: `${id}_bfan`, color: "pink", msg: `S${s+1}: Girl powered Boy's Canyon Wind Fan!` });
+        BP(GX, y + 7.0, z - 30.6, 3.4, 2.8, 0.4, gB);
+
+        // Boy zigzags East -> West -> Peak
+        P({ x: BX + 5.2, y: y + 1.2, z: z - 8.0,  sx: 6.4, sy: 1.0, sz: 5.6, prefab: platPref(bB) }, bB);
+        addStairs(BX + 5.2, y + 1.2, z - 10.6, 3, 0.60, -3.1, 5.0, 3.4, bB); // y +1.8 -> +3.0 at z -19.9
+        P({ x: BX - 1.6, y: y + 3.4, z: z - 23.6, sx: 7.4, sy: 1.0, sz: 5.8, prefab: platPref(bB) }, bB);
+        bounces.push({ x: BX - 3.4, y: y + 3.4, z: z - 24.4 });
+        P({ x: BX, y: y + 7.0, z: z - 33.0, sx: 10.0, sy: 1.1, sz: 9.2, prefab: platPref(bB) }, bB);
+        barriers.push({ x: BX + 1.8, y: y + 7.0, z: z - 33.4, sx: 0.9, sz: 3.4, role: "boy", color: "blue" });
+        levers.push({ x: BX + 3.8, y: y + 7.0, z: z - 33.4, linkId: `${id}_gfan`, color: "blue", msg: `S${s+1}: Boy powered Girl's Canyon Wind Fan!` });
+        BP(BX, y + 7.0, z - 30.6, 3.4, 2.8, 2.0, bB);
+
+        // --- DRAMATIC CANYON PLUNGE DOWN (y + 7.0 -> y + 4.4 -> y + 1.8 -> y - 0.5!) ---
+        P({ x: GX - 3.2, y: y + 4.4, z: z - 42.6, sx: 6.2, sy: 1.0, sz: 5.6, prefab: platPref(gB) }, gB);
+        P({ x: GX + 2.4, y: y + 1.8, z: z - 50.6, sx: 6.2, sy: 1.0, sz: 5.6, prefab: platPref(gB) }, gB);
+        P({ x: GX,       y: y - 0.5, z: z - 61.2, sx: 10.6, sy: 1.2, sz: 10.4, prefab: platPref(gB) }, gB);
+        BP(GX, y - 0.5, z - 59.0, 3.4, 2.8, 1.0, gB);
+        fans.push({ x: GX, y: y - 0.5, z: z - 65.0, vx: 0, vy: 18.8, vz: -10.9, lockTime: 1.06, linkId: `${id}_gfan`, color: "blue" });
+        P({ x: GX, y: y + 2.5, z: z - 76.5, sx: 8.8, sy: 1.1, sz: 7.8, prefab: platPref(gB) }, gB);
+        P({ x: GX, y: y + 2.5, z: z - 83.6, sx: 5.2, sy: 0.9, sz: 4.4, prefab: platPref(gB) }, gB);
+
+        P({ x: BX + 3.2, y: y + 4.4, z: z - 42.6, sx: 6.2, sy: 1.0, sz: 5.6, prefab: platPref(bB) }, bB);
+        P({ x: BX - 2.4, y: y + 1.8, z: z - 50.6, sx: 6.2, sy: 1.0, sz: 5.6, prefab: platPref(bB) }, bB);
+        P({ x: BX,       y: y - 0.5, z: z - 61.2, sx: 10.6, sy: 1.2, sz: 10.4, prefab: platPref(bB) }, bB);
+        BP(BX, y - 0.5, z - 59.0, 3.4, 2.8, 2.6, bB);
+        fans.push({ x: BX, y: y - 0.5, z: z - 65.0, vx: 0, vy: 18.8, vz: -10.9, lockTime: 1.06, linkId: `${id}_bfan`, color: "pink" });
+        P({ x: BX, y: y + 2.5, z: z - 76.5, sx: 8.8, sy: 1.1, sz: 7.8, prefab: platPref(bB) }, bB);
+        P({ x: BX, y: y + 2.5, z: z - 83.6, sx: 5.2, sy: 0.9, sz: 4.4, prefab: platPref(bB) }, bB);
+
+        ST(GX - 5.2, y + 3.4, z - 16.8); ST(BX + 5.2, y + 3.4, z - 16.8); ST(GX, y + 8.4, z - 33.0);
+        ST(BX, y + 8.4, z - 33.0); ST(GX - 3.2, y + 5.8, z - 42.6); ST(BX + 3.2, y + 5.8, z - 42.6);
+        ST(GX, y + 1.0, z - 61.2); ST(BX, y + 1.0, z - 61.2); ST(GX, y + 4.4, z - 76.5); ST(BX, y + 4.4, z - 76.5);
+
+        z -= 90.0; y += 2.5;
+        addCourtyardPair(z, y);
+
+        if (s === 10) {
+          // GRAND CONVERGENCE PORTALS: Warp BOTH characters out of their unseen realms into Sector 12 (x = 0, endBiome)!
+          const convZ = z - 12.0;
+          portals.push({
+            a: [GX, y, z - 1.8], b: [-5.5, y, convZ + 2.0],
+            color: "gold", oneWay: true,
+            msg: `✨ Girl entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
+          });
+          portals.push({
+            a: [BX, y, z - 1.8], b: [ 5.5, y, convZ + 2.0],
+            color: "gold", oneWay: true,
+            msg: `✨ Boy entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
+          });
         }
-
-        // Upper Sanctuary Continuation (from zA down to z - 90)
-        const zA = (s === 5) ? (hubZ - 26.0) : upZ;
-        // Toggle Bridge + Timed Bonus Sky-Nest Portal + Opposing Movers!
-        P({ x: -6.0, y: upY + 0.3, z: zA - 7.8,  sx: 2.5, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: `${id}_alt`, invertLink: true, color: "pink" }, gB);
-        P({ x:  6.0, y: upY + 0.3, z: zA - 7.8,  sx: 2.5, sy: 0.35, sz: 7.6, prefab: "drawbridge", linkId: `${id}_alt`, color: "pink" }, bB);
-        P({ x: -6.0, y: upY + 0.6, z: zA - 16.0, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(gB) }, gB);
-        P({ x:  6.0, y: upY + 0.6, z: zA - 16.0, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(bB) }, bB);
-        levers.push({ x: -6.0, y: upY + 0.6, z: zA - 17.6, linkId: `${id}_alt`, color: "pink", toggle: true, msg: `S${s+1}: Toggle Lever flipped — Boy's Bridge extended!` });
-        timedSwitches.push({ x: 6.0, y: upY + 0.6, z: zA - 14.6, linkId: `${id}_nest`, duration: 12.0, color: "gold", msg: `S${s+1}: Bonus Sky-Nest Portal opened (12s)!` });
-        levers.push({ x:  6.0, y: upY + 0.6, z: zA - 17.8, linkId: `${id}_exitg`, color: "blue", msg: `S${s+1}: Boy extended Girl's Skybridge!` });
-        // Secret 2-Star Sky-Nest Island via Portal
-        P({ x: -11.4, y: upY + 3.0, z: zA - 23.0, sx: 4.8, sy: 0.9, sz: 4.8, prefab: platPref(gB) }, gB);
-        portals.push({ a: [-7.5, upY + 0.6, zA - 16.0], b: [-11.4, upY + 3.0, zA - 23.0], color: "gold", linkId: `${id}_nest`, msg: "Warped to the Bonus Sky-Nest!" });
-        bounces.push({ x: -9.8, y: upY + 3.0, z: zA - 21.8 });
-        ST(-12.2, upY + 4.4, zA - 23.6); ST(-10.6, upY + 4.4, zA - 23.6);
-
-        // Final stretch into Sector Exit Pair (clean <= 4.3m jumps!)
-        const zNext = z - 90.0;
-        const yNext = upY + 1.2;
-        P({ x: -6.0, y: upY + 0.8, z: zA - 24.4, sx: 2.6, sy: 0.35, sz: 8.2, prefab: "drawbridge", linkId: `${id}_exitg`, color: "blue" }, gB);
-        P({ x:  6.0, y: upY + 0.8, z: zA - 24.4, sx: 2.4, sy: 0.30, sz: 7.8, prefab: "wood_bridge" }, bB);
-        if (s !== 5) {
-          // 4 rhythmic steps spanning z - 49.4 -> z - 90.0 (Hubs 1 & 3)
-          P({ x: -6.0, y: upY + 0.9, z: z - 59.0, sx: 5.0, sy: 1.0,  sz: 5.4, prefab: platPref(gB) }, gB);
-          P({ x:  6.0, y: upY + 0.9, z: z - 59.0, sx: 5.0, sy: 1.0,  sz: 5.4, prefab: platPref(bB) }, bB);
-          BP(-6.0, upY + 0.9, z - 59.0, 2.0, 2.8, 0.4, gB);
-          BP( 6.0, upY + 0.9, z - 59.0, 2.0, 2.8, 2.0, bB);
-          P({ x: -6.0, y: upY + 1.0, z: z - 67.5, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 2.0, phase: 0 } }, gB);
-          P({ x:  6.0, y: upY + 1.0, z: z - 67.5, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 2.0, phase: 3.14 } }, bB);
-          P({ x: -6.0, y: upY + 1.1, z: z - 75.2, sx: 3.0, sy: 0.55, sz: 3.2, prefab: platPref(gB), crumble: true }, gB);
-          P({ x:  6.0, y: upY + 1.1, z: z - 75.2, sx: 3.0, sy: 0.55, sz: 3.2, prefab: platPref(bB), crumble: true }, bB);
-          P({ x: -6.0, y: upY + 1.2, z: z - 82.4, sx: 3.2, sy: 0.55, sz: 3.4, prefab: platPref(gB) }, gB);
-          P({ x:  6.0, y: upY + 1.2, z: z - 82.4, sx: 3.2, sy: 0.55, sz: 3.4, prefab: platPref(bB) }, bB);
-          ST(-6.0, upY + 2.4, z - 67.5); ST(6.0, upY + 2.4, z - 67.5);
-        } else {
-          // 2 rhythmic steps spanning z - 64.4 -> z - 90.0 (Hub 2)
-          P({ x: -6.0, y: upY + 1.0, z: z - 74.2, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 2.0, phase: 0 } }, gB);
-          P({ x:  6.0, y: upY + 1.0, z: z - 74.2, sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 2.0, phase: 3.14 } }, bB);
-          P({ x: -6.0, y: upY + 1.1, z: z - 81.8, sx: 3.0, sy: 0.55, sz: 3.2, prefab: platPref(gB), crumble: true }, gB);
-          P({ x:  6.0, y: upY + 1.1, z: z - 81.8, sx: 3.0, sy: 0.55, sz: 3.2, prefab: platPref(bB), crumble: true }, bB);
-          ST(-6.0, upY + 2.4, z - 74.2); ST(6.0, upY + 2.4, z - 74.2);
-        }
-        ST(-6.0, upY + 1.8, zA - 7.8); ST(6.0, upY + 1.8, zA - 7.8);
-        ST(-6.0, upY + 2.0, zA - 16.0); ST(6.0, upY + 2.0, zA - 16.0);
-
-        z = zNext; y = yNext;
-        addLandingPair(z, y, gB, bB);
-
-      } else if (s === 3 || s === 6 || s === 10) {
-        // ===================================================================
-        // ARCHETYPE D (Sectors 4, 7 & 11): Portal Labyrinth + Double-Lock Barriers + Timed Wind Fan!
-        // Length: 88m, Climb: +5.2m
-        // ===================================================================
-        // Girl Left: Mover -> Island (Cracked Crystal hides Lever 1 -> Boy Portal!) -> Drawbridge -> High Portal Island -> Wind Fan -> Landing
-        P({ x: -6.0, y: y + 0.4, z: z - 8.2,  sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.9 } }, gB);
-        P({ x: -6.0, y: y + 0.8, z: z - 17.0, sx: 5.6, sy: 1.0,  sz: 6.8, prefab: platPref(gB) }, gB);
-        barriers.push({ x: -6.0, y: y + 0.8, z: z - 17.0, sx: 3.6, sz: 0.9, role: "girl", color: "pink" });
-        levers.push({ x: -6.0, y: y + 0.8, z: z - 19.0, linkId: `${id}_bport`, color: "pink", msg: `S${s+1}: Girl powered Boy's Warp Portal!` });
-        P({ x: -6.0, y: y + 1.0, z: z - 26.2, sx: 2.5, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_gbridge`, color: "blue" }, gB);
-        P({ x: -6.0, y: y + 1.2, z: z - 35.0, sx: 5.4, sy: 1.0,  sz: 6.6, prefab: platPref(gB) }, gB);
-        // Girl takes Timed Wind Fan powered by Boy at z - 36.8 -> lands at z - 46.8, y + 4.4!
-        fans.push({ x: -6.0, y: y + 1.2, z: z - 36.8, vx: 0, vy: 18.6, vz: -12.9, linkId: `${id}_gfan`, color: "gold" });
-        P({ x: -6.0, y: y + 4.4, z: z - 46.8, sx: 5.6, sy: 1.0,  sz: 6.6, prefab: platPref(gB) }, gB);
-        levers.push({ x: -6.0, y: y + 4.4, z: z - 48.6, linkId: `${id}_bbridge2`, color: "pink", msg: `S${s+1}: Girl extended Boy's Skybridge!` });
-        BP(-6.0, y + 4.4, z - 45.2, 2.1, 3.0, 0.6, gB);
-        P({ x: -6.0, y: y + 4.6, z: z - 55.2, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(gB), crumble: true }, gB);
-        P({ x: -6.0, y: y + 4.8, z: z - 63.5, sx: 5.4, sy: 1.0,  sz: 6.2, prefab: platPref(gB) }, gB);
-        // Girl Warp Portal up to Exit Approach (powered by Boy's Crate-Plate at z - 64.0!)
-        portals.push({ a: [-6.0, y + 4.8, z - 65.2], b: [-6.0, y + 5.2, z - 77.5], color: "blue", linkId: `${id}_gport2`, msg: `S${s+1}: Girl warped across the chasm!` });
-        P({ x: -6.0, y: y + 5.2, z: z - 78.0, sx: 5.2, sy: 1.0,  sz: 5.6, prefab: platPref(gB) }, gB);
-
-        // Boy Right: Crumble -> Portal Island -> Warps up to y+4.4, z-35 -> Timed Switch (Girl Fan) -> Drawbridge -> Crate & Plate Island -> Mover -> Landing
-        P({ x:  6.0, y: y + 0.5, z: z - 7.5,  sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(bB), crumble: true }, bB);
-        P({ x:  6.0, y: y + 0.8, z: z - 16.0, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(bB) }, bB);
-        portals.push({ a: [6.0, y + 0.8, z - 17.6], b: [6.0, y + 4.2, z - 33.5], color: "pink", linkId: `${id}_bport`, msg: `S${s+1}: Boy warped to the Upper Spire!` });
-        P({ x:  6.0, y: y + 4.2, z: z - 35.5, sx: 5.6, sy: 1.0,  sz: 6.8, prefab: platPref(bB) }, bB);
-        barriers.push({ x: 6.0, y: y + 4.2, z: z - 36.2, sx: 3.6, sz: 0.9, role: "boy", color: "blue" });
-        levers.push({ x:  6.0, y: y + 4.2, z: z - 37.8, linkId: `${id}_gbridge`, color: "blue", msg: `S${s+1}: Boy extended Girl's Drawbridge!` });
-        timedSwitches.push({ x: 6.0, y: y + 4.2, z: z - 34.4, linkId: `${id}_gfan`, duration: 12.0, color: "gold", msg: `S${s+1}: Boy powered Girl's Wind Fan (12s)!` });
-        P({ x:  6.0, y: y + 4.4, z: z - 45.0, sx: 2.6, sy: 0.35, sz: 8.0, prefab: "drawbridge", linkId: `${id}_bbridge2`, color: "pink" }, bB);
-        P({ x:  6.0, y: y + 4.8, z: z - 55.0, sx: 5.8, sy: 1.0,  sz: 7.8, prefab: platPref(bB) }, bB);
-        crates.push({ x: 7.4, y: y + 4.8, z: z - 54.6 });
-        plates.push({ x: 6.0, y: y + 4.8, z: z - 57.4, linkId: `${id}_gport2`, color: "blue", msg: `S${s+1}: Crate Plate held — Girl's Warp Portal active!` });
-        BP(6.0, y + 4.8, z - 52.6, 2.2, 3.0, 1.5, bB);
-        P({ x:  6.0, y: y + 5.0, z: z - 64.5, sx: 3.3, sy: 0.38, sz: 3.4, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.05 } }, bB);
-        P({ x:  6.0, y: y + 5.2, z: z - 76.0, sx: 2.6, sy: 0.30, sz: 10.4, prefab: "wood_bridge" }, bB);
-
-        ST(-6.0, y + 1.8, z - 8.2);  ST(6.0, y + 1.9, z - 7.5);   ST(-6.0, y + 2.4, z - 26.2);
-        ST(-6.0, y + 6.4, z - 41.8); ST(6.0, y + 5.6, z - 45.0);  ST(-6.0, y + 6.0, z - 55.2);
-        ST(6.0, y + 6.2, z - 55.0);  ST(6.0, y + 6.4, z - 64.5);  ST(-6.0, y + 6.6, z - 78.0);
-
-        z -= 88.0; y += 5.2;
-        addLandingPair(z, y, gB, bB);
-
-      } else if (s === 4) {
-        // ===================================================================
-        // ARCHETYPE E (Sector 5): Vertical Spire Ascent + Mirror Toggles + Wind Fan
-        // Length: 88m, Climb: +5.4m
-        // ===================================================================
-        // Boy: Vertical Mover -> Spire Island -> Timed Switch (Girl Fan) -> Crumble -> Sweeper -> Toggle Bridge -> Landing
-        P({ x:  6.0, y: y + 1.8, z: z - 8.8,  sx: 3.3, sy: 0.38, sz: 3.3, prefab: "mover_platform", move: { ax: 0, ay: 1.7, az: 0, speed: 1.75 } }, bB);
-        P({ x:  6.0, y: y + 3.4, z: z - 17.5, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(bB) }, bB);
-        timedSwitches.push({ x: 6.0, y: y + 3.4, z: z - 16.8, linkId: `${id}_gfan1`, duration: 12.0, color: "gold", msg: "S5: Boy powered Girl's Spire Wind Fan (12s)!" });
-        levers.push({ x: 6.0, y: y + 3.4, z: z - 19.2, linkId: `${id}_gbridge`, color: "blue", msg: "S5: Boy extended Girl's High Bridge!" });
-        P({ x:  6.0, y: y + 3.8, z: z - 26.2, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(bB), crumble: true }, bB);
-        P({ x:  6.0, y: y + 4.2, z: z - 34.5, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(bB) }, bB);
-        BP(6.0, y + 4.2, z - 34.5, 2.2, 2.9, 0.7, bB);
-        // Alternating Toggle Bridge Pair 1
-        P({ x:  6.0, y: y + 4.4, z: z - 43.2, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_tog1`, color: "pink" }, bB);
-        P({ x:  6.0, y: y + 4.8, z: z - 52.0, sx: 5.6, sy: 1.0,  sz: 6.6, prefab: platPref(bB) }, bB);
-        P({ x: 10.8, y: y + 4.8, z: z - 52.0, sx: 4.4, sy: 0.85, sz: 3.6, prefab: platPref(bB) }, bB);
-        barriers.push({ x: 8.4, y: y + 4.8, z: z - 52.0, sx: 0.9, sz: 2.8, role: "boy", color: "blue" });
-        levers.push({ x: 6.0, y: y + 4.8, z: z - 53.8, linkId: `${id}_tog2`, color: "blue", toggle: true, msg: "S5: Boy toggled the Upper Spire Bridges!" });
-        P({ x:  6.0, y: y + 5.0, z: z - 61.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.0, phase: 0 } }, bB);
-        P({ x:  6.0, y: y + 5.2, z: z - 70.2, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_tog2`, invertLink: true, color: "blue" }, bB);
-        P({ x:  6.0, y: y + 5.3, z: z - 79.0, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(bB), crumble: true }, bB);
-
-        // Girl: Wind Fan Island -> Lands at y+3.4, z-17.5 -> Drawbridge -> High Toggle Island -> Crumble -> Mover -> Toggle Bridge 2 -> Landing
-        P({ x: -6.0, y: y + 0.2, z: z - 6.2,  sx: 5.2, sy: 1.0,  sz: 5.6, prefab: platPref(gB) }, gB);
-        fans.push({ x: -6.0, y: y + 0.2, z: z - 7.8, vx: 0, vy: 18.8, vz: -12.6, linkId: `${id}_gfan1`, color: "gold" });
-        P({ x: -6.0, y: y + 3.4, z: z - 17.5, sx: 5.6, sy: 1.0,  sz: 6.4, prefab: platPref(gB) }, gB);
-        P({ x: -6.0, y: y + 3.8, z: z - 26.2, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_gbridge`, color: "blue" }, gB);
-        P({ x: -6.0, y: y + 4.2, z: z - 34.8, sx: 5.4, sy: 1.0,  sz: 6.2, prefab: platPref(gB) }, gB);
-        P({ x: -6.0, y: y + 4.4, z: z - 43.2, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_tog1`, invertLink: true, color: "pink" }, gB);
-        P({ x: -6.0, y: y + 4.8, z: z - 52.0, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(gB) }, gB);
-        levers.push({ x: -6.0, y: y + 4.8, z: z - 53.6, linkId: `${id}_tog1`, color: "pink", toggle: true, msg: "S5: Girl toggled Boy's Spire Bridge!" });
-        BP(-6.0, y + 4.8, z - 50.4, 2.0, 2.9, 1.4, gB);
-        P({ x: -6.0, y: y + 5.0, z: z - 61.5, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.0, phase: 3.14 } }, gB);
-        P({ x: -6.0, y: y + 5.2, z: z - 70.2, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_tog2`, color: "blue" }, gB);
-        P({ x: -6.0, y: y + 5.3, z: z - 79.0, sx: 2.8, sy: 0.55, sz: 2.8, prefab: platPref(gB), crumble: true }, gB);
-
-        ST(6.0, y + 3.6, z - 8.8);   ST(-6.0, y + 5.2, z - 12.6); ST(6.0, y + 5.2, z - 26.2);
-        ST(-6.0, y + 5.6, z - 43.2); ST(11.4, y + 6.2, z - 52.0); ST(-6.0, y + 6.4, z - 61.5);
-        ST(6.0, y + 6.4, z - 61.5);  ST(-6.0, y + 6.6, z - 70.2); ST(6.0, y + 6.7, z - 79.0);
-
-        z -= 88.0; y += 5.4;
-        addLandingPair(z, y, gB, bB);
 
       } else {
         // ===================================================================
-        // ARCHETYPE F (Sector 12 — GRAND CONVERGENCE SUMMIT FINALE!):
-        // Unified endBiome! Opposing Movers -> Double Toggle -> Twin Finale Wind Fans -> GRAND SUMMIT PLAZA!
-        // Length: 96m, Climb: +6.8m
+        // ARCHETYPE 6 (Sector 12 — GRAND CONVERGENCE TEMPLE AT x = 0, UNIFIED endBiome!)
+        // First time Girl & Boy are in the SAME WORLD and SEE EACH OTHER on the map!
+        // Red String weaves unbroken! Shared Reunion Courtyard -> Drop -5.0m into Sunken Chamber ->
+        // Twin Wind Fans +9.5m UP to Upper Promenade -> Overlapping 2-Story Balcony -> Grand Summit Arch!
+        // Length: 96m, Net Δy: +8.5m, Local elevation span: 14.5m!
         // ===================================================================
-        const eB = cfg.endBiome;
-        // Approach 1: Opposing fast movers + crumbling steps
-        P({ x: -6.0, y: y + 0.5, z: z - 8.2,  sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.1, phase: 0 } }, eB);
-        P({ x:  6.0, y: y + 0.5, z: z - 8.2,  sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 2.1, phase: 3.14 } }, eB);
-        P({ x: -6.0, y: y + 1.0, z: z - 16.5, sx: 5.4, sy: 1.0,  sz: 6.2, prefab: platPref(eB) }, eB);
-        P({ x:  6.0, y: y + 1.0, z: z - 16.5, sx: 5.4, sy: 1.0,  sz: 6.2, prefab: platPref(eB) }, eB);
-        // Girl & Boy Dual Cracked Barrier Gauntlet
-        barriers.push({ x: -6.0, y: y + 1.0, z: z - 16.5, sx: 3.6, sz: 0.9, role: "girl", color: "pink" });
-        barriers.push({ x:  6.0, y: y + 1.0, z: z - 16.5, sx: 3.6, sz: 0.9, role: "boy",  color: "blue" });
-        levers.push({ x: -6.0, y: y + 1.0, z: z - 18.4, linkId: `${id}_fin_b`, color: "pink", msg: "Finale: Girl extended Boy's Summit Drawbridge!" });
-        levers.push({ x:  6.0, y: y + 1.0, z: z - 18.4, linkId: `${id}_fin_g`, color: "blue", msg: "Finale: Boy extended Girl's Summit Drawbridge!" });
-        P({ x: -6.0, y: y + 1.4, z: z - 25.5, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_fin_g`, color: "blue" }, eB);
-        P({ x:  6.0, y: y + 1.4, z: z - 25.5, sx: 2.6, sy: 0.35, sz: 7.8, prefab: "drawbridge", linkId: `${id}_fin_b`, color: "pink" }, eB);
-        // Pre-Summit Twin Launch Towers
-        P({ x: -6.0, y: y + 1.8, z: z - 34.5, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(eB) }, eB);
-        P({ x:  6.0, y: y + 1.8, z: z - 34.5, sx: 5.4, sy: 1.0,  sz: 6.4, prefab: platPref(eB) }, eB);
-        fans.push({ x: -6.0, y: y + 1.8, z: z - 36.2, vx: 0, vy: 19.6, vz: -11.4, color: "pink" });
-        fans.push({ x:  6.0, y: y + 1.8, z: z - 36.2, vx: 0, vy: 19.6, vz: -11.4, color: "blue" });
-        // Upper Sky-Bridge Terrace
-        P({ x: -6.0, y: y + 5.8, z: z - 45.2, sx: 5.6, sy: 1.0,  sz: 6.6, prefab: platPref(eB) }, eB);
-        P({ x:  6.0, y: y + 5.8, z: z - 45.2, sx: 5.6, sy: 1.0,  sz: 6.6, prefab: platPref(eB) }, eB);
-        BP(-6.0, y + 5.8, z - 45.2, 2.2, 3.1, 0.0, eB);
-        BP( 6.0, y + 5.8, z - 45.2, 2.2, 3.1, 1.5, eB);
-        // Final Convergence Bridges & Movers
-        P({ x: -5.4, y: y + 6.0, z: z - 54.0, sx: 2.2, sy: 0.30, sz: 7.4, prefab: "wood_bridge" }, eB);
-        P({ x:  5.4, y: y + 6.0, z: z - 54.0, sx: 2.2, sy: 0.30, sz: 7.4, prefab: "wood_bridge" }, eB);
-        P({ x: -4.8, y: y + 6.2, z: z - 63.0, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.6, ay: 0, az: 0, speed: 2.15, phase: 0 } }, eB);
-        P({ x:  4.8, y: y + 6.2, z: z - 63.0, sx: 3.2, sy: 0.38, sz: 3.2, prefab: "mover_platform", move: { ax: 1.6, ay: 0, az: 0, speed: 2.15, phase: 3.14 } }, eB);
-        P({ x: -3.8, y: y + 6.5, z: z - 71.0, sx: 2.8, sy: 0.55, sz: 3.0, prefab: platPref(eB), crumble: true }, eB);
-        P({ x:  3.8, y: y + 6.5, z: z - 71.0, sx: 2.8, sy: 0.55, sz: 3.0, prefab: platPref(eB), crumble: true }, eB);
+        const arrZ = z - 12.0;
+        // 1. SHARED REUNION COURTYARD (17 x 12m — both arrive here & see each other for the FIRST time!)
+        P({ x: 0.0, y: y, z: arrZ, sx: 17.4, sy: 1.2, sz: 12.4, prefab: platPref(eB) }, eB);
+        milestoneZones.push({ idx: milestoneZones.length, zMin: arrZ - 5.5, zMax: arrZ + 5.5, title: `✨ Reunited in ${BIOME_THEMES[eB].name} Temple`, isReunion: true });
+        PR(gB, -7.2, y, arrZ + 4.2, 1.05, 0); PR(bB, 7.2, y, arrZ + 4.2, 1.05, 1);
+        crystals.push({ x: 0.0, y: y + 1.6, z: arrZ - 2.0, bonusTime: 20, label: "Reunion Resonance Crystal" });
 
-        // GRAND CONVERGENCE SUMMIT PLAZA!
-        const sumZ = z - 82.0;
-        const sumY = y + 6.8;
-        P({ x: 0.0, y: sumY, z: sumZ, sx: 14.0, sy: 1.6, sz: 11.4, prefab: platPref(eB) }, eB);
-        BP(0.0, sumY, sumZ + 3.4, 5.2, 3.1, 0.0, eB);
-        BP(0.0, sumY, sumZ + 1.6, 5.2, 3.1, 3.14, eB);
-        // Celebratory props from BOTH starting biomes AND the Converged Biome framing the Summit Arch!
-        PR(cfg.girlBiome, -5.6, sumY, sumZ - 3.6, 1.25, 0);
-        PR(cfg.boyBiome,   5.6, sumY, sumZ - 3.6, 1.25, 1);
-        PR(eB,            -5.8, sumY, sumZ + 3.8, 1.05, 0);
-        PR(eB,             5.8, sumY, sumZ + 3.8, 1.05, 1);
+        // 2. GRAND STAIRCASE DESCENT DOWN (-5.0m) INTO SUNKEN CONVERGENCE CHAMBER!
+        P({ x: 0.0, y: y - 1.6, z: arrZ - 8.6,  sx: 12.0, sy: 1.0, sz: 4.8, prefab: platPref(eB) }, eB);
+        P({ x: 0.0, y: y - 3.3, z: arrZ - 13.6, sx: 12.0, sy: 1.0, sz: 4.8, prefab: platPref(eB) }, eB);
+        const chamZ = arrZ - 22.8;
+        const chamY = y - 5.0;
+        P({ x: 0.0, y: chamY, z: chamZ, sx: 17.6, sy: 1.2, sz: 13.4, prefab: platPref(eB) }, eB);
+        BP(0.0, chamY, chamZ + 3.2, 5.4, 2.8, 0.0, eB);
+        // Dual Cracked Barriers + 2 Rune Crates -> Twin Temple Core Plates -> Twin Wind Fans!
+        barriers.push({ x: -4.4, y: chamY, z: chamZ - 0.6, sx: 0.9, sz: 3.4, role: "girl", color: "pink" });
+        crates.push({ x: -6.4, y: chamY, z: chamZ - 0.6 });
+        plates.push({ x: -2.0, y: chamY, z: chamZ - 1.6, linkId: `${id}_fanL`, color: "pink", msg: "West Temple Core Locked — Left Wind Fan Active!" });
 
-        ST(-6.0, y + 1.9, z - 8.2);  ST(6.0, y + 1.9, z - 8.2);
-        ST(-6.0, y + 2.8, z - 25.5); ST(6.0, y + 2.8, z - 25.5);
-        ST(-6.0, y + 6.4, z - 40.5); ST(6.0, y + 6.4, z - 40.5);
-        ST(-4.8, y + 7.6, z - 63.0); ST(4.8, y + 7.6, z - 63.0);
-        ST(0.0, sumY + 1.6, sumZ + 3.4); ST(0.0, sumY + 1.6, sumZ + 1.6);
+        barriers.push({ x:  4.4, y: chamY, z: chamZ - 0.6, sx: 0.9, sz: 3.4, role: "boy",  color: "blue" });
+        crates.push({ x:  6.4, y: chamY, z: chamZ - 0.6 });
+        plates.push({ x:  2.0, y: chamY, z: chamZ - 1.6, linkId: `${id}_fanR`, color: "blue", msg: "East Temple Core Locked — Right Wind Fan Active!" });
+
+        // TWIN TEMPLE WIND FANS: Rocket +9.5m UP out of the Sunken Chamber onto the Upper Promenade!
+        fans.push({ x: -4.4, y: chamY, z: chamZ - 4.8, vx: 0, vy: 25.4, vz: -9.9, lockTime: 1.12, linkId: `${id}_fanL`, color: "pink" });
+        fans.push({ x:  4.4, y: chamY, z: chamZ - 4.8, vx: 0, vy: 25.4, vz: -9.9, lockTime: 1.12, linkId: `${id}_fanR`, color: "blue" });
+
+        // 3. UPPER CONVERGENCE PROMENADE (+9.5m above Chamber) + OVERLAPPING 2-STORY TEMPLE BALCONY (+5.0m above Promenade!)
+        const promZ = chamZ - 15.8;
+        const promY = y + 4.5;
+        P({ x: 0.0, y: promY, z: promZ, sx: 16.4, sy: 1.2, sz: 11.4, prefab: platPref(eB) }, eB);
+        crystals.push({ x: 0.0, y: promY + 1.8, z: promZ + 0.5, bonusTime: 20, label: "Convergence Promenade Crystal" });
+        // Side Bounce Pads launch onto the Overlapping 2-Story Temple Balcony (3 bonus stars!)
+        bounces.push({ x: -6.4, y: promY, z: promZ });
+        bounces.push({ x:  6.4, y: promY, z: promZ });
+        P({ x: 0.0, y: promY + 5.0, z: promZ, sx: 9.6, sy: 0.9, sz: 6.4, prefab: platPref(eB) }, eB);
+        ST(-2.6, promY + 6.4, promZ); ST(0.0, promY + 6.4, promZ); ST(2.6, promY + 6.4, promZ);
+
+        // 4. GRAND MARBLE STAIRCASE & MOVERS UP TO THE DUAL SUMMIT PLAZA!
+        P({ x: -4.8, y: promY + 0.8, z: promZ - 9.8, sx: 4.0, sy: 0.42, sz: 4.0, prefab: "mover_platform", move: { ax: 1.6, ay: 0, az: 0, speed: 2.0, phase: 0 } }, eB);
+        P({ x:  4.8, y: promY + 0.8, z: promZ - 9.8, sx: 4.0, sy: 0.42, sz: 4.0, prefab: "mover_platform", move: { ax: 1.6, ay: 0, az: 0, speed: 2.0, phase: 3.14 } }, eB);
+        // Walkable grand staircase climbing UP from y + 5.8 to y + 8.2
+        addStairs(0.0, promY + 1.2, promZ - 13.8, 4, 0.65, -3.2, 11.4, 3.6, eB);
+
+        const sumZ = promZ - 32.0;
+        const sumY = y + 8.5;
+        P({ x: 0.0, y: sumY, z: sumZ, sx: 16.4, sy: 1.6, sz: 12.4, prefab: platPref(eB) }, eB);
+        BP(0.0, sumY, sumZ + 3.8, 5.6, 3.0, 0.0, eB);
+        BP(0.0, sumY, sumZ + 1.8, 5.6, 3.0, 3.14, eB);
+        PR(gB, -6.6, sumY, sumZ - 4.0, 1.25, 0); PR(bB, 6.6, sumY, sumZ - 4.0, 1.25, 1);
+        PR(eB, -6.6, sumY, sumZ + 4.2, 1.05, 0); PR(eB, 6.6, sumY, sumZ + 4.2, 1.05, 1);
+
+        ST(-5.0, chamY + 1.6, chamZ); ST(5.0, chamY + 1.6, chamZ);
+        ST(-4.4, promY + 0.6, chamZ - 10.2); ST(4.4, promY + 0.6, chamZ - 10.2);
+        ST(-4.8, promY + 2.2, promZ - 9.8); ST(4.8, promY + 2.2, promZ - 9.8);
+        ST(0.0, sumY + 1.6, sumZ + 3.8); ST(0.0, sumY + 1.6, sumZ + 1.8);
 
         z = sumZ; y = sumY;
       }
@@ -1432,7 +1469,7 @@
       hasOcean:  cfg.girlBiome === "ocean"  || cfg.boyBiome === "ocean"  || cfg.endBiome === "ocean",
       friction: BIOME_THEMES[cfg.endBiome].friction,
       timeLimit: cfg.timeLimit,
-      starQuota: Math.floor(stars.length * 0.62),
+      starQuota: Math.floor(stars.length * 0.60),
       crumbleTime: cfg.crumbleTime,
       sky: BIOME_THEMES[cfg.endBiome].sky,
       skyGirl: BIOME_THEMES[cfg.girlBiome].sky,
@@ -1440,12 +1477,12 @@
       skyEnd:  BIOME_THEMES[cfg.endBiome].sky,
       bounceTint: BIOME_THEMES[cfg.endBiome].bounceTint,
       bumperTint: BIOME_THEMES[cfg.endBiome].bumperTint,
-      spawnGirl: [-6.0, 0.1, 0],
-      spawnBoy:  [ 6.0, 0.1, 0],
+      spawnGirl: [GX, 0.1, 0],
+      spawnBoy:  [BX, 0.1, 0],
       goal: [0, +y.toFixed(2), +z.toFixed(2)],
-      sharedZones,
+      milestoneZones,
       sectorMarks,
-      hint: `Girl starts in ${gName} · Boy starts in ${bName} → Converge across 12 Sectors into the ${eName} Summit!`,
+      hint: `Unseen Realms: Girl in ${gName} · Boy in ${bName} — climb & descend 11 Sectors until you reunite in the ${eName} Temple!`,
       platforms, levers, plates, timedSwitches, crates, barriers, fans, portals, gates, bounces, bumpers, stars, crystals, props,
     };
   }
@@ -1563,7 +1600,8 @@
   let linkState = {};
   let barrierHintCd = 0;
   let visitedHubs = new Set();
-  let goalPos = [0, 66.0, -1060];
+  let reunionAnnounced = false;
+  let goalPos = [0, 28.5, -1086];
   let currentBiome = LEVELS[0];
   let curSky = {
     bot: [...LEVELS[0].skyGirl.bot],
@@ -1573,11 +1611,19 @@
     fog: [...LEVELS[0].skyGirl.fog],
   };
 
+  function isSameWorld() {
+    return Math.abs(chars.girl.x - chars.boy.x) < 60.0;
+  }
+
   function getCharBiome(ch) {
     if (ch.onPlatform && ch.onPlatform.biome) return ch.onPlatform.biome;
-    const convZ = currentBiome.sectorMarks && currentBiome.sectorMarks[8] ? currentBiome.sectorMarks[8].z : -700;
-    if (ch.z <= convZ) return currentBiome.endBiome;
+    if (Math.abs(ch.x) < 55.0) return currentBiome.endBiome;
     return ch.key === "girl" ? currentBiome.girlBiome : currentBiome.boyBiome;
+  }
+
+  function getCharSky(ch) {
+    const b = getCharBiome(ch);
+    return (BIOME_THEMES[b] && BIOME_THEMES[b].sky) || currentBiome.skyEnd || currentBiome.sky;
   }
 
   function getCurrentSectorInfo() {
@@ -1589,7 +1635,7 @@
     }
     const totalZ = Math.max(1, Math.abs(goalPos[2]));
     const pct = Math.max(0, Math.min(100, Math.round((-avgZ / totalZ) * 100)));
-    return { ...cur, total: marks.length || 12, pct };
+    return { ...cur, total: marks.length || 12, pct, reunited: isSameWorld() };
   }
 
   function loadRecords() {
@@ -1863,7 +1909,9 @@
   }
 
   function isFallingDanger(ch, other) {
-    return !ch.grounded && ch.vy < -1.5 && (ch.y < other.y - 1.4 || ch.y < -1.2);
+    const overVoid = ch.shadowY < -500;
+    const refY = ch.lastSafePos ? ch.lastSafePos[1] : ch.spawn[1];
+    return !ch.grounded && ch.vy < -2.0 && (overVoid || ch.y < Math.min(refY, other.y) - 6.5);
   }
 
   function triggerTetherPull(initiator) {
@@ -1881,7 +1929,8 @@
       target = initiator; saver = partner;
     }
     if (target && saver) {
-      if (tetherDist > 29.0) {
+      const maxRescueDist = isSameWorld() ? 29.0 : 44.0;
+      if (tetherDist > maxRescueDist) {
         showToast("Too far to Tether Rescue!");
         return;
       }
@@ -1943,6 +1992,7 @@
     tautToastCd = 0;
     barrierHintCd = 0;
     visitedHubs = new Set();
+    reunionAnnounced = false;
     curSky = {
       bot: [...lv.skyGirl.bot],
       mid: [...lv.skyGirl.mid],
@@ -2010,9 +2060,9 @@
     syncCharButtons();
     camYaw = 0.0;
     camPitch = 0.34;
-    camTargetX = keepTitle ? 0 : chars.girl.x;
-    camTargetY = keepTitle ? 2.2 : chars.girl.y + 1.5;
-    camTargetZ = keepTitle ? -4.0 : chars.girl.z;
+    camTargetX = chars.girl.x;
+    camTargetY = keepTitle ? chars.girl.y + 2.2 : chars.girl.y + 1.5;
+    camTargetZ = keepTitle ? chars.girl.z - 4.0 : chars.girl.z;
 
     document.querySelectorAll("[data-level]").forEach((b) => b.classList.toggle("active", Number(b.dataset.level) === idx));
     syncTitleBiomeCards(idx);
@@ -2043,8 +2093,21 @@
     syncCharButtons();
     SFX.swap();
     const ch = chars[activeChar];
+    // When in separate unseen realms, snap camera & sky immediately so the camera never pans across the void!
+    if (!isSameWorld()) {
+      camTargetX = ch.x;
+      camTargetY = ch.y + 1.5;
+      camTargetZ = ch.z;
+      const tSky = getCharSky(ch);
+      for (const k of ["bot", "mid", "top", "sun", "fog"]) {
+        curSky[k][0] = tSky[k][0]; curSky[k][1] = tSky[k][1]; curSky[k][2] = tSky[k][2];
+      }
+    }
     spawnParticles(ch.x, ch.y + 1.0, ch.z, 12, activeChar === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 3.0, 2.5);
-    showToast(activeChar === "girl" ? "Girl (Spark Mover) — F: Slingshot Dash" : "Boy (Heavy Anchor) — F: Anchor Stance");
+    const bName = BIOME_THEMES[getCharBiome(ch)].name;
+    showToast(activeChar === "girl"
+      ? `Girl (${bName} Realm) — F: Slingshot Dash`
+      : `Boy (${bName} Realm) — F: Anchor Slam`);
   }
 
   function formatTime(sec) {
@@ -2087,7 +2150,8 @@
     // Live Red String Pill
     const tetherEl = document.getElementById("hud-tether");
     if (tetherEl) {
-      const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : "TIED"));
+      const sameW = isSameWorld();
+      const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : (sameW ? "CONNECTED" : "UNSEEN")));
       tetherEl.textContent = `Red String ${tetherDist.toFixed(1)}m · ${stateLabel}`;
       tetherEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-mono font-bold whitespace-nowrap " +
         (tetherTaut ? "text-rose-400 danger-pulse" : (tetherCharged ? "text-amber-300" : "text-rose-300"));
@@ -2129,18 +2193,18 @@
       }
     }
 
-    // Live Sector & Dual-Biome Convergence Pill
+    // Live Sector & Unseen Realms / Reunion Pill
     const secEl = document.getElementById("hud-sector");
     if (secEl) {
       const sec = getCurrentSectorInfo();
       const gT = BIOME_THEMES[currentBiome.girlBiome];
       const bT = BIOME_THEMES[currentBiome.boyBiome];
       const eT = BIOME_THEMES[currentBiome.endBiome];
-      if (sec.converged) {
-        secEl.textContent = `S${sec.sec}/${sec.total} · ✨ Converged: ${eT.icon} ${eT.name} (${sec.pct}%)`;
+      if (sec.reunited) {
+        secEl.textContent = `✨ REUNITED IN ${eT.icon} ${eT.name.toUpperCase()}! S${sec.sec}/${sec.total} (${sec.pct}%)`;
         secEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap";
       } else {
-        secEl.textContent = `S${sec.sec}/${sec.total} · ${gT.icon}${gT.name} ⇄ ${bT.icon}${bT.name} → ${eT.icon}${eT.name} (${sec.pct}%)`;
+        secEl.textContent = `Unseen Realms · S${sec.sec}/${sec.total} · ${gT.icon}${gT.name} | ${bT.icon}${bT.name} (${sec.pct}%)`;
         secEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-slate-100 whitespace-nowrap";
       }
     }
@@ -2423,14 +2487,14 @@
     }
 
     const prevY = ch.y;
-    // Ocean Regional Event: Tidal Updrafts reduce gravity on Ocean terrain for soaring jumps & slingshots!
-    const grav = (gameStarted && currentBiome.hasOcean && charBiome === "ocean" && updraftState.active) ? 23.0 : 31.0;
+    // Ocean Regional Event: Tidal Updrafts reduce gravity on Ocean terrain (standard 31.0 during Wind Fan arcs so landings stay exact!)
+    const grav = (gameStarted && ch.fanLockTimer <= 0 && currentBiome.hasOcean && charBiome === "ocean" && updraftState.active) ? 23.0 : 31.0;
     ch.vy = Math.max(-30.0, ch.vy - grav * dt);
     ch.x += ch.vx * dt;
     ch.y += ch.vy * dt;
     ch.z += ch.vz * dt;
 
-    // 3-Axis Anti-Clipping Collision Solver
+    // 3-Axis Anti-Clipping Collision Solver (with walkable terraced stair auto-step-up & descending lift tracking!)
     const wasGrounded = ch.grounded;
     ch.grounded = false;
     ch.onPlatform = null;
@@ -2446,8 +2510,8 @@
       }
       if (d2 >= PLAYER_R * PLAYER_R) return false;
 
-      if (ch.vy <= 0 && prevY >= topY - 0.24 && ch.y <= topY + 0.05) {
-        if (Math.abs(ch.x - cx) <= halfW + 0.22 && Math.abs(ch.z - cz) <= halfD + 0.22) {
+      if (ch.vy <= 0 && prevY >= topY - 0.34 && ch.y <= topY + 0.08) {
+        if (Math.abs(ch.x - cx) <= halfW + 0.24 && Math.abs(ch.z - cz) <= halfD + 0.24) {
           ch.y = topY;
           if (!wasGrounded && ch.vy < -4.5) {
             ch.squashY = 0.80; ch.squashXZ = 1.14;
@@ -2457,6 +2521,15 @@
           if (isPlat) { ch.onPlatform = platRef; bestShadowY = topY; }
           return "top";
         }
+      }
+      // Smooth auto-step-up onto walkable terraced staircases (step height <= 0.68m!)
+      if (isPlat && wasGrounded && ch.vy <= 0.5 && topY > ch.y + 0.02 && topY - ch.y <= 0.68) {
+        ch.y = topY;
+        ch.vy = 0;
+        ch.grounded = true;
+        ch.onPlatform = platRef;
+        bestShadowY = topY;
+        return "top";
       }
       if (ch.vy > 0 && prevY + PLAYER_H <= botY + 0.28 && ch.y + PLAYER_H >= botY) {
         ch.y = botY - PLAYER_H; ch.vy = 0; return "bot";
@@ -2493,21 +2566,21 @@
 
     for (let iter = 0; iter < 2; iter++) {
       for (const p of platforms) {
-        if (p.fallen || Math.abs(p.z - ch.z) > 22) continue;
+        if (p.fallen || Math.abs(p.z - ch.z) > 22 || Math.abs(p.x - ch.x) > 40) continue;
         if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
         const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
         resolveBox(p.x, p.y, p.y - p.sy, p.z, p.sx * 0.5, curSz * 0.5, true, p);
       }
       // Solid Energy Gates when closed (tall anti-cheese energy barrier)
       for (const g of gates) {
-        if (g.openT < 0.85 && Math.abs(g.z - ch.z) < 8) {
+        if (g.openT < 0.85 && Math.abs(g.z - ch.z) < 8 && Math.abs(g.x - ch.x) < 20) {
           const topY = g.y + 4.2 * (1 - g.openT);
           resolveBox(g.x, topY, g.y, g.z, g.sx * 0.5, 0.28, false, null);
         }
       }
       // Cracked Crystal / Boulder Barriers (shattered by Girl Dash F or Boy Anchor Slam F!)
       for (const br of barriers) {
-        if (br.broken || Math.abs(br.z - ch.z) > 8) continue;
+        if (br.broken || Math.abs(br.z - ch.z) > 8 || Math.abs(br.x - ch.x) > 20) continue;
         const dxB = Math.max(0, Math.abs(ch.x - br.x) - br.sx * 0.5);
         const dzB = Math.max(0, Math.abs(ch.z - br.z) - br.sz * 0.5);
         const nearB = (dxB * dxB + dzB * dzB) < (PLAYER_R + 0.25) * (PLAYER_R + 0.25) && ch.y < br.y + 2.4 && ch.y + PLAYER_H > br.y;
@@ -2529,7 +2602,7 @@
       }
       // Pushable Heavy Rune Crates (climbable step-stool + smoothly pushed onto Pressure Plates!)
       for (const cr of crates) {
-        if (Math.abs(cr.z - ch.z) > 8) continue;
+        if (Math.abs(cr.z - ch.z) > 8 || Math.abs(cr.x - ch.x) > 20) continue;
         const hitC = resolveBox(cr.x, cr.y + cr.h, cr.y, cr.z, cr.half, cr.half, true, cr.onPlatform || null);
         if (hitC === "side" && !ch.anchored) {
           const dcx = cr.x - ch.x, dcz = cr.z - ch.z;
@@ -2551,16 +2624,19 @@
       }
       // Solid Biome Props (trees, cacti, obelisks, ice crystals, coral)
       for (const pr of props) {
-        if (Math.abs(pr.z - ch.z) > 8) continue;
+        if (Math.abs(pr.z - ch.z) > 8 || Math.abs(pr.x - ch.x) > 20) continue;
         resolveCyl(pr.x, pr.z, pr.y, pr.y + 2.2 * pr.s, 0.44 * pr.s);
       }
       // Goal Arch Pillars + Overhead Beam
-      resolveCyl(goalPos[0] - 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.8, 0.30);
-      resolveCyl(goalPos[0] + 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.8, 0.30);
-      resolveBox(goalPos[0], goalPos[1] + 4.0, goalPos[1] + 3.35, goalPos[2], 2.9, 0.26, false, null);
+      if (Math.abs(goalPos[0] - ch.x) < 20 && Math.abs(goalPos[2] - ch.z) < 12) {
+        resolveCyl(goalPos[0] - 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.8, 0.30);
+        resolveCyl(goalPos[0] + 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.8, 0.30);
+        resolveBox(goalPos[0], goalPos[1] + 4.0, goalPos[1] + 3.35, goalPos[2], 2.9, 0.26, false, null);
+      }
 
       // Sweeping Obstacle Bumpers (damaging hazard — stunned by Charged Tether or Anchored Boy!)
       for (const bp of bumpers) {
+        if (Math.abs(bp.z - ch.z) > 8 || Math.abs(bp.x - ch.x) > 20) continue;
         const hit = resolveCyl(bp.x, bp.z, bp.y, bp.y + 1.2, 0.74);
         if (hit) {
           if (bp.stunTimer > 0) {
@@ -2588,6 +2664,7 @@
 
       // Bounce Pads
       for (const b of bounces) {
+        if (Math.abs(b.z - ch.z) > 6 || Math.abs(b.x - ch.x) > 12) continue;
         const d = Math.hypot(ch.x - b.x, ch.z - b.z);
         if (d < 0.88 + PLAYER_R * 0.65 && ch.y >= b.y + 0.36 && ch.y <= b.y + 1.15 && ch.vy <= 2.0) {
           ch.y = Math.max(ch.y, b.y + 0.74);
@@ -2602,7 +2679,7 @@
 
       // Directional Wind Fans / Geyser Vents
       for (const fan of fans) {
-        if (!fan.active) continue;
+        if (!fan.active || Math.abs(fan.z - ch.z) > 6 || Math.abs(fan.x - ch.x) > 12) continue;
         const d = Math.hypot(ch.x - fan.x, ch.z - fan.z);
         if (d < 1.18 && ch.y >= fan.y - 0.15 && ch.y <= fan.y + 1.65 && ch.fanLockTimer <= 0.08) {
           ch.y = Math.max(ch.y, fan.y + 0.45);
@@ -2612,7 +2689,7 @@
           ch.grounded = false;
           ch.anchored = false;
           ch.jumpsLeft = 1;
-          ch.fanLockTimer = 0.72;
+          ch.fanLockTimer = fan.lockTime || 0.78;
           ch.flipAngle = Math.PI * 2;
           ch.squashY = 1.32; ch.squashXZ = 0.78;
           SFX.fan();
@@ -2620,21 +2697,29 @@
         }
       }
 
-      // Paired Co-op Warp Portals
+      // Paired Co-op Warp Portals (including the Sector 11 -> Sector 12 Grand Convergence Portals!)
       if (gameStarted && !courseWon && !courseLost && ch.portalCd <= 0) {
         for (const pt of portals) {
           if (!pt.active) continue;
           const dA = Math.hypot(ch.x - pt.a[0], ch.z - pt.a[2]);
           const dB = Math.hypot(ch.x - pt.b[0], ch.z - pt.b[2]);
           let dest = null, src = null;
-          if (dA < 1.18 && Math.abs(ch.y - pt.a[1]) < 1.8) { src = pt.a; dest = pt.b; }
-          else if (!pt.oneWay && dB < 1.18 && Math.abs(ch.y - pt.b[1]) < 1.8) { src = pt.b; dest = pt.a; }
+          if (dA < 1.35 && Math.abs(ch.y - pt.a[1]) < 1.8) { src = pt.a; dest = pt.b; }
+          else if (!pt.oneWay && dB < 1.35 && Math.abs(ch.y - pt.b[1]) < 1.8) { src = pt.b; dest = pt.a; }
           if (dest) {
+            const crossRealm = Math.abs(dest[0] - ch.x) > 50.0;
             ch.x = dest[0]; ch.y = dest[1] + 0.35; ch.z = dest[2];
             ch.vx = 0; ch.vz = 0; ch.vy = 2.6;
             ch.grounded = false; ch.anchored = false; ch.jumpsLeft = 2;
             ch.portalCd = 1.45;
             ch.squashY = 1.26; ch.squashXZ = 0.80;
+            if (crossRealm) {
+              ch.spawn = [dest[0], dest[1] + 0.1, dest[2]];
+              ch.lastSafePos = [dest[0], dest[1], dest[2]];
+              if (!coop2P && ch.key === activeChar) {
+                camTargetX = dest[0]; camTargetY = dest[1] + 1.5; camTargetZ = dest[2];
+              }
+            }
             SFX.portal();
             const pCol = LINK_COLORS[pt.color] || LINK_COLORS.gold;
             spawnParticles(src[0], src[1] + 1.1, src[2], 18, pCol, 4.0, 3.2);
@@ -2644,52 +2729,25 @@
           }
         }
       }
-
-      // Invisible Center Divider Wall (x = 0) — opens inside Shared Mid-Stage Hub Zones AND the Summit Plaza!
-      let inSharedZone = ch.z <= goalPos[2] + 5.2;
-      if (!inSharedZone && currentBiome.sharedZones) {
-        for (const [zMin, zMax] of currentBiome.sharedZones) {
-          if (ch.z >= zMin && ch.z <= zMax) { inSharedZone = true; break; }
-        }
-      }
-      if (!inSharedZone) {
-        if (ch.key === "girl" && ch.x > -PLAYER_R) {
-          ch.x = -PLAYER_R;
-          if (ch.vx > 0) {
-            if (ch.vx > 2.2) spawnParticles(-0.08, ch.y + 1.0, ch.z, 3, LINK_COLORS.pink, 1.4, 1.2);
-            ch.vx = 0;
-          }
-        } else if (ch.key === "boy" && ch.x < PLAYER_R) {
-          ch.x = PLAYER_R;
-          if (ch.vx < 0) {
-            if (ch.vx < -2.2) spawnParticles(0.08, ch.y + 1.0, ch.z, 3, LINK_COLORS.blue, 1.4, 1.2);
-            ch.vx = 0;
-          }
-        }
-      }
     }
     ch.shadowY = bestShadowY;
 
-    // Auto-save Hub Checkpoints + Heart Refill at ALL 3 Convergence Sanctuary Hubs!
-    if (gameStarted && ch.grounded && currentBiome.sharedZones) {
-      for (let hi = 0; hi < currentBiome.sharedZones.length; hi++) {
-        const [zMin, zMax] = currentBiome.sharedZones[hi];
-        if (ch.z >= zMin + 1.0 && ch.z <= zMax - 1.0) {
-          const hk = `${ch.key}_${hi}`;
+    // Auto-save Milestone Checkpoints + Heart Refill at ALL Sanctuary Milestones & Grand Reunion Courtyard!
+    if (gameStarted && ch.grounded && currentBiome.milestoneZones) {
+      for (const mz of currentBiome.milestoneZones) {
+        if (ch.z >= mz.zMin && ch.z <= mz.zMax) {
+          const hk = `${ch.key}_${mz.idx}`;
           if (!visitedHubs.has(hk)) {
             visitedHubs.add(hk);
-            ch.spawn = [ch.key === "girl" ? -2.2 : 2.2, ch.y + 0.1, (zMin + zMax) * 0.5 + 1.6];
-            const teamHubKey = `team_${hi}`;
+            ch.spawn = [ch.x, ch.y + 0.1, (mz.zMin + mz.zMax) * 0.5 + 1.0];
+            const teamHubKey = `team_${mz.idx}`;
             if (!visitedHubs.has(teamHubKey)) {
               visitedHubs.add(teamHubKey);
               if (hearts < MAX_HEARTS) hearts = Math.min(MAX_HEARTS, hearts + 1);
             }
             SFX.hubCheck();
             spawnParticles(ch.x, ch.y + 1.0, ch.z, 22, LINK_COLORS.gold, 4.0, 3.2);
-            const hubTitle = hi === 2
-              ? `✨ BIOMES CONVERGED! Welcome to the ${BIOME_THEMES[currentBiome.endBiome].name} Realm! (+♥ & Checkpoint)`
-              : `✨ Convergence Hub ${hi + 1} Reached — Checkpoint Saved & +1 ♥!`;
-            showToast(hubTitle);
+            showToast(`${mz.title} — Checkpoint Saved & +1 ♥!`);
           }
           break;
         }
@@ -2705,10 +2763,10 @@
       ch.anchored = false;
     }
 
-    // Collectible Stars (Z-culled for 60 FPS across 100+ stars)
+    // Collectible Stars (X+Z culled for 60 FPS across 100+ stars)
     if (gameStarted && !courseWon && !courseLost) {
       for (const s of stars) {
-        if (s.collected || Math.abs(ch.z - s.z) > 3.5) continue;
+        if (s.collected || Math.abs(ch.z - s.z) > 3.5 || Math.abs(ch.x - s.x) > 3.5) continue;
         const dx = ch.x - s.x, dy = (ch.y + 0.95) - s.y, dz = ch.z - s.z;
         if (dx*dx + dy*dy + dz*dz < 1.25 * 1.25) {
           s.collected = true; starsCollected++;
@@ -2723,8 +2781,15 @@
       }
     }
 
-    // Relative Fall-Out Check (scales with 66m vertical ascent so high-tier falls respawn crisply!)
-    const fallLimit = Math.min(ch.spawn[1], ch.lastSafePos ? ch.lastSafePos[1] : ch.spawn[1]) - 14.0;
+    // Dynamic Local Fall-Out Check (supports deep intentional UP & DOWN drops into sunken valleys & basins!)
+    let minLocalY = 9999;
+    for (const p of platforms) {
+      if (p.fallen || Math.abs(p.x - ch.x) > 38 || Math.abs(p.z - ch.z) > 26) continue;
+      const pyLow = p.y + Math.min(0, p.liftY || 0);
+      if (pyLow < minLocalY) minLocalY = pyLow;
+    }
+    const refFloor = minLocalY < 9000 ? minLocalY : Math.min(ch.spawn[1], ch.lastSafePos ? ch.lastSafePos[1] : ch.spawn[1]);
+    const fallLimit = refFloor - 11.5;
     if (ch.y < fallLimit) {
       if (gameStarted && !courseWon && !courseLost) {
         damageTeam(ch, `${ch.key === "girl" ? "Girl" : "Boy"} fell into the sky!`, true);
@@ -2783,10 +2848,11 @@
           }
         }
         if (windState.phase === "gust" && Math.random() < 0.75) {
-          const baseZ = (chars.girl.z + chars.boy.z) * 0.5 + (Math.random() - 0.5) * 18;
-          const baseY = Math.max(chars.girl.y, chars.boy.y) + Math.random() * 4.5;
+          const chD = getCharBiome(chars.girl) === "desert" ? chars.girl : chars.boy;
+          const baseZ = chD.z + (Math.random() - 0.5) * 18;
+          const baseY = chD.y + Math.random() * 4.5;
           particles.push({
-            x: -windState.dir * 13.0, y: baseY, z: baseZ,
+            x: chD.x - windState.dir * 13.0, y: baseY, z: baseZ,
             vx: windState.dir * 24.0, vy: 0.4, vz: (Math.random() - 0.5) * 2.0,
             life: 0.65, maxLife: 0.65, scale: 0.55, col: [1.0, 0.80, 0.42],
           });
@@ -2815,7 +2881,7 @@
       }
     }
 
-    // Drift & wrap clouds dynamically around the active camera Z band across the full 1,060m climb!
+    // Drift & wrap clouds dynamically around the active camera Z band across the full 1,086m climb!
     for (const c of clouds) {
       if (c.band === "sea") {
         c.x += c.speed * dt;
@@ -2827,9 +2893,11 @@
       if (c.z < camTargetZ - 110) c.z += 150;
     }
 
-    // Simulate Pushable Heavy Rune Crates (per-platform friction, Z-culled collisions, relative cliff respawn)
+    // Simulate Pushable Heavy Rune Crates (per-platform friction, X+Z culled collisions, relative cliff respawn)
     for (const cr of crates) {
-      if (Math.abs(cr.z - chars.girl.z) > 45 && Math.abs(cr.z - chars.boy.z) > 45 && cr.vx === 0 && cr.vz === 0 && cr.vy === 0) {
+      const nearG = Math.abs(cr.z - chars.girl.z) <= 45 && Math.abs(cr.x - chars.girl.x) <= 45;
+      const nearB = Math.abs(cr.z - chars.boy.z)  <= 45 && Math.abs(cr.x - chars.boy.x)  <= 45;
+      if (!nearG && !nearB && cr.vx === 0 && cr.vz === 0 && cr.vy === 0) {
         cr.onPlate = false;
         continue;
       }
@@ -2852,7 +2920,7 @@
       cr.onPlatform = null;
       // Land on active nearby platforms
       for (const p of platforms) {
-        if (p.fallen || Math.abs(p.z - cr.z) > 16) continue;
+        if (p.fallen || Math.abs(p.z - cr.z) > 16 || Math.abs(p.x - cr.x) > 20) continue;
         if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
         const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
         if (Math.abs(cr.x - p.x) <= p.sx * 0.5 + cr.half * 0.65 && Math.abs(cr.z - p.z) <= curSz * 0.5 + cr.half * 0.65) {
@@ -3165,41 +3233,78 @@
       chars.boy.x  -= nx * push; chars.boy.z  -= nz * push;
     }
 
-    // === LIVE RED STRING OF FATE: TENSION, SNAP-BACK, CRYSTAL SLICING & BUMPER STUN ===
+    // === LIVE RED STRING OF FATE: CROSS-REALM SYNC & SAME-WORLD TETHER MECHANICS ===
+    const sameW = isSameWorld();
     const gFP = chars.girl.fingerPos, bFP = chars.boy.fingerPos;
     const ax = gFP ? gFP[0] : chars.girl.x, ay = gFP ? gFP[1] : chars.girl.y + 0.45, az = gFP ? gFP[2] : chars.girl.z;
     const bx = bFP ? bFP[0] : chars.boy.x,  by = bFP ? bFP[1] : chars.boy.y  + 0.45, bz = bFP ? bFP[2] : chars.boy.z;
     const txVec = bx - ax, tyVec = by - ay, tzVec = bz - az;
-    tetherDist = Math.hypot(txVec, tyVec, tzVec);
-    tetherCharged = chars.boy.anchored || (tetherDist >= 17.0 && tetherDist < 24.5);
-    tetherTaut = tetherDist >= 24.5;
+
+    if (sameW) {
+      tetherDist = Math.hypot(txVec, tyVec, tzVec);
+      tetherCharged = chars.boy.anchored || (tetherDist >= 17.0 && tetherDist < 24.5);
+      tetherTaut = tetherDist >= 24.5;
+    } else {
+      // Unseen separate realms: sync distance along progression Z & elevation Y (never 280m across the void!)
+      tetherDist = Math.hypot(chars.boy.z - chars.girl.z, chars.boy.y - chars.girl.y);
+      tetherCharged = chars.boy.anchored || (tetherDist >= 22.0 && tetherDist < 34.0);
+      tetherTaut = tetherDist >= 34.0;
+    }
+
+    // Grand Reunion Celebration the moment both characters enter Sector 12 (same world) for the FIRST time!
+    if (gameStarted && !courseWon && !courseLost && sameW && !reunionAnnounced) {
+      reunionAnnounced = true;
+      SFX.quotaReady();
+      spawnParticles(chars.girl.x, chars.girl.y + 1.2, chars.girl.z, 28, LINK_COLORS.pink, 4.5, 4.2);
+      spawnParticles(chars.boy.x,  chars.boy.y  + 1.2, chars.boy.z,  28, LINK_COLORS.blue, 4.5, 4.2);
+      spawnParticles(0, (chars.girl.y + chars.boy.y) * 0.5 + 1.5, (chars.girl.z + chars.boy.z) * 0.5, 32, LINK_COLORS.gold, 5.2, 4.6);
+      showToast(`✨ WORLDS REUNITED! You finally see each other in the ${BIOME_THEMES[currentBiome.endBiome].name} Temple!`);
+    }
 
     if (gameStarted && !courseWon && !courseLost) {
-      // Soft Elastic Stretch Limit (27.5m): pulls leading partner gently back instead of instant death
-      if (tetherDist > 27.5) {
-        const excess = tetherDist - 27.5;
-        const nx = txVec / tetherDist, ny = tyVec / tetherDist, nz = tzVec / tetherDist;
+      // Soft Elastic Stretch Limit: pulls leading partner gently back instead of instant death
+      const stretchLim = sameW ? 27.5 : 38.0;
+      if (tetherDist > stretchLim) {
+        const excess = tetherDist - stretchLim;
         const pull = Math.min(18.0, excess * 14.0) * dt;
         const lead = (!coop2P) ? chars[activeChar] : (chars.girl.z < chars.boy.z ? chars.girl : chars.boy);
         if (!lead.anchored) {
           const sign = lead.key === "girl" ? 1 : -1;
-          lead.vx += nx * sign * pull * 8.0;
-          lead.vz += nz * sign * pull * 8.0;
-          lead.x  += nx * sign * Math.min(0.25, excess * 0.15);
-          lead.z  += nz * sign * Math.min(0.25, excess * 0.15);
+          if (sameW) {
+            const nx = txVec / tetherDist, nz = tzVec / tetherDist;
+            lead.vx += nx * sign * pull * 8.0;
+            lead.vz += nz * sign * pull * 8.0;
+            lead.x  += nx * sign * Math.min(0.25, excess * 0.15);
+            lead.z  += nz * sign * Math.min(0.25, excess * 0.15);
+          } else {
+            // Pull only along progression Z across unseen realms (never sideways off a cliff!)
+            const dzDir = Math.sign(chars.boy.z - chars.girl.z) || 0;
+            lead.vz += dzDir * sign * pull * 7.5;
+            lead.z  += dzDir * sign * Math.min(0.22, excess * 0.14);
+          }
         }
         if (tautToastCd <= 0) {
           tautToastCd = 2.6;
-          showToast("⚠ Tether Stretched! Advance your partner forward!");
+          showToast("⚠ Red String Stretched! Advance your partner in the other realm!");
         }
       }
 
-      // Resonance Crystal Slicing (align across chasm so Energy Tether passes through Crystal!)
+      // Resonance Crystals: Echo Crystals (proximity in separate realms) & Tether-Slice Crystals (Sector 12!)
       for (const cr of crystals) {
         if (cr.activated) continue;
-        const dCr = pointSegDist3D(cr.x, cr.y, cr.z, ax, ay, az, bx, by, bz);
-        if (dCr < 1.75) {
-          cr.charge = Math.min(1.0, cr.charge + dt * (tetherCharged ? 1.85 : 1.05));
+        let hitCr = false;
+        if (cr.echo || !sameW) {
+          for (const ch of [chars.girl, chars.boy]) {
+            if (Math.hypot(ch.x - cr.x, (ch.y + 0.9) - cr.y, ch.z - cr.z) < 2.25) {
+              hitCr = true;
+              break;
+            }
+          }
+        } else {
+          hitCr = pointSegDist3D(cr.x, cr.y, cr.z, ax, ay, az, bx, by, bz) < 1.85;
+        }
+        if (hitCr) {
+          cr.charge = Math.min(1.0, cr.charge + dt * (cr.echo ? 2.4 : (tetherCharged ? 1.85 : 1.05)));
           if (Math.random() < 0.65) {
             spawnParticles(cr.x, cr.y, cr.z, 1, LINK_COLORS.gold, 2.2, 2.4);
           }
@@ -3217,8 +3322,8 @@
         }
       }
 
-      // Charged Energy Tether Bumper Stun!
-      if (tetherCharged) {
+      // Charged Energy Tether Bumper Stun (active when reunited in the same world!)
+      if (sameW && tetherCharged) {
         for (const bp of bumpers) {
           if (bp.stunTimer > 0) continue;
           const dBp = pointSegDist3D(bp.x, bp.y + 0.6, bp.z, ax, ay, az, bx, by, bz);
@@ -3226,7 +3331,7 @@
             bp.stunTimer = 3.8;
             SFX.stun();
             spawnParticles(bp.x, bp.y + 0.7, bp.z, 18, [0.38, 0.92, 1.0], 4.2, 3.2);
-            showToast("⚡ Bumper Stunned by Charged Tether (3.8s)!");
+            showToast("⚡ Bumper Stunned by Charged Red String (3.8s)!");
           }
         }
       }
@@ -3270,11 +3375,11 @@
       document.getElementById("win-overlay").classList.remove("hidden");
     }
 
-    // Camera follow (orbits start islands on Title Screen, tracks active character or midpoint in gameplay)
+    // Camera follow (orbits Girl's starting terrace on Title Screen; tracks active character or reunited midpoint in gameplay)
     let tx, ty, tz;
     if (!gameStarted) {
-      tx = 0; ty = 2.0; tz = -4.5;
-    } else if (coop2P) {
+      tx = chars.girl.x; ty = chars.girl.y + 2.0; tz = chars.girl.z - 4.0;
+    } else if (coop2P && sameW) {
       tx = (chars.girl.x + chars.boy.x) * 0.5;
       ty = (chars.girl.y + chars.boy.y) * 0.5 + 1.6;
       tz = (chars.girl.z + chars.boy.z) * 0.5;
@@ -3340,37 +3445,73 @@
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 
-  let lastT = performance.now();
-  function frame(now) {
-    const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now;
-    updatePhysics(dt);
+  // Helpers for Red String 3D anti-clipping & platform-edge magical fade
+  function pushOutBoxStr(pt, cx, topY, botY, cz, halfW, halfD, preferTop) {
+    const minX = cx - halfW, maxX = cx + halfW;
+    const minZ = cz - halfD, maxZ = cz + halfD;
+    if (pt[0] <= minX || pt[0] >= maxX || pt[1] <= botY || pt[1] >= topY || pt[2] <= minZ || pt[2] >= maxZ) return false;
+    const toTop = topY - pt[1];
+    if (preferTop && toTop <= 0.72) { pt[1] = topY; return true; }
+    const toBot = pt[1] - botY;
+    const toL = pt[0] - minX, toR = maxX - pt[0];
+    const toBack = pt[2] - minZ, toFront = maxZ - pt[2];
+    let best = toTop, axis = 0;
+    if (toBot < best) { best = toBot; axis = 1; }
+    if (toL < best) { best = toL; axis = 2; }
+    if (toR < best) { best = toR; axis = 3; }
+    if (toBack < best) { best = toBack; axis = 4; }
+    if (toFront < best) { best = toFront; axis = 5; }
+    if (axis === 0) pt[1] = topY;
+    else if (axis === 1) pt[1] = botY;
+    else if (axis === 2) pt[0] = minX;
+    else if (axis === 3) pt[0] = maxX;
+    else if (axis === 4) pt[2] = minZ;
+    else pt[2] = maxZ;
+    return true;
+  }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = Math.floor(canvas.clientWidth * dpr), ch = Math.floor(canvas.clientHeight * dpr);
-    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
+  function pushOutCylStr(pt, cx, cz, botY, topY, r) {
+    if (pt[1] <= botY || pt[1] >= topY) return;
+    const dx = pt[0] - cx, dz = pt[2] - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
+      const d = Math.sqrt(d2) || 0.0001;
+      pt[0] = cx + (dx / d) * r;
+      pt[2] = cz + (dz / d) * r;
+    }
+  }
 
-    // --- PASS 1: DYNAMIC DUAL-BIOME CONVERGENCE SKY DOME ---
-    // Smoothly crossfades Girl's biome sky <-> Boy's biome sky, then converges into End Biome sky!
-    const totalLen = Math.max(1, Math.abs(goalPos[2]));
-    const prog = Math.max(0, Math.min(1, -camTargetZ / totalLen));
-    const convU = Math.max(0, Math.min(1, (prog - 0.60) / 0.26));
-    const conv = convU * convU * (3 - 2 * convU);
-    const sideT = Math.max(0, Math.min(1, (camTargetX + 6.5) / 13.0));
-    const sG = currentBiome.skyGirl || currentBiome.sky;
-    const sB = currentBiome.skyBoy  || currentBiome.sky;
-    const sE = currentBiome.skyEnd  || currentBiome.sky;
-    const skyBlend = Math.min(1, dt * 3.6);
-    for (const k of ["bot", "mid", "top", "sun", "fog"]) {
-      for (let c = 0; c < 3; c++) {
-        const dual = sG[k][c] + (sB[k][c] - sG[k][c]) * sideT;
-        const target = dual + (sE[k][c] - dual) * conv;
-        curSky[k][c] += (target - curSky[k][c]) * skyBlend;
+  function findCharPlatform(ch) {
+    if (ch.onPlatform && !ch.onPlatform.fallen) return ch.onPlatform;
+    let best = null, bestY = -999;
+    for (const p of platforms) {
+      if (p.fallen || Math.abs(p.x - ch.x) > 20 || Math.abs(p.z - ch.z) > 20) continue;
+      if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
+      const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
+      if (Math.abs(ch.x - p.x) <= p.sx * 0.5 + 0.35 && Math.abs(ch.z - p.z) <= curSz * 0.5 + 0.35) {
+        if (p.y <= ch.y + 0.35 && p.y >= ch.y - 4.8 && p.y > bestY) {
+          bestY = p.y;
+          best = p;
+        }
       }
     }
-    const sky = curSky;
+    return best;
+  }
+
+  function smoothstep(e0, e1, x) {
+    const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return u * u * (3 - 2 * u);
+  }
+
+  // Per-character posed bone cache (computed once per frame so 2P split-screen never double-steps anims!)
+  const charPoseCache = { girl: null, boy: null };
+
+  function renderViewport(vx, vy, vw, vh, targetX, targetY, targetZ, sky, hideCharKey, viewWorldX, isUnified2P, dt) {
+    gl.viewport(vx, vy, vw, vh);
+    gl.scissor(vx, vy, vw, vh);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+
+    // --- PASS 1: PER-REALM SKY DOME ---
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.useProgram(skyProg);
@@ -3386,20 +3527,20 @@
     gl.uniform3fv(gl.getUniformLocation(skyProg, "uSunCol"), sky.sun);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // Camera with anti-clipping raycast (Z-culled), dynamic 2P framing & hit shake
+    // Camera with anti-clipping raycast (X+Z culled to current realm!), dynamic 2P framing & hit shake
     const dirX = Math.sin(camYaw) * Math.cos(camPitch);
     const dirY = Math.sin(camPitch);
     const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
     const dyn2PDist = Math.max(13.5, Math.min(26.0, 9.5 + tetherDist * 0.72));
-    let effDist = !gameStarted ? 16.5 : (coop2P ? Math.max(camDist, dyn2PDist) : camDist);
+    let effDist = !gameStarted ? 15.0 : (isUnified2P ? Math.max(camDist, dyn2PDist) : camDist);
     for (const p of platforms) {
-      if (p.fallen || Math.abs(p.z - camTargetZ) > 36 || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
+      if (p.fallen || Math.abs(p.z - targetZ) > 36 || Math.abs(p.x - viewWorldX) > 75 || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
       const pad = 0.38;
       const minX = p.x - p.sx*0.5 - pad, maxX = p.x + p.sx*0.5 + pad;
       const minY = p.y - p.sy - pad,     maxY = p.y + pad*0.5;
       const minZ = p.z - p.sz*0.5 - pad, maxZ = p.z + p.sz*0.5 + pad;
       let tmin = 0.0, tmax = effDist, hit = true;
-      for (const [o, d, b0, b1] of [[camTargetX, dirX, minX, maxX], [camTargetY, dirY, minY, maxY], [camTargetZ, dirZ, minZ, maxZ]]) {
+      for (const [o, d, b0, b1] of [[targetX, dirX, minX, maxX], [targetY, dirY, minY, maxY], [targetZ, dirZ, minZ, maxZ]]) {
         if (Math.abs(d) < 1e-6) { if (o < b0 || o > b1) { hit = false; break; } }
         else {
           let t1 = (b0 - o) / d, t2 = (b1 - o) / d;
@@ -3412,17 +3553,20 @@
     }
     const shakeX = camShake > 0 ? Math.sin(simTime * 82.0) * camShake * 0.45 : 0;
     const shakeY = camShake > 0 ? Math.cos(simTime * 96.0) * camShake * 0.35 : 0;
-    const lookX = camTargetX + shakeX;
-    const lookY = camTargetY + shakeY;
-    const lookZ = camTargetZ;
+    const lookX = targetX + shakeX;
+    const lookY = targetY + shakeY;
+    const lookZ = targetZ;
     const camX = lookX + effDist * dirX;
     const camY = lookY + effDist * dirY;
     const camZ = lookZ + effDist * dirZ;
-    const proj = mat4Perspective(45 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), 0.1, 280.0);
+    const proj = mat4Perspective(45 * Math.PI / 180, vw / Math.max(1, vh), 0.1, 280.0);
     const view = mat4LookAt([camX, camY, camZ], [lookX, lookY, lookZ], [0, 1, 0]);
 
-    // --- PASS 2: 3D BIOME WORLD & 26 PREFABS (Z-CULLED FOR LOCKED 60 FPS!) ---
+    // --- PASS 2: 3D BIOME WORLD & 26 PREFABS (STRICT REALM X-CULL + Z-CULL!) ---
     const CULL_Z = 128.0;
+    const CULL_X = 75.0; // Realms are 280m apart — guarantees ZERO cross-realm visibility!
+    const inRealm = (x, z) => Math.abs(x - viewWorldX) <= CULL_X && Math.abs(z - targetZ) <= CULL_Z;
+
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
@@ -3433,34 +3577,32 @@
     gl.uniform3fv(wLoc.uFogCol, sky.fog);
 
     for (const p of platforms) {
-      if (p.fallen || Math.abs(p.z - camTargetZ) > CULL_Z || (p.prefab === "drawbridge" && p.ext < 0.04)) continue;
+      if (p.fallen || !inRealm(p.x, p.z) || (p.prefab === "drawbridge" && p.ext < 0.04)) continue;
       const m = PREFABS[p.prefab] || PREFABS.grass_island;
       const sz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
       let tint = p.color ? LINK_COLORS[p.color] : [1, 1, 1];
-      if (p.crumble) {
-        tint = p.crumbleTimer > 0 ? [1.0, 0.36, 0.28] : [0.96, 0.88, 0.72];
-      }
+      if (p.crumble) tint = p.crumbleTimer > 0 ? [1.0, 0.36, 0.28] : [0.96, 0.88, 0.72];
       drawWorldMesh(m, mat4TRS(p.x + (p.shakeX || 0), p.y, p.z, 0, 0, 0, p.sx, p.sy, sz), tint);
     }
     for (const lv of levers) {
-      if (Math.abs(lv.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(lv.x, lv.z)) continue;
       const tilt = lv.active ? 0.55 : -0.35;
       const col = lv.active ? [0.32, 0.96, 0.62] : LINK_COLORS[lv.color];
       drawWorldMesh(PREFABS.coop_lever, mat4TRS(lv.x, lv.y, lv.z, 0, 0, tilt, 1, 1, 1), col);
     }
     for (const pl of plates) {
-      if (Math.abs(pl.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(pl.x, pl.z)) continue;
       const sy = pl.pressed ? 0.45 : 1.0;
       const col = pl.pressed ? [0.32, 0.96, 0.62] : LINK_COLORS[pl.color];
       drawWorldMesh(PREFABS.pressure_plate, mat4TRS(pl.x, pl.y, pl.z, 0, 0, 0, 1, sy, 1), col);
     }
     for (const g of gates) {
-      if (g.openT >= 0.98 || Math.abs(g.z - camTargetZ) > CULL_Z) continue;
+      if (g.openT >= 0.98 || !inRealm(g.x, g.z)) continue;
       const sy = (1.0 - g.openT) * 1.48;
       drawWorldMesh(PREFABS.energy_gate, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx, sy, 1), LINK_COLORS[g.color]);
     }
     for (const bp of bumpers) {
-      if (Math.abs(bp.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(bp.x, bp.z)) continue;
       const stunned = bp.stunTimer > 0;
       const jx = stunned ? Math.sin(simTime * 75.0) * 0.06 : 0;
       const bTint = (bp.biome && BIOME_THEMES[bp.biome]) ? BIOME_THEMES[bp.biome].bumperTint : currentBiome.bumperTint;
@@ -3469,19 +3611,17 @@
       drawWorldMesh(PREFABS.hazard_bumper, mat4TRS(bp.x + jx, bp.y, bp.z, spin, 0, 0, 1, 1, 1), col, 1.0, stunned ? 0.35 : 0.0);
     }
     for (const b of bounces) {
-      if (Math.abs(b.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(b.x, b.z)) continue;
       const sY = 1.0 + Math.sin(b.anim * Math.PI * 2) * 0.28 * b.anim;
       drawWorldMesh(PREFABS.bounce_pad, mat4TRS(b.x, b.y, b.z, 0, 0, 0, 1 / Math.sqrt(sY), sY, 1 / Math.sqrt(sY)), currentBiome.bounceTint);
     }
-    // Pushable Heavy Rune Crates (glow emerald when holding down a Pressure Plate!)
     for (const cr of crates) {
-      if (Math.abs(cr.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(cr.x, cr.z)) continue;
       const col = cr.onPlate ? [0.46, 0.98, 0.72] : [1.0, 0.96, 0.88];
       drawWorldMesh(PREFABS.rune_crate, mat4TRS(cr.x, cr.y, cr.z, 0, 0, 0, 1, 1, 1), col, 1.0, cr.onPlate ? 0.35 : 0.0);
     }
-    // Timed Co-op Switches + Floating 3D Shrinking Countdown Ring
     for (const sw of timedSwitches) {
-      if (Math.abs(sw.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(sw.x, sw.z)) continue;
       const active = sw.timer > 0;
       const frac = active ? Math.max(0.05, sw.timer / sw.duration) : 0;
       const urgent = active && sw.timer <= 2.5 && (Math.floor(simTime * 10) % 2 === 0);
@@ -3492,42 +3632,32 @@
         drawWorldMesh(PREFABS.ring, mat4TRS(sw.x, sw.y + 0.48 + (1 - frac) * 0.25, sw.z, simTime * 2.5, 0, 0, ringSc, 1, ringSc), col, 1.0, 0.95);
       }
     }
-    // Cracked Crystal / Boulder Barriers (Pink = Girl Dash F, Blue = Boy Anchor Slam F)
     for (const br of barriers) {
-      if (br.broken || Math.abs(br.z - camTargetZ) > CULL_Z) continue;
+      if (br.broken || !inRealm(br.x, br.z)) continue;
       const pulse = 0.5 + 0.5 * Math.sin(simTime * 5.0 + br.x);
       const baseCol = LINK_COLORS[br.color] || LINK_COLORS.pink;
-      const col = [
-        baseCol[0] * (0.78 + pulse * 0.22),
-        baseCol[1] * (0.78 + pulse * 0.22),
-        baseCol[2] * (0.78 + pulse * 0.22),
-      ];
+      const col = [baseCol[0] * (0.78 + pulse * 0.22), baseCol[1] * (0.78 + pulse * 0.22), baseCol[2] * (0.78 + pulse * 0.22)];
       drawWorldMesh(PREFABS.cracked_barrier, mat4TRS(br.x, br.y, br.z, 0, 0, 0, br.sx, 1.0, br.sz), col, 1.0, 0.25 + pulse * 0.30);
     }
-    // Directional Wind Fans / Geyser Vents + Spinning Blades
     for (const fan of fans) {
-      if (Math.abs(fan.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(fan.x, fan.z)) continue;
       const col = fan.active ? (LINK_COLORS[fan.color] || [0.46, 0.94, 1.0]) : [0.46, 0.50, 0.58];
       drawWorldMesh(PREFABS.wind_fan, mat4TRS(fan.x, fan.y, fan.z, 0, 0, 0, 1, 1, 1), col, 1.0, fan.active ? 0.35 : 0.0);
       drawWorldMesh(PREFABS.fan_blades, mat4TRS(fan.x, fan.y, fan.z, fan.spin, 0, 0, 1, 1, 1), fan.active ? [0.92, 0.99, 1.0] : [0.55, 0.58, 0.65], 1.0, fan.active ? 0.50 : 0.0);
     }
-    // Paired Co-op Warp Portals (Shimmering twin rings!)
     for (const pt of portals) {
       const baseCol = LINK_COLORS[pt.color] || LINK_COLORS.gold;
       const pulse = pt.active ? (0.85 + 0.15 * Math.sin(simTime * 6.5)) : 0.45;
-      const col = pt.active
-        ? [baseCol[0] * pulse, baseCol[1] * pulse, baseCol[2] * pulse]
-        : [0.42, 0.46, 0.54];
+      const col = pt.active ? [baseCol[0] * pulse, baseCol[1] * pulse, baseCol[2] * pulse] : [0.42, 0.46, 0.54];
       const sc = pt.active ? (1.0 + Math.sin(simTime * 4.5) * 0.04) : 0.92;
-      if (Math.abs(pt.a[2] - camTargetZ) <= CULL_Z) {
+      if (inRealm(pt.a[0], pt.a[2])) {
         drawWorldMesh(PREFABS.warp_portal, mat4TRS(pt.a[0], pt.a[1], pt.a[2], 0, 0, 0, sc, sc, 1), col, 1.0, pt.active ? 0.72 : 0.0);
       }
-      if (Math.abs(pt.b[2] - camTargetZ) <= CULL_Z) {
+      if (inRealm(pt.b[0], pt.b[2])) {
         drawWorldMesh(PREFABS.warp_portal, mat4TRS(pt.b[0], pt.b[1], pt.b[2], 0, 0, 0, sc, sc, 1), col, 1.0, pt.active ? 0.72 : 0.0);
       }
     }
-    // Dual Goal Arch + Paired Girl (Pink) & Boy (Blue) Goal Pads (dimmed until Star Quota met)
-    if (Math.abs(goalPos[2] - camTargetZ) <= CULL_Z) {
+    if (inRealm(goalPos[0], goalPos[2])) {
       const quotaMet = starsCollected >= starQuota;
       drawWorldMesh(PREFABS.goal_pad_arch, mat4TRS(goalPos[0], goalPos[1], goalPos[2], 0, 0, 0, 1, 1, 1), quotaMet ? [1, 1, 1] : [0.74, 0.76, 0.82]);
       const gPadCol = !quotaMet ? [0.52, 0.54, 0.62] : (chars.girl.onGoalPad ? [0.32, 0.96, 0.62] : LINK_COLORS.pink);
@@ -3535,48 +3665,46 @@
       drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] - 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.girl.onGoalPad ? 0.5 : 1.0, 1.15), gPadCol);
       drawWorldMesh(PREFABS.pressure_plate, mat4TRS(goalPos[0] + 1.5, goalPos[1], goalPos[2], 0, 0, 0, 1.15, chars.boy.onGoalPad  ? 0.5 : 1.0, 1.15), bPadCol);
     }
-
-    // Floating Resonance Crystals at x = 0 (slice with Energy Tether!)
     for (const cr of crystals) {
-      if (Math.abs(cr.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(cr.x, cr.z)) continue;
       const bob = Math.sin(simTime * 2.8 + cr.z) * 0.22;
       const spin = simTime * (cr.activated ? 1.2 : (2.2 + cr.charge * 9.0));
       const sc = cr.activated ? 0.55 : (1.0 + cr.charge * 0.35);
-      const col = cr.activated
-        ? [0.34, 0.96, 0.66]
-        : (cr.charge > 0.05 ? [1.0, 0.95, 0.50] : [0.98, 0.82, 0.34]);
+      const col = cr.activated ? [0.34, 0.96, 0.66] : (cr.charge > 0.05 ? [1.0, 0.95, 0.50] : [0.98, 0.82, 0.34]);
       drawWorldMesh(PREFABS.resonance_crystal, mat4TRS(cr.x, cr.y + bob, cr.z, spin, 0, 0, sc, sc, sc), col, 1.0, cr.charge > 0.05 ? 0.85 : 0.25);
     }
-
-    // Boy's Heavy Anchor Rune
-    if (chars.boy.anchored) {
+    if (chars.boy.anchored && hideCharKey !== "boy" && inRealm(chars.boy.x, chars.boy.z)) {
       const aPulse = 1.0 + Math.sin(simTime * 8.0) * 0.06;
       drawWorldMesh(PREFABS.anchor_rune, mat4TRS(chars.boy.x, chars.boy.y + 0.03, chars.boy.z, simTime * 1.4, 0, 0, aPulse, 1.0, aPulse), [0.42, 0.90, 1.0], 1.0, 0.85);
     }
-
     for (const s of stars) {
-      if (s.collected || Math.abs(s.z - camTargetZ) > CULL_Z) continue;
+      if (s.collected || !inRealm(s.x, s.z)) continue;
       drawWorldMesh(PREFABS.star, mat4TRS(s.x, s.y + Math.sin(simTime * 3.2 + s.phase) * 0.18, s.z, simTime * 2.2 + s.phase, 0, 0, 1, 1, 1));
     }
     for (const pr of props) {
-      if (Math.abs(pr.z - camTargetZ) > CULL_Z) continue;
+      if (!inRealm(pr.x, pr.z)) continue;
       const m = PREFABS[pr.prefab] || PREFABS.pine_tree;
       const sway = (pr.prefab === "pine_tree" || pr.prefab === "blossom_tree") ? Math.sin(simTime * 1.4 + pr.x) * 0.03 : 0;
       drawWorldMesh(m, mat4TRS(pr.x, pr.y, pr.z, 0, 0, sway, pr.s, pr.s, pr.s));
     }
     for (const cl of clouds) {
-      drawWorldMesh(PREFABS.cloud, mat4TRS(cl.x, camTargetY + cl.yOff, cl.z, 0, 0, 0, cl.s, cl.s, cl.s));
+      let cz = cl.z;
+      while (cz > targetZ + 40) cz -= 150;
+      while (cz < targetZ - 110) cz += 150;
+      drawWorldMesh(PREFABS.cloud, mat4TRS(viewWorldX + cl.x, targetY + cl.yOff, cz, 0, 0, 0, cl.s, cl.s, cl.s));
     }
     for (const pt of particles) {
+      if (!inRealm(pt.x, pt.z)) continue;
       const sc = pt.scale * Math.max(0.05, pt.life / pt.maxLife);
       drawWorldMesh(PREFABS.particle, mat4TRS(pt.x, pt.y, pt.z, 0, 0, 0, sc, sc, sc), pt.col, 1.0, 1.0);
     }
 
-    // Drop Shadows + Active Selection Ring
+    // Drop Shadows + Active Selection Ring (strictly skips hidden partner!)
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     for (const ch of [chars.girl, chars.boy]) {
+      if (ch.key === hideCharKey) continue;
       if (ch.shadowY > -500) {
         const h = Math.max(0, ch.y - ch.shadowY);
         const rad = Math.max(0.18, 0.56 - h * 0.045);
@@ -3591,7 +3719,7 @@
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 
-    // --- PASS 3: BOTH RIGGED & SKELETALLY ANIMATED CHIBI CHARACTERS ---
+    // --- PASS 3: RIGGED CHIBI CHARACTERS (NEVER DRAWS THE UNSEEN PARTNER!) ---
     gl.useProgram(chibiProg);
     gl.uniformMatrix4fv(cLoc.uProj, false, proj);
     gl.uniformMatrix4fv(cLoc.uView, false, view);
@@ -3599,64 +3727,36 @@
     gl.uniform1i(cLoc.uTexLinear, isWebGL2 ? 1 : 0);
 
     for (const ch of [chars.girl, chars.boy]) {
-      const speed = Math.hypot(ch.vx, ch.vz);
-      let clip = "Idle", scale = 1.0;
-      if (courseWon) { clip = "Action"; }
-      else if (!ch.grounded) { clip = ch.vy > -4.5 ? "Jump" : "Fall"; scale = 1.15; }
-      else if (speed > 0.25 && ch.dashing) { clip = "Run"; scale = Math.max(0.95, speed / 9.0); }
-      else if (speed > 0.25) { clip = "Walk"; scale = Math.max(0.85, speed / 5.5); }
-      else if (ch.emoteTimer > 0) { clip = "Action"; }
-      updateAnimController(ch.anim, clip, dt, scale);
-
-      const mesh = chibiMeshes[ch.key];
-      const bones = computeSkinMatrices(mesh, ch.anim);
-      const flipLift = ch.flipAngle > 0.001 ? 0.98 * (1.0 - Math.cos(ch.flipAngle)) : 0.0;
-      const model = mat4TRS(ch.x, ch.y + flipLift, ch.z, ch.yaw, ch.flipAngle, 0, ch.squashXZ, ch.squashY, ch.squashXZ);
-
-      // Extract exact animated fingertip world position from 44-bone skeleton!
-      // Girl: Right Hand Fingers (bone 31, inner side facing Boy)
-      // Boy:  Left Hand Fingers  (bone 24, inner side facing Girl)
-      const fBoneIdx = ch.key === "girl" ? 31 : 24;
-      const fw = skinTmpWorld[fBoneIdx];
-      if (fw) {
-        const lx = fw[12], ly = fw[13], lz = fw[14];
-        ch.fingerPos = [
-          model[0]*lx + model[4]*ly + model[8]*lz  + model[12],
-          model[1]*lx + model[5]*ly + model[9]*lz  + model[13],
-          model[2]*lx + model[6]*ly + model[10]*lz + model[14],
-        ];
-      }
-
+      if (ch.key === hideCharKey) continue;
+      const pose = charPoseCache[ch.key];
+      if (!pose) continue;
       const hurtFlash = ch.invulnTimer > 0 && (Math.floor(ch.invulnTimer * 16) % 2 === 0);
-      drawChibi(mesh, model, bones, hurtFlash);
+      drawChibi(pose.mesh, pose.model, pose.bones, hurtFlash);
     }
 
-    // --- PASS 4: RED STRING OF FATE TIED TO GIRL'S & BOY'S FINGERS ---
-    if (chars.girl.fingerPos && chars.boy.fingerPos) {
-      gl.useProgram(worldProg);
-      gl.uniformMatrix4fv(wLoc.uProj, false, proj);
-      gl.uniformMatrix4fv(wLoc.uView, false, view);
-      gl.uniform3fv(wLoc.uCamPos, [camX, camY, camZ]);
-      gl.uniform3fv(wLoc.uFogCol, sky.fog);
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
+    // --- PASS 4: MAGICAL RED STRING OF FATE (ANTI-CLIPPED + PLATFORM-EDGE FADE!) ---
+    gl.useProgram(worldProg);
+    gl.uniformMatrix4fv(wLoc.uProj, false, proj);
+    gl.uniformMatrix4fv(wLoc.uView, false, view);
+    gl.uniform3fv(wLoc.uCamPos, [camX, camY, camZ]);
+    gl.uniform3fv(wLoc.uFogCol, sky.fog);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
 
+    const STR_PAD = 0.032;
+    const knotCol = tetherCharged ? [1.0, 0.24, 0.26] : [0.96, 0.08, 0.14];
+    const thick = tetherTaut ? 1.25 : (tetherCharged ? 1.15 + Math.sin(simTime * 14.0) * 0.12 : 0.92);
+
+    if (hideCharKey === null && chars.girl.fingerPos && chars.boy.fingerPos) {
+      // === REUNITED IN SECTOR 12: FULL 32-SEGMENT FINGER-TO-FINGER RED STRING ===
       const [gx, gy, gz] = chars.girl.fingerPos;
       const [bx, by, bz] = chars.boy.fingerPos;
-
-      // Crimson finger-tie loops & tiny ribbon knots right around both fingers
-      const knotCol = tetherCharged ? [1.0, 0.24, 0.26] : [0.96, 0.08, 0.14];
       drawWorldMesh(PREFABS.red_knot, mat4TRS(gx, gy, gz, chars.girl.yaw, 0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
       drawWorldMesh(PREFABS.red_knot, mat4TRS(bx, by, bz, chars.boy.yaw,  0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
 
-      // Silky 32-segment crimson Red String with full 3D anti-clipping (ground, platforms, gates, props, bumpers & bodies)
       const NSEG = 32;
-      const STR_PAD = 0.032;
       const sag = tetherTaut ? 0.04 : (tetherCharged ? 0.14 : Math.min(1.10, tetherDist * 0.068));
-      const thick = tetherTaut ? 1.25 : (tetherCharged ? 1.15 + Math.sin(simTime * 14.0) * 0.12 : 0.92);
-
-      // Build initial natural catenary + subtle breeze sway
       const pts = new Array(NSEG + 1);
       pts[0] = [gx, gy, gz];
       pts[NSEG] = [bx, by, bz];
@@ -3666,121 +3766,55 @@
         const breeze = tetherTaut
           ? Math.sin(simTime * 48.0 + t * 18.0) * 0.022 * arch
           : Math.sin(simTime * 3.0 + t * 5.0) * 0.050 * arch;
-        pts[i] = [
-          gx + (bx - gx) * t,
-          gy + (by - gy) * t - arch * sag + breeze * 0.35,
-          gz + (bz - gz) * t + breeze,
-        ];
+        pts[i] = [gx + (bx - gx) * t, gy + (by - gy) * t - arch * sag + breeze * 0.35, gz + (bz - gz) * t + breeze];
       }
 
-      function pushOutBox(pt, cx, topY, botY, cz, halfW, halfD, preferTop) {
-        const minX = cx - halfW, maxX = cx + halfW;
-        const minZ = cz - halfD, maxZ = cz + halfD;
-        if (pt[0] <= minX || pt[0] >= maxX || pt[1] <= botY || pt[1] >= topY || pt[2] <= minZ || pt[2] >= maxZ) return false;
-        const toTop = topY - pt[1];
-        if (preferTop && toTop <= 0.72) {
-          pt[1] = topY;
-          return true;
-        }
-        const toBot = pt[1] - botY;
-        const toL = pt[0] - minX, toR = maxX - pt[0];
-        const toBack = pt[2] - minZ, toFront = maxZ - pt[2];
-        let best = toTop, axis = 0;
-        if (toBot < best) { best = toBot; axis = 1; }
-        if (toL < best) { best = toL; axis = 2; }
-        if (toR < best) { best = toR; axis = 3; }
-        if (toBack < best) { best = toBack; axis = 4; }
-        if (toFront < best) { best = toFront; axis = 5; }
-        if (axis === 0) pt[1] = topY;
-        else if (axis === 1) pt[1] = botY;
-        else if (axis === 2) pt[0] = minX;
-        else if (axis === 3) pt[0] = maxX;
-        else if (axis === 4) pt[2] = minZ;
-        else pt[2] = maxZ;
-        return true;
-      }
+      const strZMin = Math.min(gz, bz) - 18.0, strZMax = Math.max(gz, bz) + 18.0;
+      const nearPlats    = platforms.filter((p) => !p.fallen && Math.abs(p.x - viewWorldX) <= 45 && p.z >= strZMin && p.z <= strZMax && (p.prefab !== "drawbridge" || p.ext >= 0.25));
+      const nearGates    = gates.filter((g) => g.openT < 0.85 && Math.abs(g.x - viewWorldX) <= 45 && g.z >= strZMin && g.z <= strZMax);
+      const nearBarriers = barriers.filter((br) => !br.broken && Math.abs(br.x - viewWorldX) <= 45 && br.z >= strZMin && br.z <= strZMax);
+      const nearCrates   = crates.filter((cr) => Math.abs(cr.x - viewWorldX) <= 45 && cr.z >= strZMin && cr.z <= strZMax);
+      const nearProps    = props.filter((pr) => Math.abs(pr.x - viewWorldX) <= 45 && pr.z >= strZMin && pr.z <= strZMax);
+      const nearBounces  = bounces.filter((b) => Math.abs(b.x - viewWorldX) <= 45 && b.z >= strZMin && b.z <= strZMax);
+      const nearBumpers  = bumpers.filter((bp) => Math.abs(bp.x - viewWorldX) <= 45 && bp.z >= strZMin && bp.z <= strZMax);
 
-      function pushOutCyl(pt, cx, cz, botY, topY, r) {
-        if (pt[1] <= botY || pt[1] >= topY) return;
-        const dx = pt[0] - cx, dz = pt[2] - cz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < r * r) {
-          const d = Math.sqrt(d2) || 0.0001;
-          pt[0] = cx + (dx / d) * r;
-          pt[2] = cz + (dz / d) * r;
-        }
-      }
-
-      const strZMin = Math.min(gz, bz) - 18.0;
-      const strZMax = Math.max(gz, bz) + 18.0;
-      const nearPlats    = platforms.filter((p) => !p.fallen && p.z >= strZMin && p.z <= strZMax && (p.prefab !== "drawbridge" || p.ext >= 0.25));
-      const nearGates    = gates.filter((g) => g.openT < 0.85 && g.z >= strZMin && g.z <= strZMax);
-      const nearBarriers = barriers.filter((br) => !br.broken && br.z >= strZMin && br.z <= strZMax);
-      const nearCrates   = crates.filter((cr) => cr.z >= strZMin && cr.z <= strZMax);
-      const nearProps    = props.filter((pr) => pr.z >= strZMin && pr.z <= strZMax);
-      const nearBounces  = bounces.filter((b) => b.z >= strZMin && b.z <= strZMax);
-      const nearBumpers  = bumpers.filter((bp) => bp.z >= strZMin && bp.z <= strZMax);
-
-      function resolveStringNode(pt, checkChars) {
-        // 1. All active nearby ground/island/bridge/lift platforms (never clips the ground!)
+      function resolveNode(pt, checkChars) {
         for (const p of nearPlats) {
           const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
-          pushOutBox(pt, p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true);
+          pushOutBoxStr(pt, p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true);
         }
-        // 2. Closed Energy Gates, Cracked Barriers & Pushable Crates
-        for (const g of nearGates) {
-          pushOutBox(pt, g.x, g.y + 4.2 * (1 - g.openT) + STR_PAD, g.y - STR_PAD, g.z, g.sx * 0.5 + STR_PAD, 0.30, false);
-        }
-        for (const br of nearBarriers) {
-          pushOutBox(pt, br.x, br.y + 2.4 + STR_PAD, br.y - STR_PAD, br.z, br.sx * 0.5 + STR_PAD, br.sz * 0.5 + STR_PAD, false);
-        }
-        for (const cr of nearCrates) {
-          pushOutBox(pt, cr.x, cr.y + cr.h + STR_PAD, cr.y - STR_PAD, cr.z, cr.half + STR_PAD, cr.half + STR_PAD, true);
-        }
-        // 3. Solid Biome Props (trees, cacti, obelisks, ice crystals, coral)
-        for (const pr of nearProps) {
-          pushOutCyl(pt, pr.x, pr.z, pr.y, pr.y + 2.25 * pr.s, 0.46 * pr.s + STR_PAD);
-        }
-        // 4. Goal Arch Pillars & Overhead Beam
+        for (const g of nearGates) pushOutBoxStr(pt, g.x, g.y + 4.2 * (1 - g.openT) + STR_PAD, g.y - STR_PAD, g.z, g.sx * 0.5 + STR_PAD, 0.30, false);
+        for (const br of nearBarriers) pushOutBoxStr(pt, br.x, br.y + 2.4 + STR_PAD, br.y - STR_PAD, br.z, br.sx * 0.5 + STR_PAD, br.sz * 0.5 + STR_PAD, false);
+        for (const cr of nearCrates) pushOutBoxStr(pt, cr.x, cr.y + cr.h + STR_PAD, cr.y - STR_PAD, cr.z, cr.half + STR_PAD, cr.half + STR_PAD, true);
+        for (const pr of nearProps) pushOutCylStr(pt, pr.x, pr.z, pr.y, pr.y + 2.25 * pr.s, 0.46 * pr.s + STR_PAD);
         if (goalPos[2] >= strZMin && goalPos[2] <= strZMax) {
-          pushOutCyl(pt, goalPos[0] - 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.85, 0.34);
-          pushOutCyl(pt, goalPos[0] + 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.85, 0.34);
-          pushOutBox(pt, goalPos[0], goalPos[1] + 4.04, goalPos[1] + 3.32, goalPos[2], 2.94, 0.30, false);
+          pushOutCylStr(pt, goalPos[0] - 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.85, 0.34);
+          pushOutCylStr(pt, goalPos[0] + 2.6, goalPos[2], goalPos[1], goalPos[1] + 3.85, 0.34);
+          pushOutBoxStr(pt, goalPos[0], goalPos[1] + 4.04, goalPos[1] + 3.32, goalPos[2], 2.94, 0.30, false);
         }
-        // 5. Bounce Pads & Sweeping Bumpers
-        for (const b of nearBounces) {
-          pushOutCyl(pt, b.x, b.z, b.y, b.y + 0.84, 0.88);
-        }
-        for (const bp of nearBumpers) {
-          pushOutCyl(pt, bp.x, bp.z, bp.y, bp.y + 1.24, 0.78);
-        }
-        // 6. Girl & Boy torso/head bodies (interior nodes wrap smoothly around instead of cutting through)
+        for (const b of nearBounces) pushOutCylStr(pt, b.x, b.z, b.y, b.y + 0.84, 0.88);
+        for (const bp of nearBumpers) pushOutCylStr(pt, bp.x, bp.z, bp.y, bp.y + 1.24, 0.78);
         if (checkChars) {
-          pushOutCyl(pt, chars.girl.x, chars.girl.z, chars.girl.y + 0.05, chars.girl.y + 1.90, 0.36);
-          pushOutCyl(pt, chars.boy.x,  chars.boy.z,  chars.boy.y  + 0.05, chars.boy.y  + 1.90, 0.36);
+          pushOutCylStr(pt, chars.girl.x, chars.girl.z, chars.girl.y + 0.05, chars.girl.y + 1.90, 0.36);
+          pushOutCylStr(pt, chars.boy.x,  chars.boy.z,  chars.boy.y  + 0.05, chars.boy.y  + 1.90, 0.36);
         }
       }
 
-      // Multi-pass relaxation + collision projection + cliff-corner midpoint protection
       for (let pass = 0; pass < 3; pass++) {
-        for (let i = 1; i < NSEG; i++) {
-          resolveStringNode(pts[i], i >= 2 && i <= NSEG - 2);
-        }
-        // Anti-corner-cutting midpoint check against nearby platforms (prevents chords slicing sharp cliff lips)
+        for (let i = 1; i < NSEG; i++) resolveNode(pts[i], i >= 2 && i <= NSEG - 2);
         for (let i = 0; i < NSEG; i++) {
           const a = pts[i], b = pts[i + 1];
           const mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
           const ox = mid[0], oy = mid[1], oz = mid[2];
           for (const p of nearPlats) {
             const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
-            if (pushOutBox(mid, p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true)) {
+            if (pushOutBoxStr(mid, p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true)) {
               const dx = mid[0] - ox, dy = mid[1] - oy, dz = mid[2] - oz;
               if (i > 0) { a[0] += dx; a[1] += dy; a[2] += dz; }
               if (i + 1 < NSEG) { b[0] += dx; b[1] += dy; b[2] += dz; }
             }
           }
         }
-        // Smooth bending between passes 0 and 1 (never after final collision pass!)
         if (pass < 2) {
           for (let i = 1; i < NSEG; i++) {
             const prev = pts[i - 1], cur = pts[i], next = pts[i + 1];
@@ -3790,50 +3824,21 @@
           }
         }
       }
-      // Final strict ground & solid guarantee pass
-      for (let i = 1; i < NSEG; i++) {
-        resolveStringNode(pts[i], i >= 2 && i <= NSEG - 2);
-      }
-
-      // Determine each character's current/underlying platform so the string fades magically at platform edges
-      // and only visibly connects unbroken when Girl & Boy share the SAME platform (e.g., Summit Plaza!)
-      function findCharPlatform(ch) {
-        if (ch.onPlatform && !ch.onPlatform.fallen) return ch.onPlatform;
-        let best = null, bestY = -999;
-        for (const p of platforms) {
-          if (p.fallen) continue;
-          if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
-          const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
-          if (Math.abs(ch.x - p.x) <= p.sx * 0.5 + 0.35 && Math.abs(ch.z - p.z) <= curSz * 0.5 + 0.35) {
-            if (p.y <= ch.y + 0.35 && p.y >= ch.y - 4.8 && p.y > bestY) {
-              bestY = p.y;
-              best = p;
-            }
-          }
-        }
-        return best;
-      }
-      function smoothstep(e0, e1, x) {
-        const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
-        return u * u * (3 - 2 * u);
-      }
+      for (let i = 1; i < NSEG; i++) resolveNode(pts[i], i >= 2 && i <= NSEG - 2);
 
       const girlPlat = findCharPlatform(chars.girl);
       const boyPlat  = findCharPlatform(chars.boy);
       const samePlatform = !!(girlPlat && boyPlat && girlPlat === boyPlat);
       stringConnectBlend += ((samePlatform ? 1.0 : 0.0) - stringConnectBlend) * Math.min(1, dt * 4.2);
 
-      // Enable alpha blending for smooth magical edge fading (depth test stays ON, depthMask OFF for soft fade)
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
 
       for (let i = 1; i <= NSEG; i++) {
-        const t = i / NSEG;
-        const tMid = (i - 0.5) / NSEG;
+        const t = i / NSEG, tMid = (i - 0.5) / NSEG;
         const p0 = pts[i - 1], p1 = pts[i];
         const mx = (p0[0] + p1[0]) * 0.5, my = (p0[1] + p1[1]) * 0.5, mz = (p0[2] + p1[2]) * 0.5;
-
         let segAlpha = 1.0;
         if (stringConnectBlend < 0.995) {
           let girlA = 0.0, boyA = 0.0;
@@ -3841,15 +3846,9 @@
             const distG = Math.hypot(mx - gx, my - gy, mz - gz);
             if (girlPlat) {
               const curSz = girlPlat.prefab === "drawbridge" ? girlPlat.sz * girlPlat.ext : girlPlat.sz;
-              const edgeClear = Math.min(
-                girlPlat.sx * 0.5 - Math.abs(mx - girlPlat.x),
-                curSz * 0.5 - Math.abs(mz - girlPlat.z)
-              );
-              const platFade = smoothstep(-0.18, 1.15, edgeClear);
-              const fingerTip = smoothstep(0.48, 0.06, distG) * 0.9;
-              girlA = Math.max(platFade, fingerTip) * smoothstep(0.48, 0.36, tMid);
+              const edgeClear = Math.min(girlPlat.sx * 0.5 - Math.abs(mx - girlPlat.x), curSz * 0.5 - Math.abs(mz - girlPlat.z));
+              girlA = Math.max(smoothstep(-0.18, 1.15, edgeClear), smoothstep(0.48, 0.06, distG) * 0.9) * smoothstep(0.48, 0.36, tMid);
             } else {
-              // Mid-air over chasm: short magical wispy thread trailing from finger
               girlA = smoothstep(1.35, 0.08, distG);
             }
           }
@@ -3857,13 +3856,8 @@
             const distB = Math.hypot(mx - bx, my - by, mz - bz);
             if (boyPlat) {
               const curSz = boyPlat.prefab === "drawbridge" ? boyPlat.sz * boyPlat.ext : boyPlat.sz;
-              const edgeClear = Math.min(
-                boyPlat.sx * 0.5 - Math.abs(mx - boyPlat.x),
-                curSz * 0.5 - Math.abs(mz - boyPlat.z)
-              );
-              const platFade = smoothstep(-0.18, 1.15, edgeClear);
-              const fingerTip = smoothstep(0.48, 0.06, distB) * 0.9;
-              boyA = Math.max(platFade, fingerTip) * smoothstep(0.52, 0.64, tMid);
+              const edgeClear = Math.min(boyPlat.sx * 0.5 - Math.abs(mx - boyPlat.x), curSz * 0.5 - Math.abs(mz - boyPlat.z));
+              boyA = Math.max(smoothstep(-0.18, 1.15, edgeClear), smoothstep(0.48, 0.06, distB) * 0.9) * smoothstep(0.52, 0.64, tMid);
             } else {
               boyA = smoothstep(1.35, 0.08, distB);
             }
@@ -3871,26 +3865,15 @@
           const sepAlpha = Math.max(girlA, boyA);
           segAlpha = sepAlpha + (1.0 - sepAlpha) * stringConnectBlend;
         }
-
         if (segAlpha < 0.015) continue;
-
-        // Subtle magical stardust shimmer where the string dissolves near platform edges
         if (!samePlatform && segAlpha > 0.14 && segAlpha < 0.34 && Math.random() < 0.035) {
-          particles.push({
-            x: mx, y: my, z: mz,
-            vx: (Math.random() - 0.5) * 0.6, vy: 0.7 + Math.random() * 0.7, vz: (Math.random() - 0.5) * 0.6,
-            life: 0.35 + Math.random() * 0.25, maxLife: 0.6, scale: 0.22, col: [1.0, 0.32, 0.42],
-          });
+          particles.push({ x: mx, y: my, z: mz, vx: (Math.random() - 0.5) * 0.6, vy: 0.7 + Math.random() * 0.7, vz: (Math.random() - 0.5) * 0.6, life: 0.35 + Math.random() * 0.25, maxLife: 0.6, scale: 0.22, col: [1.0, 0.32, 0.42] });
         }
-
         const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
-        const slen = Math.hypot(dx, dy, dz) || 0.001;
-        const horiz = Math.hypot(dx, dz) || 0.0001;
-        const yaw = Math.atan2(dx, dz);
-        const pitch = -Math.atan2(dy, horiz);
-
-        let col, unlitAmt;
+        const slen = Math.hypot(dx, dy, dz) || 0.001, horiz = Math.hypot(dx, dz) || 0.0001;
+        const yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, horiz);
         const fadeGlow = 1.0 - segAlpha;
+        let col, unlitAmt;
         if (tetherTaut) {
           const fl = 0.5 + 0.5 * Math.sin(simTime * 26.0 + i);
           col = [1.0, 0.06 + fl * 0.22 + fadeGlow * 0.22, 0.10 + fl * 0.12 + fadeGlow * 0.25];
@@ -3904,17 +3887,158 @@
           col = [0.92 + sheen * 0.08, 0.07 + sheen * 0.07 + fadeGlow * 0.25, 0.12 + sheen * 0.06 + fadeGlow * 0.28];
           unlitAmt = 0.55 + fadeGlow * 0.45;
         }
-        drawWorldMesh(
-          PREFABS.tether_seg,
-          mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08),
-          col,
-          segAlpha,
-          unlitAmt
-        );
+        drawWorldMesh(PREFABS.tether_seg, mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08), col, segAlpha, unlitAmt);
       }
-
       gl.depthMask(true);
       gl.disable(gl.BLEND);
+
+    } else {
+      // === SEPARATE UNSEEN REALMS: MAGICAL FADING FINGERTIP THREAD REACHING INTO THE UNSEEN ===
+      const visChar = hideCharKey === "boy" ? chars.girl : chars.boy;
+      const otherChar = visChar.key === "girl" ? chars.boy : chars.girl;
+      if (visChar.fingerPos) {
+        const [fx, fy, fz] = visChar.fingerPos;
+        drawWorldMesh(PREFABS.red_knot, mat4TRS(fx, fy, fz, visChar.yaw, 0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
+
+        const NSEG = 16;
+        const dirSide = visChar.key === "girl" ? 1.0 : -1.0;
+        const relZ = Math.max(-4.0, Math.min(4.0, (otherChar.z - visChar.z) * 0.28));
+        const relY = Math.max(-1.6, Math.min(1.6, (otherChar.y - visChar.y) * 0.18));
+        const ex = fx + dirSide * 6.4;
+        const ey = fy + relY * 0.55 - 0.15;
+        const ez = fz + relZ;
+
+        const pts = new Array(NSEG + 1);
+        pts[0] = [fx, fy, fz];
+        for (let i = 1; i <= NSEG; i++) {
+          const t = i / NSEG;
+          const arch = Math.sin(Math.PI * t);
+          const wave = Math.sin(simTime * 3.2 - t * 5.2) * 0.085 * t;
+          pts[i] = [
+            fx + (ex - fx) * t,
+            fy + (ey - fy) * t - arch * 0.36 + wave * 0.45,
+            fz + (ez - fz) * t + wave,
+          ];
+        }
+
+        const localPlats = platforms.filter((p) => !p.fallen && Math.abs(p.x - visChar.x) <= 22 && Math.abs(p.z - visChar.z) <= 22 && (p.prefab !== "drawbridge" || p.ext >= 0.25));
+        const localCrates = crates.filter((cr) => Math.abs(cr.x - visChar.x) <= 16 && Math.abs(cr.z - visChar.z) <= 16);
+        const localBarriers = barriers.filter((br) => !br.broken && Math.abs(br.x - visChar.x) <= 16 && Math.abs(br.z - visChar.z) <= 16);
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 1; i <= NSEG; i++) {
+            for (const p of localPlats) {
+              const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
+              pushOutBoxStr(pts[i], p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true);
+            }
+            for (const cr of localCrates) pushOutBoxStr(pts[i], cr.x, cr.y + cr.h + STR_PAD, cr.y - STR_PAD, cr.z, cr.half + STR_PAD, cr.half + STR_PAD, true);
+            for (const br of localBarriers) pushOutBoxStr(pts[i], br.x, br.y + 2.4 + STR_PAD, br.y - STR_PAD, br.z, br.sx * 0.5 + STR_PAD, br.sz * 0.5 + STR_PAD, false);
+            if (i >= 2) pushOutCylStr(pts[i], visChar.x, visChar.z, visChar.y + 0.05, visChar.y + 1.90, 0.36);
+          }
+        }
+
+        const charPlat = findCharPlatform(visChar);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+
+        for (let i = 1; i <= NSEG; i++) {
+          const t = i / NSEG, tMid = (i - 0.5) / NSEG;
+          const p0 = pts[i - 1], p1 = pts[i];
+          const mx = (p0[0] + p1[0]) * 0.5, my = (p0[1] + p1[1]) * 0.5, mz = (p0[2] + p1[2]) * 0.5;
+          const distF = Math.hypot(mx - fx, my - fy, mz - fz);
+          let segAlpha = 0.0;
+          if (charPlat) {
+            const curSz = charPlat.prefab === "drawbridge" ? charPlat.sz * charPlat.ext : charPlat.sz;
+            const edgeClear = Math.min(charPlat.sx * 0.5 - Math.abs(mx - charPlat.x), curSz * 0.5 - Math.abs(mz - charPlat.z));
+            segAlpha = Math.max(smoothstep(-0.18, 1.15, edgeClear), smoothstep(0.48, 0.06, distF) * 0.9) * smoothstep(1.0, 0.72, tMid);
+          } else {
+            segAlpha = smoothstep(1.45, 0.08, distF);
+          }
+          if (segAlpha < 0.015) continue;
+          if (segAlpha > 0.14 && segAlpha < 0.34 && Math.random() < 0.035) {
+            particles.push({ x: mx, y: my, z: mz, vx: (Math.random() - 0.5) * 0.6, vy: 0.7 + Math.random() * 0.7, vz: (Math.random() - 0.5) * 0.6, life: 0.35 + Math.random() * 0.25, maxLife: 0.6, scale: 0.22, col: [1.0, 0.32, 0.42] });
+          }
+          const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+          const slen = Math.hypot(dx, dy, dz) || 0.001, horiz = Math.hypot(dx, dz) || 0.0001;
+          const yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, horiz);
+          const fadeGlow = 1.0 - segAlpha;
+          const sheen = 0.5 + 0.5 * Math.sin(t * Math.PI * 3.0 - simTime * 2.5);
+          const col = tetherTaut
+            ? [1.0, 0.12 + fadeGlow * 0.24, 0.16 + fadeGlow * 0.25]
+            : (tetherCharged ? [1.0, 0.24 + sheen * 0.22 + fadeGlow * 0.20, 0.22 + fadeGlow * 0.24] : [0.92 + sheen * 0.08, 0.08 + sheen * 0.06 + fadeGlow * 0.25, 0.13 + sheen * 0.06 + fadeGlow * 0.28]);
+          drawWorldMesh(PREFABS.tether_seg, mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08), col, segAlpha, 0.62 + fadeGlow * 0.38);
+        }
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+    }
+  }
+
+  let lastT = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    updatePhysics(dt);
+
+    // Pose BOTH characters ONCE per frame & extract exact animated fingertip coordinates!
+    for (const ch of [chars.girl, chars.boy]) {
+      const speed = Math.hypot(ch.vx, ch.vz);
+      let clip = "Idle", scale = 1.0;
+      if (courseWon) { clip = "Action"; }
+      else if (!ch.grounded) { clip = ch.vy > -4.5 ? "Jump" : "Fall"; scale = 1.15; }
+      else if (speed > 0.25 && ch.dashing) { clip = "Run"; scale = Math.max(0.95, speed / 9.0); }
+      else if (speed > 0.25) { clip = "Walk"; scale = Math.max(0.85, speed / 5.5); }
+      else if (ch.emoteTimer > 0) { clip = "Action"; }
+      updateAnimController(ch.anim, clip, dt, scale);
+
+      const mesh = chibiMeshes[ch.key];
+      const bones = new Float32Array(computeSkinMatrices(mesh, ch.anim));
+      const flipLift = ch.flipAngle > 0.001 ? 0.98 * (1.0 - Math.cos(ch.flipAngle)) : 0.0;
+      const model = mat4TRS(ch.x, ch.y + flipLift, ch.z, ch.yaw, ch.flipAngle, 0, ch.squashXZ, ch.squashY, ch.squashXZ);
+      const fBoneIdx = ch.key === "girl" ? 31 : 24;
+      const fw = skinTmpWorld[fBoneIdx];
+      if (fw) {
+        const lx = fw[12], ly = fw[13], lz = fw[14];
+        ch.fingerPos = [
+          model[0]*lx + model[4]*ly + model[8]*lz  + model[12],
+          model[1]*lx + model[5]*ly + model[9]*lz  + model[13],
+          model[2]*lx + model[6]*ly + model[10]*lz + model[14],
+        ];
+      }
+      charPoseCache[ch.key] = { mesh, bones, model };
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.floor(canvas.clientWidth * dpr), ch = Math.floor(canvas.clientHeight * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+
+    const sameW = isSameWorld();
+    const useSplit = gameStarted && coop2P && !sameW;
+    const divEl = document.getElementById("split-divider");
+    if (divEl) divEl.classList.toggle("hidden", !useSplit);
+
+    if (useSplit) {
+      // 2P LOCAL SPLIT-SCREEN WHILE IN SEPARATE UNSEEN REALMS!
+      // Left Half = Girl's World (Boy completely hidden), Right Half = Boy's World (Girl completely hidden)
+      const halfW = Math.floor(cw * 0.5);
+      gl.enable(gl.SCISSOR_TEST);
+      renderViewport(0,     0, halfW,      ch, chars.girl.x, chars.girl.y + 1.5, chars.girl.z, getCharSky(chars.girl), "boy",  chars.girl.x, false, dt);
+      renderViewport(halfW, 0, cw - halfW, ch, chars.boy.x,  chars.boy.y  + 1.5, chars.boy.z,  getCharSky(chars.boy),  "girl", chars.boy.x,  false, dt);
+      gl.disable(gl.SCISSOR_TEST);
+    } else {
+      // FULL-SCREEN VIEWPORT: Solo-Swap, Online 2P, Title Screen, OR Reunited Sector 12!
+      const focusChar = chars[gameStarted ? activeChar : "girl"];
+      const targetSky = sameW ? (currentBiome.skyEnd || currentBiome.sky) : getCharSky(focusChar);
+      const skyBlend = Math.min(1, dt * 4.5);
+      for (const k of ["bot", "mid", "top", "sun", "fog"]) {
+        for (let c = 0; c < 3; c++) {
+          curSky[k][c] += (targetSky[k][c] - curSky[k][c]) * skyBlend;
+        }
+      }
+      const hideKey = sameW ? null : (focusChar.key === "girl" ? "boy" : "girl");
+      gl.enable(gl.SCISSOR_TEST);
+      renderViewport(0, 0, cw, ch, camTargetX, camTargetY, camTargetZ, curSky, hideKey, camTargetX, coop2P && sameW, dt);
+      gl.disable(gl.SCISSOR_TEST);
     }
 
     requestAnimationFrame(frame);

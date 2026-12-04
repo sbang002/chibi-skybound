@@ -113,6 +113,12 @@
       background: radial-gradient(circle at center, transparent 42%, rgba(244, 63, 94, 0.58) 100%);
       transition: opacity 220ms ease-out;
     }
+    #split-divider {
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px;
+      z-index: 15; pointer-events: none;
+      background: linear-gradient(180deg, rgba(251,113,133,0.75), rgba(255,255,255,0.92), rgba(56,189,248,0.75));
+      box-shadow: 0 0 14px rgba(15, 23, 42, 0.65);
+    }
 
     @keyframes pulseDanger {
       0%, 100% { transform: scale(1); opacity: 1; }
@@ -142,6 +148,7 @@
 <body>
 <div id="game-wrap">
   <canvas id="glcanvas"></canvas>
+  <div id="split-divider" class="hidden"></div>
   <div id="damage-flash"></div>
 
   <!-- Loading Overlay -->
@@ -159,7 +166,7 @@
         <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300">Tethered 3D Co-op Puzzle Platformer</div>
         <h1 class="text-3xl font-extrabold tracking-tight text-white">Chibi Skybound Co-op</h1>
         <p class="text-xs text-slate-300" style="margin:6px 0 0; line-height:1.45;">
-          Start in <b class="text-amber-300">two different biomes</b> bound by a magical <b class="text-rose-400">Red String</b>: <b class="text-pink-300">Girl</b> slingshot-dashes &amp; shatters crystals (<b class="text-white">F</b>), <b class="text-sky-300">Boy</b> anchor-slams boulders &amp; shields hazards (<b class="text-white">F</b>). Conquer <b>12 Sectors</b> (~20+ min) and converge into one shared biome at the Summit!
+          Start in <b class="text-amber-300">two unseen realms</b> bound only by a magical <b class="text-rose-400">Red String</b>: climb cliffs, descend sunken basins &amp; scale 2-story fortresses across <b>12 Sectors</b> (~20+ min) until you finally reunite in one shared biome at the Summit!
         </p>
       </div>
 
@@ -167,7 +174,7 @@
       <div class="flex flex-wrap items-center justify-center gap-1.5">
         <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-pink-300 border border-white/10">&#9889; F: Dash / Anchor Slam</span>
         <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 border border-white/10">&#128279; G: String Rescue</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-rose-300 border border-white/10">&#9829; 5 Hearts &middot; 12 Sectors &middot; 3 Hubs</span>
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-rose-300 border border-white/10">&#9829; 5 Hearts &middot; Unseen Realms &middot; Up/Down 3D</span>
       </div>
 
       <!-- Mode Picker -->
