@@ -1513,6 +1513,50 @@
       m.addCylinder(0, 0.22, 0, 1.18, 1.22, 0.07, 16, [1, 1, 1], [0.94, 0.96, 1.0], [0.84, 0.88, 0.96]);
       return m.build();
     })(),
+    // 80. Teammate-Help Marking: Girl (Pink Heart-Bolt Crest + Halo Ring)
+    partner_mark_girl: (() => {
+      const m = createMeshBuilder();
+      // Outer glowing gold-white frame ring
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        m.addBox(Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0, 0.14, 0.14, 0.12, [1.0, 0.96, 0.98], [1.0, 0.86, 0.92], [0.95, 0.72, 0.84]);
+      }
+      // Bright Pink Heart / Ribbon Crest inside
+      m.addSphere(-0.18, 0.12, 0, 0.24, 0.24, 0.18, 6, 10, [1.0, 0.32, 0.58]);
+      m.addSphere( 0.18, 0.12, 0, 0.24, 0.24, 0.18, 6, 10, [1.0, 0.32, 0.58]);
+      m.addTaperedBox(0, -0.16, 0, 0.44, 0.42, 0.22, 0.04, [1.0, 0.38, 0.62], [0.96, 0.24, 0.50], [0.86, 0.16, 0.40]);
+      // Downward pointer chevron toward the locked gate/wall
+      m.addTaperedBox(0, -0.96, 0, 0.34, 0.28, 0.16, 0.03, [1.0, 0.92, 0.36], [1.0, 0.82, 0.24], [0.92, 0.70, 0.18]);
+      return m.build();
+    })(),
+    // 81. Teammate-Help Marking: Boy (Sky-Blue Anchor-Shield Crest + Halo Ring)
+    partner_mark_boy: (() => {
+      const m = createMeshBuilder();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        m.addBox(Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0, 0.14, 0.14, 0.12, [0.94, 0.98, 1.0], [0.80, 0.92, 1.0], [0.64, 0.84, 0.98]);
+      }
+      // Sky-Blue Anchor / Shield Emblem inside
+      m.addBox(0, 0.04, 0, 0.16, 0.66, 0.18, [0.24, 0.78, 1.0], [0.18, 0.66, 0.96], [0.14, 0.54, 0.88]);
+      m.addBox(0, 0.22, 0, 0.50, 0.14, 0.18, [0.24, 0.78, 1.0], [0.18, 0.66, 0.96], [0.14, 0.54, 0.88]);
+      m.addBox(-0.24, -0.18, 0, 0.22, 0.14, 0.18, [0.24, 0.78, 1.0], [0.18, 0.66, 0.96], [0.14, 0.54, 0.88]);
+      m.addBox( 0.24, -0.18, 0, 0.22, 0.14, 0.18, [0.24, 0.78, 1.0], [0.18, 0.66, 0.96], [0.14, 0.54, 0.88]);
+      m.addTaperedBox(0, -0.96, 0, 0.34, 0.28, 0.16, 0.03, [1.0, 0.92, 0.36], [1.0, 0.82, 0.24], [0.92, 0.70, 0.18]);
+      return m.build();
+    })(),
+    // 82. Teammate-Help Marking: Both Sync (Gold Twin-Link Star Crest)
+    partner_mark_both: (() => {
+      const m = createMeshBuilder();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        m.addBox(Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0, 0.14, 0.14, 0.12, [1.0, 0.96, 0.78], [1.0, 0.86, 0.36], [0.92, 0.72, 0.20]);
+      }
+      m.addSphere(-0.22, 0.0, 0, 0.22, 0.22, 0.20, 6, 10, [1.0, 0.42, 0.64]);
+      m.addSphere( 0.22, 0.0, 0, 0.22, 0.22, 0.20, 6, 10, [0.28, 0.78, 1.0]);
+      m.addBox(0, 0, 0, 0.44, 0.12, 0.14, [1.0, 0.88, 0.30], [1.0, 0.82, 0.22], [0.92, 0.70, 0.16]);
+      m.addTaperedBox(0, -0.96, 0, 0.34, 0.28, 0.16, 0.03, [1.0, 0.92, 0.36], [1.0, 0.82, 0.24], [0.92, 0.70, 0.18]);
+      return m.build();
+    })(),
   };
 
   // =========================================================================
@@ -2085,13 +2129,83 @@
 
     let z = 0.0, y = 0.0, sepEndZ = 0.0;
     const chapterPuzzleIds = [];
+    const sideWalls = [];
     const N_MECH = MECHANIC_SPECS.length; // 30
+
+    // Helper: Build TWO genuine branching side paths per split sector (Free Scenic Wing + Teammate-Gated Shortcut Vault!)
+    // Includes impassable biome walls/trees blocking forbidden areas & teammate-marked gates requiring partner help!
+    function addBranchingSidePaths(sIdx, z0, y0, z1, y1, secId, secNum) {
+      const span = z0 - z1;
+      if (span < 40) return;
+      const midZ = +((z0 + z1) * 0.5).toFixed(2);
+      const midY = +((y0 + y1) * 0.5).toFixed(2);
+      const sideA = ((sIdx + chIdx) % 2 === 0) ? -1 : 1; // Free Parkour / Teammate-Lever Wing
+      const sideB = -sideA;                              // Teammate-Gated Co-op Shortcut Vault
+      const gSideLink = `${secId}_side_g`;
+      const bSideLink = `${secId}_side_b`;
+
+      const realms = [
+        { cx: GX, bm: gB, role: "girl", myLink: gSideLink, needLink: bSideLink, myCol: "pink", needCol: "blue", partnerName: "Boy" },
+        { cx: BX, bm: bB, role: "boy",  myLink: bSideLink, needLink: gSideLink, myCol: "blue", needCol: "pink", partnerName: "Girl" },
+      ];
+
+      for (const rm of realms) {
+        const ax = +(rm.cx + sideA * 12.2).toFixed(2);
+        const bx = +(rm.cx + sideB * 12.2).toFixed(2);
+        const elevA = +(midY + ((sIdx % 2 === 0) ? 1.4 : -0.8)).toFixed(2);
+        const elevB = +(midY + ((sIdx % 2 === 0) ? 0.6 : 1.6)).toFixed(2);
+
+        // --- SIDE PATH A (Free Exploration Wing + Partner Lever + Impassable Outer Biome Blockade) ---
+        P({ x: +(rm.cx + sideA * 7.6).toFixed(2), y: y0, z: +(z0 - 1.2).toFixed(2), sx: 6.4, sy: 0.45, sz: 3.6, prefab: "wood_bridge" }, rm.bm);
+        P({ x: ax, y: y0, z: +(z0 - 7.5).toFixed(2), sx: 6.2, sy: 1.0, sz: 12.5, prefab: platPref(rm.bm) }, rm.bm);
+        P({ x: ax, y: elevA, z: midZ, sx: 6.8, sy: 1.1, sz: Math.max(14.0, +(span * 0.42).toFixed(1)), prefab: platPref(rm.bm) }, rm.bm);
+        bounces.push({ x: ax, y: y0, z: +(z0 - 11.8).toFixed(2) });
+        // Side-Path Partner Lever unlocks teammate's Gated Shortcut Vault in the other realm!
+        levers.push({
+          x: ax, y: elevA, z: midZ, linkId: rm.myLink, color: rm.myCol,
+          msg: `S${secNum}: 🗝 ${rm.role === "girl" ? "Girl" : "Boy"} unlocked ${rm.partnerName}'s Side Shortcut Vault!`,
+        });
+        ST(ax, elevA + 1.5, midZ + 4.2); ST(ax, elevA + 1.5, midZ - 4.2);
+        CR(rm.bm, +(ax - sideA * 1.9).toFixed(2), elevA, +(midZ + 2.4).toFixed(2), sideA * 0.6, 0.96);
+        // Rejoin bridge back to sector exit courtyard
+        P({ x: ax, y: y1, z: +(z1 + 7.5).toFixed(2), sx: 6.0, sy: 1.0, sz: 12.5, prefab: platPref(rm.bm) }, rm.bm);
+        P({ x: +(rm.cx + sideA * 7.6).toFixed(2), y: y1, z: +(z1 + 1.2).toFixed(2), sx: 6.4, sy: 0.45, sz: 3.6, prefab: "wood_bridge" }, rm.bm);
+        // Impassable Natural Biome Blockade (solid wall + sculpted chibi trees sealing outer forbidden rim!)
+        sideWalls.push({ x: +(ax + sideA * 3.1).toFixed(2), y: elevA, z: midZ, sx: 1.2, sy: 3.4, sz: 12.0, biome: rm.bm, isEdge: true });
+        PR(rm.bm, +(ax + sideA * 2.5).toFixed(2), elevA, +(midZ + 4.5).toFixed(2), 1.15, 0, 0.4);
+        PR(rm.bm, +(ax + sideA * 2.5).toFixed(2), elevA, +(midZ - 4.5).toFixed(2), 1.08, 1, -0.4);
+
+        // --- SIDE PATH B (Teammate-Gated Co-op Shortcut Vault + Flanking Impassable Walls/Trees) ---
+        P({ x: +(rm.cx + sideB * 7.6).toFixed(2), y: y0, z: +(z0 - 1.2).toFixed(2), sx: 6.4, sy: 0.45, sz: 3.6, prefab: "wood_bridge" }, rm.bm);
+        P({ x: bx, y: y0, z: +(z0 - 7.5).toFixed(2), sx: 6.6, sy: 1.0, sz: 12.5, prefab: platPref(rm.bm) }, rm.bm);
+        // Teammate-Locked Gate with unmistakable 3D Teammate-Help Marking + flanking solid biome walls & trees!
+        gates.push({
+          x: bx, y: y0, z: +(z0 - 11.2).toFixed(2), sx: 5.2,
+          linkId: rm.needLink, color: rm.needCol, isSideGate: true,
+        });
+        sideWalls.push({ x: +(bx - 3.05).toFixed(2), y: y0, z: +(z0 - 11.2).toFixed(2), sx: 1.1, sy: 3.6, sz: 1.8, biome: rm.bm, isEdge: true });
+        sideWalls.push({ x: +(bx + 3.05).toFixed(2), y: y0, z: +(z0 - 11.2).toFixed(2), sx: 1.1, sy: 3.6, sz: 1.8, biome: rm.bm, isEdge: true });
+        PR(rm.bm, +(bx - 2.9).toFixed(2), y0, +(z0 - 9.2).toFixed(2), 1.05, 0, 0.3);
+        PR(rm.bm, +(bx + 2.9).toFixed(2), y0, +(z0 - 9.2).toFixed(2), 1.05, 1, -0.3);
+        // Reward & Safe Shortcut Vault behind the Teammate-Locked Gate!
+        P({ x: bx, y: elevB, z: midZ, sx: 7.0, sy: 1.1, sz: Math.max(14.0, +(span * 0.42).toFixed(1)), prefab: platPref(rm.bm) }, rm.bm);
+        ST(bx - 1.6, elevB + 1.5, midZ + 3.2); ST(bx + 1.6, elevB + 1.5, midZ + 3.2);
+        ST(bx - 1.6, elevB + 1.5, midZ - 3.2); ST(bx + 1.6, elevB + 1.5, midZ - 3.2);
+        if (sIdx % 2 === 1) {
+          crystals.push({ x: bx, y: elevB + 1.6, z: midZ, bonusTime: 15, echo: true, label: `S${secNum} Vault Echo Crystal` });
+        }
+        // Rejoin bridge straight to sector exit courtyard
+        P({ x: bx, y: y1, z: +(z1 + 7.5).toFixed(2), sx: 6.2, sy: 1.0, sz: 12.5, prefab: platPref(rm.bm) }, rm.bm);
+        P({ x: +(rm.cx + sideB * 7.6).toFixed(2), y: y1, z: +(z1 + 1.2).toFixed(2), sx: 6.4, sy: 0.45, sz: 3.6, prefab: "wood_bridge" }, rm.bm);
+      }
+    }
 
     for (let s = 0; s < 12; s++) {
       const id = `${pfx}_s${s}`;
       const secNum = s + 1;
       const isConverged = (s === 11);
-      const tIdx = s;
+      const tIdx = (cfg.sectorOrder && cfg.sectorOrder[s] !== undefined) ? cfg.sectorOrder[s] : s;
+      const zStart = z, yStart = y;
       const gMech = (tIdx === 3) ? 3 : orderedSingles[singleSlot];
       const bMech = (tIdx === 3) ? 3 : orderedSingles[11 + singleSlot];
       if (tIdx !== 3) singleSlot++;
@@ -2515,20 +2629,6 @@
         ST(GX, y + 3.4, z - 55.0); ST(BX, y + 3.4, z - 55.0); ST(GX, y + 3.4, z - 64.0); ST(BX, y + 3.4, z - 64.0);
 
         z -= 88.0; y += 2.0; addCourtyardPair(z, y);
-        sepEndZ = z;
-
-        // GRAND CONVERGENCE PORTALS: Warp BOTH characters out of their unseen realms into Sector 12 (x = 0, endBiome)!
-        const convZ = z - 12.0;
-        portals.push({
-          a: [GX, y, z - 1.8], b: [-5.5, y, convZ + 2.0],
-          color: "gold", oneWay: true,
-          msg: `✨ Girl entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
-        });
-        portals.push({
-          a: [BX, y, z - 1.8], b: [ 5.5, y, convZ + 2.0],
-          color: "gold", oneWay: true,
-          msg: `✨ Boy entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
-        });
 
       } else {
         // ===================================================================
@@ -2594,6 +2694,27 @@
 
         z = sumZ; y = sumY;
       }
+
+      // Build Left & Right Branching Side Paths (Free Parkour Wing + Teammate-Gated Shortcut Vault!) on every split sector
+      if (!isConverged) {
+        addBranchingSidePaths(s, zStart, yStart, z, y, id, secNum);
+      }
+
+      // After the 11th split sector (s === 10), place the Grand Convergence Portals into Sector 12 (x = 0, endBiome)!
+      if (s === 10) {
+        sepEndZ = z;
+        const convZ = z - 12.0;
+        portals.push({
+          a: [GX, y, z - 1.8], b: [-5.5, y, convZ + 2.0],
+          color: "gold", oneWay: true,
+          msg: `✨ Girl entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
+        });
+        portals.push({
+          a: [BX, y, z - 1.8], b: [ 5.5, y, convZ + 2.0],
+          color: "gold", oneWay: true,
+          msg: `✨ Boy entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
+        });
+      }
     }
 
     // =========================================================================
@@ -2602,7 +2723,7 @@
     const hazardZones = [];
     const cliffPillars = [];
     const rooftopPillars = [];
-    const naturalWalls = [];
+    const naturalWalls = [...sideWalls];
 
     const TERRAIN_PREFABS = new Set(["grass_island", "sand_island", "ice_island", "coral_island"]);
 
@@ -2857,6 +2978,7 @@
       girlBiome: "forest",
       boyBiome: "desert",
       endBiome: "forest",
+      sectorOrder: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
       timeLimit: 1800,
       crumbleTime: 0.62,
       speedMul: 0.96,
@@ -2868,6 +2990,7 @@
       girlBiome: "arctic",
       boyBiome: "ocean",
       endBiome: "ocean",
+      sectorOrder: [5, 2, 7, 3, 9, 0, 10, 4, 1, 8, 6, 11],
       timeLimit: 1800,
       crumbleTime: 0.56,
       speedMul: 1.0,
@@ -2879,6 +3002,7 @@
       girlBiome: "desert",
       boyBiome: "arctic",
       endBiome: "arctic",
+      sectorOrder: [2, 6, 4, 3, 8, 10, 1, 7, 9, 0, 5, 11],
       timeLimit: 1740,
       crumbleTime: 0.54,
       speedMul: 1.04,
@@ -2890,6 +3014,7 @@
       girlBiome: "forest",
       boyBiome: "ocean",
       endBiome: "desert",
+      sectorOrder: [9, 4, 8, 3, 1, 6, 2, 10, 5, 7, 0, 11],
       timeLimit: 1680,
       crumbleTime: 0.50,
       speedMul: 1.08,
@@ -4116,6 +4241,28 @@
             promptTxt = cr.befriended
               ? `${bt.animalIcon} Press ${keyLbl} to Play with ${bt.animalName} (Refresh Blessing!)`
               : `${bt.animalIcon} Press ${keyLbl} to Pet ${bt.animalName} (${bt.animalPower})`;
+            break;
+          }
+          // Teammate-Help Marking Callout when standing near a partner-locked Gate, Bridge, Lift, Fan, or Portal!
+          const whoNeeded = (col) => col === "pink" ? "Girl 🎀 (Pink Mark)" : (col === "blue" ? "Boy ⚓ (Blue Mark)" : "Both Sync ⚡ (Gold Mark)");
+          const nearGate = gates.find((g) => g.openT < 0.85 && Math.abs(ch.y - g.y) < 3.5 && Math.hypot(ch.x - g.x, ch.z - g.z) < 5.6);
+          if (nearGate) {
+            promptTxt = `🔗 Teammate Mark — ${whoNeeded(nearGate.color)} can unlock this ${nearGate.isSideGate ? "Side Shortcut Vault Gate" : "Blocked Gate"}!`;
+            break;
+          }
+          const nearPlat = platforms.find((p) => !p.fallen && p.linkId && ((p.prefab === "drawbridge" && p.ext < 0.65) || (p.prefab === "coop_lift" && p.liftT < 0.45)) && Math.abs(ch.y - p.y) < 4.5 && Math.hypot(ch.x - p.x, ch.z - p.z) < 7.2);
+          if (nearPlat) {
+            promptTxt = `🔗 Teammate Mark — ${whoNeeded(nearPlat.color)} can activate this ${nearPlat.prefab === "drawbridge" ? "Retracted Drawbridge" : "Unpowered Lift"}!`;
+            break;
+          }
+          const nearFan = fans.find((f) => (f.linkId || f.linkIds) && !f.active && Math.abs(ch.y - f.y) < 3.5 && Math.hypot(ch.x - f.x, ch.z - f.z) < 5.2);
+          if (nearFan) {
+            promptTxt = `🔗 Teammate Mark — ${whoNeeded(nearFan.color)} can power this Wind Fan!`;
+            break;
+          }
+          const nearPt = portals.find((pt) => pt.linkId && !pt.active && Math.abs(ch.y - pt.a[1]) < 3.5 && Math.hypot(ch.x - pt.a[0], ch.z - pt.a[2]) < 5.2);
+          if (nearPt) {
+            promptTxt = `🔗 Teammate Mark — ${whoNeeded(nearPt.color)} can open this Warp Portal!`;
             break;
           }
         }
@@ -7330,6 +7477,35 @@
     gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+
+    // F. Unmistakable Floating 3D Teammate-Help Markings (Pink=Girl, Blue=Boy, Gold=Sync) on ALL partner-blocked obstacles!
+    const drawPartnerMark = (x, y, z, color) => {
+      const mPref = color === "pink" ? PREFABS.partner_mark_girl
+                  : (color === "blue" ? PREFABS.partner_mark_boy : PREFABS.partner_mark_both);
+      const bob = Math.sin(simTime * 3.4 + x * 0.5 + z * 0.2) * 0.24;
+      const sc = 1.0 + Math.sin(simTime * 5.2 + z) * 0.06;
+      drawWorldMesh(mPref, mat4TRS(x, y + bob, z, simTime * 1.45, 0, 0, sc, sc, sc), [1, 1, 1], 1.0, 0.92);
+    };
+    for (const g of gates) {
+      if (g.openT >= 0.85 || !inRealm(g.x, g.z)) continue;
+      drawPartnerMark(g.x, g.y + 3.55, g.z, g.color);
+    }
+    for (const p of platforms) {
+      if (p.fallen || !p.linkId || !inRealm(p.x, p.z)) continue;
+      if (p.prefab === "drawbridge" && p.ext < 0.65) {
+        drawPartnerMark(p.x, p.y + 2.65, p.z + p.sz * 0.42, p.color);
+      } else if (p.prefab === "coop_lift" && p.liftT < 0.45) {
+        drawPartnerMark(p.x, Math.min(p.baseY, p.baseY + p.liftY) + 2.85, p.z - p.sz * 0.5, p.color);
+      }
+    }
+    for (const fan of fans) {
+      if ((!fan.linkId && !fan.linkIds) || fan.active || !inRealm(fan.x, fan.z)) continue;
+      drawPartnerMark(fan.x, fan.y + 2.75, fan.z, fan.color);
+    }
+    for (const pt of portals) {
+      if (!pt.linkId || pt.active || !inRealm(pt.a[0], pt.a[2])) continue;
+      drawPartnerMark(pt.a[0], pt.a[1] + 3.35, pt.a[2], pt.color);
+    }
 
     const STR_PAD = 0.032;
     const knotCol = tetherCharged ? [1.0, 0.24, 0.26] : [0.96, 0.08, 0.14];
