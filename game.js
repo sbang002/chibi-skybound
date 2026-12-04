@@ -677,41 +677,65 @@
     // 1. Forest Grass Island
     grass_island: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.11, 0, 1, 0.22, 1, [0.38, 0.80, 0.42], [0.30, 0.68, 0.35], [0.30, 0.68, 0.35]);
-      m.addTaperedBox(0, -0.61, 0, 0.94, 0.78, 0.94, 0.62, [0.74, 0.52, 0.34], [0.66, 0.46, 0.30], [0.50, 0.34, 0.22]);
+      // Lush overhanging turf cap + sunlit inner meadow patch + mossy stone rim + earthy cliff skirt
+      m.addBox(0, -0.09, 0, 1.02, 0.18, 1.02, [0.40, 0.82, 0.44], [0.28, 0.68, 0.34], [0.22, 0.56, 0.28]);
+      m.addBox(0, 0.005, 0, 0.84, 0.02, 0.84, [0.48, 0.88, 0.48], [0.36, 0.76, 0.38], [0.30, 0.68, 0.34]);
+      // Subtle mossy lip overhang blocks around edges
+      m.addBox(0, -0.22, 0.48, 0.72, 0.10, 0.08, [0.32, 0.72, 0.36], [0.24, 0.58, 0.28], [0.20, 0.48, 0.24]);
+      m.addBox(0, -0.22, -0.48, 0.72, 0.10, 0.08, [0.32, 0.72, 0.36], [0.24, 0.58, 0.28], [0.20, 0.48, 0.24]);
+      m.addTaperedBox(0, -0.60, 0, 0.94, 0.82, 0.94, 0.68, [0.70, 0.50, 0.34], [0.60, 0.42, 0.28], [0.46, 0.32, 0.22]);
       return m.build();
     })(),
-    // 2. Desert Sandstone Island
+    // 2. Desert Sandstone Island (layered sun-baked tiles + turquoise mosaic border + terracotta rock base)
     sand_island: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.12, 0, 1, 0.24, 1, [0.96, 0.82, 0.50], [0.88, 0.70, 0.40], [0.82, 0.62, 0.34]);
-      m.addTaperedBox(0, -0.62, 0, 0.93, 0.76, 0.93, 0.65, [0.84, 0.56, 0.32], [0.76, 0.48, 0.26], [0.60, 0.36, 0.20]);
+      m.addBox(0, -0.10, 0, 1.02, 0.20, 1.02, [0.97, 0.84, 0.54], [0.88, 0.70, 0.40], [0.80, 0.60, 0.34]);
+      m.addBox(0, 0.005, 0, 0.86, 0.02, 0.86, [0.99, 0.89, 0.62], [0.92, 0.78, 0.48], [0.86, 0.70, 0.42]);
+      // Subtle turquoise sandstone frieze trim
+      m.addBox(0, -0.22, 0, 0.98, 0.08, 0.98, [0.36, 0.76, 0.78], [0.28, 0.64, 0.68], [0.22, 0.52, 0.58]);
+      m.addTaperedBox(0, -0.63, 0, 0.93, 0.76, 0.93, 0.70, [0.84, 0.56, 0.32], [0.74, 0.46, 0.26], [0.58, 0.34, 0.20]);
       return m.build();
     })(),
-    // 3. Arctic Glacier Ice Island
+    // 3. Arctic Glacier Ice Island (fluffy snow crust + crystalline rim + hanging icicles!)
     ice_island: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.11, 0, 1, 0.22, 1, [0.88, 0.96, 1.0], [0.70, 0.88, 0.98], [0.58, 0.80, 0.95]);
-      m.addTaperedBox(0, -0.61, 0, 0.94, 0.78, 0.94, 0.54, [0.56, 0.82, 0.96], [0.42, 0.72, 0.92], [0.30, 0.58, 0.84]);
+      m.addBox(0, -0.09, 0, 1.02, 0.18, 1.02, [0.92, 0.97, 1.0], [0.76, 0.90, 0.99], [0.64, 0.84, 0.96]);
+      m.addBox(0, 0.005, 0, 0.84, 0.02, 0.84, [0.97, 0.99, 1.0], [0.84, 0.94, 1.0], [0.74, 0.88, 0.98]);
+      // Hanging frosted icicles along front/back edges
+      for (const sx of [-0.34, 0.0, 0.34]) {
+        m.addTaperedBox(sx, -0.32, 0.47, 0.08, 0.34, 0.07, 0.08, [0.88, 0.96, 1.0], [0.62, 0.86, 0.98], [0.42, 0.74, 0.94]);
+        m.addTaperedBox(sx, -0.32, -0.47, 0.08, 0.34, 0.07, 0.08, [0.88, 0.96, 1.0], [0.62, 0.86, 0.98], [0.42, 0.74, 0.94]);
+      }
+      m.addTaperedBox(0, -0.60, 0, 0.94, 0.82, 0.94, 0.62, [0.56, 0.82, 0.96], [0.42, 0.72, 0.92], [0.28, 0.56, 0.82]);
       return m.build();
     })(),
-    // 4. Ocean Coral Reef Island
+    // 4. Ocean Coral Reef Island (warm sunlit beach sand + coral stone rim + deep turquoise reef base)
     coral_island: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.11, 0, 1, 0.22, 1, [0.98, 0.90, 0.68], [0.92, 0.80, 0.54], [0.82, 0.70, 0.46]);
-      m.addTaperedBox(0, -0.61, 0, 0.94, 0.78, 0.94, 0.62, [0.24, 0.74, 0.78], [0.18, 0.62, 0.68], [0.14, 0.46, 0.56]);
+      m.addBox(0, -0.09, 0, 1.02, 0.18, 1.02, [0.98, 0.91, 0.70], [0.92, 0.82, 0.56], [0.82, 0.70, 0.46]);
+      m.addBox(0, 0.005, 0, 0.84, 0.02, 0.84, [1.0, 0.95, 0.78], [0.94, 0.86, 0.64], [0.88, 0.78, 0.56]);
+      // Coral pink reef ledge trim
+      m.addBox(0, -0.22, 0, 0.97, 0.08, 0.97, [0.96, 0.58, 0.66], [0.84, 0.46, 0.56], [0.70, 0.36, 0.46]);
+      m.addTaperedBox(0, -0.63, 0, 0.93, 0.76, 0.93, 0.68, [0.22, 0.72, 0.78], [0.16, 0.60, 0.68], [0.12, 0.46, 0.56]);
       return m.build();
     })(),
-    // 5. Timber Wood Bridge
+    // 5. Timber Wood Bridge (individual wooden slats + side timber rails!)
     wood_bridge: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.14, 0, 1, 0.28, 1, [0.84, 0.62, 0.38], [0.70, 0.48, 0.26], [0.56, 0.36, 0.18]);
+      m.addBox(0, -0.14, 0, 0.96, 0.24, 1.0, [0.72, 0.50, 0.28], [0.58, 0.38, 0.20], [0.46, 0.30, 0.16]);
+      for (let i = -3; i <= 3; i++) {
+        m.addBox(0, -0.01, i * 0.135, 1.0, 0.06, 0.10, [0.88, 0.66, 0.42], [0.74, 0.52, 0.30], [0.60, 0.40, 0.22]);
+      }
+      m.addBox(-0.46, 0.10, 0, 0.08, 0.24, 1.0, [0.64, 0.42, 0.22], [0.54, 0.34, 0.18], [0.44, 0.28, 0.14]);
+      m.addBox( 0.46, 0.10, 0, 0.08, 0.24, 1.0, [0.64, 0.42, 0.22], [0.54, 0.34, 0.18], [0.44, 0.28, 0.14]);
       return m.build();
     })(),
-    // 6. Retractable Co-op Drawbridge (tinted by owner color)
+    // 6. Retractable Co-op Drawbridge (ornate stone-and-gold rune bridge with glowing side curbs!)
     drawbridge: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.13, 0, 1, 0.26, 1, [0.96, 0.96, 0.98], [0.82, 0.84, 0.90], [0.68, 0.70, 0.78]);
+      m.addBox(0, -0.13, 0, 1.0, 0.24, 1.0, [0.96, 0.96, 0.98], [0.82, 0.84, 0.90], [0.68, 0.70, 0.78]);
+      m.addBox(-0.44, 0.05, 0, 0.10, 0.14, 1.0, [1.0, 0.90, 0.50], [0.94, 0.78, 0.32], [0.82, 0.66, 0.24]);
+      m.addBox( 0.44, 0.05, 0, 0.10, 0.14, 1.0, [1.0, 0.90, 0.50], [0.94, 0.78, 0.32], [0.82, 0.66, 0.24]);
       m.addBox(0, -0.29, 0, 0.84, 0.08, 0.88, [1.0, 0.88, 0.45], [0.95, 0.78, 0.30], [0.95, 0.78, 0.30]);
       return m.build();
     })(),
@@ -1202,6 +1226,111 @@
       }
       return m.build();
     })(),
+    // 46-57. Rich Biome Micro-Detail Props (flowers, toadstools, fairy lanterns, urns, braziers, snowmen, starfish, clams!)
+    det_flower_tuft: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.10, 0, 0.26, 0.32, 0.16, 8, [0.28, 0.74, 0.34], [0.22, 0.62, 0.28], [0.18, 0.50, 0.22]);
+      m.addSphere(-0.14, 0.24,  0.10, 0.11, 0.09, 0.11, 5, 8, [1.0, 0.68, 0.82]);
+      m.addSphere( 0.14, 0.28, -0.06, 0.10, 0.08, 0.10, 5, 8, [1.0, 0.90, 0.36]);
+      m.addSphere( 0.02, 0.23, -0.16, 0.09, 0.08, 0.09, 5, 8, [0.98, 0.98, 1.0]);
+      return m.build();
+    })(),
+    det_mushroom_cluster: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(-0.10, 0.14, 0.04, 0.08, 0.10, 0.28, 8, [0.98, 0.94, 0.84], [0.92, 0.86, 0.74], [0.84, 0.78, 0.66]);
+      m.addSphere(-0.10, 0.30, 0.04, 0.22, 0.14, 0.22, 6, 10, [0.96, 0.32, 0.36]);
+      m.addSphere(-0.16, 0.38, 0.12, 0.05, 0.04, 0.05, 4, 6, [1.0, 0.98, 0.92]);
+      m.addCylinder(0.16, 0.10, -0.08, 0.06, 0.07, 0.20, 8, [0.98, 0.94, 0.84], [0.90, 0.84, 0.72], [0.82, 0.76, 0.64]);
+      m.addSphere(0.16, 0.22, -0.08, 0.15, 0.10, 0.15, 5, 8, [0.98, 0.48, 0.30]);
+      return m.build();
+    })(),
+    det_forest_lantern: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.55, 0, 0.07, 0.10, 1.1, 8, [0.54, 0.36, 0.22], [0.46, 0.30, 0.18], [0.36, 0.24, 0.14]);
+      m.addBox(0.16, 1.06, 0, 0.40, 0.08, 0.08, [0.54, 0.36, 0.22], [0.46, 0.30, 0.18], [0.36, 0.24, 0.14]);
+      m.addBox(0.32, 0.88, 0, 0.22, 0.28, 0.22, [1.0, 0.94, 0.58], [1.0, 0.84, 0.34], [0.96, 0.72, 0.22]);
+      m.addTaperedBox(0.32, 1.06, 0, 0.30, 0.12, 0.30, 0.25, [0.26, 0.64, 0.34], [0.20, 0.52, 0.28], [0.16, 0.42, 0.22]);
+      return m.build();
+    })(),
+    det_desert_urn: (() => {
+      const m = createMeshBuilder();
+      m.addSphere(0, 0.26, 0, 0.26, 0.28, 0.26, 6, 10, [0.88, 0.52, 0.32]);
+      m.addCylinder(0, 0.52, 0, 0.15, 0.12, 0.14, 10, [0.34, 0.78, 0.80], [0.26, 0.66, 0.70], [0.20, 0.54, 0.60]);
+      m.addCylinder(0, 0.30, 0, 0.27, 0.27, 0.08, 10, [0.98, 0.84, 0.40], [0.92, 0.76, 0.30], [0.84, 0.68, 0.24]);
+      return m.build();
+    })(),
+    det_desert_agave: (() => {
+      const m = createMeshBuilder();
+      const g1 = [0.32, 0.72, 0.54], g2 = [0.24, 0.58, 0.44];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        m.addTaperedBox(Math.cos(a) * 0.18, 0.18, Math.sin(a) * 0.18, 0.14, 0.36, 0.14, 0.10, g1, g2, g2);
+      }
+      m.addSphere(0, 0.34, 0, 0.10, 0.10, 0.10, 5, 8, [1.0, 0.52, 0.62]);
+      return m.build();
+    })(),
+    det_desert_brazier: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, 0.36, 0, 0.40, 0.72, 0.40, 0.65, [0.86, 0.66, 0.40], [0.76, 0.54, 0.30], [0.62, 0.42, 0.22]);
+      m.addCylinder(0, 0.78, 0, 0.32, 0.22, 0.16, 10, [0.46, 0.36, 0.28], [0.36, 0.28, 0.22], [0.28, 0.20, 0.16]);
+      m.addSphere(0, 0.96, 0, 0.20, 0.26, 0.20, 6, 8, [1.0, 0.72, 0.20]);
+      m.addSphere(0, 1.08, 0, 0.12, 0.16, 0.12, 5, 8, [1.0, 0.95, 0.58]);
+      return m.build();
+    })(),
+    det_ice_cluster: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, 0.36, 0, 0.22, 0.72, 0.22, 0.08, [0.88, 0.98, 1.0], [0.54, 0.86, 1.0], [0.36, 0.70, 0.94]);
+      m.addTaperedBox(-0.18, 0.24, 0.10, 0.16, 0.48, 0.16, 0.08, [0.92, 0.98, 1.0], [0.64, 0.90, 1.0], [0.44, 0.76, 0.96]);
+      m.addTaperedBox( 0.18, 0.20, -0.08, 0.15, 0.40, 0.15, 0.08, [0.82, 0.96, 1.0], [0.48, 0.82, 0.98], [0.32, 0.66, 0.90]);
+      return m.build();
+    })(),
+    det_mini_snowman: (() => {
+      const m = createMeshBuilder();
+      m.addSphere(0, 0.22, 0, 0.24, 0.22, 0.24, 6, 10, [0.96, 0.98, 1.0]);
+      m.addSphere(0, 0.50, 0, 0.16, 0.16, 0.16, 6, 10, [0.98, 0.99, 1.0]);
+      m.addCylinder(0, 0.38, 0, 0.17, 0.18, 0.06, 10, [0.96, 0.34, 0.42], [0.88, 0.26, 0.34], [0.76, 0.20, 0.28]);
+      m.addSphere(0, 0.50, 0.17, 0.04, 0.04, 0.08, 4, 6, [1.0, 0.56, 0.18]);
+      m.addCylinder(0, 0.68, 0, 0.12, 0.14, 0.12, 8, [0.32, 0.62, 0.92], [0.24, 0.50, 0.82], [0.18, 0.40, 0.70]);
+      return m.build();
+    })(),
+    det_snow_lantern: (() => {
+      const m = createMeshBuilder();
+      m.addCylinder(0, 0.50, 0, 0.08, 0.11, 1.0, 8, [0.46, 0.54, 0.66], [0.36, 0.44, 0.56], [0.28, 0.34, 0.46]);
+      m.addBox(0, 1.04, 0, 0.28, 0.30, 0.28, [1.0, 0.94, 0.62], [1.0, 0.84, 0.38], [0.94, 0.72, 0.26]);
+      m.addTaperedBox(0, 1.24, 0, 0.40, 0.16, 0.40, 0.22, [0.94, 0.98, 1.0], [0.76, 0.90, 0.98], [0.62, 0.80, 0.94]);
+      return m.build();
+    })(),
+    det_starfish: (() => {
+      const m = createMeshBuilder();
+      const c1 = [1.0, 0.54, 0.38], c2 = [0.94, 0.42, 0.30];
+      m.addSphere(0, 0.05, 0, 0.14, 0.06, 0.14, 4, 8, c1);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        m.addBox(Math.cos(a) * 0.16, 0.04, Math.sin(a) * 0.16, 0.14, 0.05, 0.14, c1, c2, c2);
+      }
+      return m.build();
+    })(),
+    det_pearl_clam: (() => {
+      const m = createMeshBuilder();
+      m.addSphere(0, 0.08, 0, 0.28, 0.10, 0.24, 5, 10, [0.94, 0.76, 0.92]);
+      m.addSphere(0, 0.24, -0.14, 0.26, 0.20, 0.10, 5, 10, [0.98, 0.84, 0.96]);
+      m.addSphere(0, 0.18, 0.02, 0.11, 0.11, 0.11, 6, 10, [1.0, 0.98, 0.92]);
+      return m.build();
+    })(),
+    det_coral_lamp: (() => {
+      const m = createMeshBuilder();
+      m.addTaperedBox(0, 0.36, 0, 0.20, 0.72, 0.20, 0.55, [0.96, 0.48, 0.62], [0.84, 0.36, 0.52], [0.68, 0.26, 0.42]);
+      m.addSphere(0, 0.82, 0, 0.22, 0.22, 0.22, 6, 10, [0.58, 0.98, 0.94]);
+      return m.build();
+    })(),
+    // 58. Floating Cute 3D Heart Badge (appears above interactive animals when ready to pet or newly befriended!)
+    critter_heart: (() => {
+      const m = createMeshBuilder();
+      m.addSphere(-0.14, 0.16, 0, 0.16, 0.16, 0.12, 6, 10, [1, 1, 1]);
+      m.addSphere( 0.14, 0.16, 0, 0.16, 0.16, 0.12, 6, 10, [1, 1, 1]);
+      m.addTaperedBox(0, 0.0, 0, 0.42, 0.30, 0.18, 0.08, [1, 1, 1], [1, 1, 1], [0.92, 0.92, 0.95]);
+      return m.build();
+    })(),
   };
 
   // =========================================================================
@@ -1268,6 +1397,7 @@
     trapArctic: () => { playTone(980, 320, 0.18, "sine", 0.11); playTone(1320, 540, 0.22, "triangle", 0.09, 0.05); },
     trapOcean:  () => { playTone(360, 120, 0.28, "sine", 0.12); playTone(540, 200, 0.22, "triangle", 0.09, 0.05); },
     critter: () => { playTone(660, 880, 0.08, "sine", 0.09); playTone(880, 1175, 0.11, "triangle", 0.08, 0.06); },
+    critterFriend: () => { [587, 740, 880, 1175, 1480].forEach((f, i) => playTone(f, f * 1.06, 0.14, "sine", 0.11, i * 0.055)); },
     lose: () => { [392, 349, 311, 233].forEach((f, i) => playTone(f, f * 0.94, 0.24, "sawtooth", 0.10, i * 0.12)); },
     win: () => { [523, 659, 784, 1046, 987, 1046, 1318].forEach((f, i) => playTone(f, f, 0.22, "triangle", 0.13, i * 0.09)); },
   };
@@ -1294,6 +1424,10 @@
     forest: {
       name: "Forest", icon: "🌲", plat: "grass_island", props: ["blossom_tree", "pine_tree"],
       envModel: "forest_tree", critter: "forest_fox", obstacle: "forest_obstacle",
+      details: ["det_flower_tuft", "det_mushroom_cluster", "det_forest_lantern"],
+      atmoCol: [1.0, 0.76, 0.86],
+      animalName: "Forest Fox", animalIcon: "🦊", animalPower: "Nimble Speed +10s Time",
+      animalChats: ["🦊 Forest Fox yips happily and dances around your feet!", "🦊 Forest Fox points toward the cherry blossoms ahead!", "🦊 Forest Fox wags its fluffy tail — Speed Blessing refreshed!"],
       cliff: "cliff_forest", ridge: "ridge_forest", natBarrier: "nat_barrier_forest", trap: "trap_forest",
       pillarTint: [0.62, 0.46, 0.30],
       barrierName: "🌿 Thorny Bramble Wall", barrierVerb: "clear the vines",
@@ -1305,6 +1439,10 @@
     desert: {
       name: "Desert", icon: "🏜", plat: "sand_island", props: ["cactus_pillar", "pyramid_obelisk"],
       envModel: "desert_ruin", critter: "desert_fennec", obstacle: "desert_obstacle",
+      details: ["det_desert_urn", "det_desert_agave", "det_desert_brazier"],
+      atmoCol: [1.0, 0.88, 0.54],
+      animalName: "Desert Fennec", animalIcon: "🦊", animalPower: "Bonus Star ★ + Wind Shield",
+      animalChats: ["🦊 Desert Fennec twitches its giant ears happily!", "🦊 Desert Fennec shields you from the desert gusts!", "🦊 Desert Fennec does a joyful sand-hop beside you!"],
       cliff: "cliff_desert", ridge: "ridge_desert", natBarrier: "nat_barrier_desert", trap: "trap_desert",
       pillarTint: [0.92, 0.74, 0.46],
       barrierName: "🪨 Ancient Sandstone Monolith", barrierVerb: "lower the stone wall",
@@ -1316,6 +1454,10 @@
     arctic: {
       name: "Arctic", icon: "❄", plat: "ice_island", props: ["ice_crystal", "ice_crystal"],
       envModel: "arctic_pine", critter: "arctic_penguin", obstacle: "arctic_obstacle",
+      details: ["det_ice_cluster", "det_mini_snowman", "det_snow_lantern"],
+      atmoCol: [0.94, 0.98, 1.0],
+      animalName: "Scarf Penguin", animalIcon: "🐧", animalPower: "Anti-Slip Ice Grip",
+      animalChats: ["🐧 Scarf Penguin flaps its flippers and chirps cheerfully!", "🐧 Scarf Penguin shares warm glacier traction — Ice Grip refreshed!", "🐧 Scarf Penguin waddles happily right next to you!"],
       cliff: "cliff_arctic", ridge: "ridge_arctic", natBarrier: "nat_barrier_arctic", trap: "trap_arctic",
       pillarTint: [0.76, 0.92, 1.0],
       barrierName: "🧊 Sheer Glacier Wall", barrierVerb: "shatter the ice wall",
@@ -1327,6 +1469,10 @@
     ocean: {
       name: "Ocean", icon: "🌊", plat: "coral_island", props: ["coral_arch", "coral_arch"],
       envModel: "ocean_coral", critter: "ocean_otter", obstacle: "ocean_obstacle",
+      details: ["det_starfish", "det_pearl_clam", "det_coral_lamp"],
+      atmoCol: [0.76, 0.98, 1.0],
+      animalName: "Pearl Otter", animalIcon: "🦦", animalPower: "Pearl Heal ♥ + Buoyant Jump",
+      animalChats: ["🦦 Pearl Otter claps its paws and shows you its shiny pearl!", "🦦 Pearl Otter shares buoyant sea-breeze magic — Jump Boost refreshed!", "🦦 Pearl Otter splashes happily beside you!"],
       cliff: "cliff_ocean", ridge: "ridge_ocean", natBarrier: "nat_barrier_ocean", trap: "trap_ocean",
       pillarTint: [0.36, 0.78, 0.82],
       barrierName: "🌊 Reef & Giant Kelp Wall", barrierVerb: "part the reef barrier",
@@ -1984,6 +2130,61 @@
       }
     }
 
+    // 4. Rich Biome Micro-Detail Props across every solid platform (flowers, toadstools, lanterns, urns, braziers, snowmen, starfish, clams!)
+    const details = [];
+    const glowDetails = new Set(["det_forest_lantern", "det_desert_brazier", "det_snow_lantern", "det_coral_lamp"]);
+    let dSeed = 17;
+    function dRand() { dSeed = (dSeed * 16807) % 2147483647; return (dSeed - 1) / 2147483646; }
+    for (const p of solidPlats) {
+      const bt = BIOME_THEMES[p.biome];
+      if (!bt || !bt.details) continue;
+      const count = p.sx >= 10 ? 5 : (p.sx >= 7 ? 3 : 2);
+      for (let i = 0; i < count; i++) {
+        const corner = i % 4;
+        const sxSign = (corner === 0 || corner === 2) ? -1 : 1;
+        const szSign = (corner < 2) ? 1 : -1;
+        const dx = sxSign * (p.sx * 0.5 - 0.85 - dRand() * Math.min(1.6, p.sx * 0.18));
+        const dz = szSign * (p.sz * 0.5 - 0.85 - dRand() * Math.min(1.4, p.sz * 0.18));
+        const px = +(p.x + dx).toFixed(2);
+        const pz = +(p.z + dz).toFixed(2);
+        const blocked = interactObjs.some((o) => Math.abs(o.y - p.y) < 1.2 && Math.hypot(o.x - px, o.z - pz) < 1.15)
+          || naturalWalls.some((nw) => nw.isEdge && Math.abs(nw.y - p.y) < 1.0 && Math.abs(nw.x - px) < nw.sx * 0.5 + 0.55 && Math.abs(nw.z - pz) < nw.sz * 0.5 + 0.45);
+        if (blocked) continue;
+        // Put glowing lanterns/braziers on larger courtyards & basins, flowers/mushrooms/urns/snowmen/starfish everywhere!
+        const pickIdx = (i === 0 && p.sx >= 7.5) ? 2 : (i % 2);
+        const prefab = bt.details[pickIdx];
+        details.push({
+          prefab,
+          x: px, y: p.y, z: pz,
+          yaw: +(dRand() * 6.28).toFixed(2),
+          s: +(0.88 + dRand() * 0.34).toFixed(2),
+          glow: glowDetails.has(prefab),
+        });
+      }
+    }
+
+    // 5. Crown Outer Canyon Cliff Rims with Sculpted 3D Chibi Biome Landmarks (noCollide scenic skyline!)
+    let cIdx = 0;
+    for (const nw of naturalWalls) {
+      if (!nw.isCanyon) continue;
+      if ((cIdx++ % 2) !== 0) continue;
+      const bt = BIOME_THEMES[nw.biome];
+      if (!bt) continue;
+      const topY = +(nw.y + nw.sy * 0.82).toFixed(2);
+      const jitterZ = ((cIdx * 7) % 9) - 4;
+      props.push({
+        prefab: propPref(nw.biome, cIdx),
+        meshKey: bt.envModel,
+        biome: nw.biome,
+        x: nw.x,
+        y: topY,
+        z: nw.z + jitterZ,
+        s: +(1.22 + ((cIdx * 3) % 4) * 0.11).toFixed(2),
+        yaw: +(((cIdx * 1.7) % 6.28)).toFixed(2),
+        noCollide: true,
+      });
+    }
+
     const gName = BIOME_THEMES[cfg.girlBiome].name;
     const bName = BIOME_THEMES[cfg.boyBiome].name;
     const eName = BIOME_THEMES[cfg.endBiome].name;
@@ -2013,7 +2214,7 @@
       sectorMarks,
       hint: `Unseen Realms: Girl in ${gName} · Boy in ${bName} — climb & descend 11 Sectors until you reunite in the ${eName} Temple!`,
       platforms, levers, plates, timedSwitches, crates, barriers, fans, portals, gates, bounces, bumpers, stars, crystals, props, critters,
-      hazardZones, cliffPillars, rooftopPillars, naturalWalls,
+      hazardZones, cliffPillars, rooftopPillars, naturalWalls, details,
     };
   }
 
@@ -2131,6 +2332,8 @@
   let cliffPillars = [];
   let rooftopPillars = [];
   let naturalWalls = [];
+  let details = [];
+  let animalsBefriended = 0;
   let particles = [];
   let linkState = {};
   let barrierHintCd = 0;
@@ -2225,6 +2428,10 @@
       dashCd: 0,
       fanLockTimer: 0,
       portalCd: 0,
+      speedBuff: 0,
+      windShield: 0,
+      iceGrip: 0,
+      jumpBuff: 0,
       onGoalPad: false,
       dashing: false,
     };
@@ -2506,6 +2713,80 @@
     showToast("Use G when a partner is falling (Rescue) or while Boy is Anchored (Tether Snap)!");
   }
 
+  function findNearCritter(ch, maxDist = 3.5) {
+    let best = null, bestD = maxDist;
+    for (const cr of critters) {
+      const d = Math.hypot(ch.x - cr.x, ch.z - cr.z);
+      if (d < bestD && Math.abs(ch.y - cr.baseY) < 2.4) {
+        bestD = d;
+        best = cr;
+      }
+    }
+    return best;
+  }
+
+  function interactWithCritter(ch) {
+    if (!gameStarted || courseWon || courseLost) return false;
+    const cr = findNearCritter(ch, 3.6);
+    if (!cr) return false;
+    const bt = BIOME_THEMES[cr.biome] || BIOME_THEMES.forest;
+
+    // Face each other & play cute wave/cheer emote + joyful 360 spin-hop!
+    ch.yaw = Math.atan2(cr.x - ch.x, cr.z - ch.z);
+    cr.yaw = Math.atan2(ch.x - cr.x, ch.z - cr.z);
+    ch.emoteTimer = 0.72;
+    cr.happyTimer = 1.15;
+    cr.spinTimer = 0.92;
+    cr.greetCd = 2.0;
+
+    spawnParticles(cr.x, cr.baseY + 1.05, cr.z, 18, LINK_COLORS.pink, 3.2, 3.4);
+    spawnParticles(cr.x, cr.baseY + 1.05, cr.z, 12, LINK_COLORS.gold, 2.8, 3.0);
+
+    if (!cr.befriended) {
+      cr.befriended = true;
+      cr.followChar = ch.key;
+      animalsBefriended++;
+      SFX.critterFriend();
+      if (cr.biome === "forest") {
+        ch.speedBuff = Math.max(ch.speedBuff, 11.0);
+        timeLeft += 10.0;
+        showToast(`🦊 Befriended Forest Fox! +22% Nimble Speed (11s) & +10s Time!`);
+      } else if (cr.biome === "desert") {
+        ch.windShield = Math.max(ch.windShield, 15.0);
+        starsCollected++;
+        SFX.star(starsCollected);
+        if (starsCollected >= starQuota && !quotaAnnounced) {
+          quotaAnnounced = true;
+          SFX.quotaReady();
+        }
+        showToast(`🦊 Befriended Desert Fennec! Dug up +1 Bonus ★ & Wind Shield (15s)!`);
+      } else if (cr.biome === "arctic") {
+        ch.iceGrip = Math.max(ch.iceGrip, 16.0);
+        showToast(`🐧 Befriended Scarf Penguin! Anti-Slip Glacier Grip (16s)!`);
+      } else {
+        ch.jumpBuff = Math.max(ch.jumpBuff, 12.0);
+        if (hearts < MAX_HEARTS) {
+          hearts = Math.min(MAX_HEARTS, hearts + 1);
+          showToast(`🦦 Befriended Pearl Otter! Pearl restored +1 ♥ & Buoyant Jump (12s)!`);
+        } else {
+          timeLeft += 15.0;
+          showToast(`🦦 Befriended Pearl Otter! +15s Bonus Time & Buoyant Jump (12s)!`);
+        }
+      }
+    } else {
+      cr.followChar = ch.key;
+      SFX.critter();
+      if (cr.biome === "forest") ch.speedBuff = Math.max(ch.speedBuff, 7.0);
+      else if (cr.biome === "desert") ch.windShield = Math.max(ch.windShield, 9.0);
+      else if (cr.biome === "arctic") ch.iceGrip = Math.max(ch.iceGrip, 10.0);
+      else ch.jumpBuff = Math.max(ch.jumpBuff, 8.0);
+      const chats = bt.animalChats || [`${bt.animalIcon} ${bt.animalName} hops happily beside you!`];
+      showToast(chats[(cr.chatIdx++) % chats.length]);
+    }
+    updateHud();
+    return true;
+  }
+
   function loadLevel(idx, keepTitle = false) {
     currentLevelIdx = idx;
     const lv = LEVELS[idx];
@@ -2541,6 +2822,7 @@
     earlySummitToastCd = 0;
     camShake = 0;
     starsCollected = 0;
+    animalsBefriended = 0;
     particles = [];
     linkState = {};
     goalPos = [...lv.goal];
@@ -2585,22 +2867,42 @@
     stars = lv.stars.map((s) => ({ x: s[0], y: s[1], z: s[2], collected: false, phase: Math.random() * 6.28 }));
     crystals = (lv.crystals || []).map((cr) => ({ ...cr, charge: 0, activated: false }));
     props = lv.props.map((pr) => ({ ...pr }));
-    critters = (lv.critters || []).map((cr) => ({
-      ...cr,
-      baseY: cr.y,
-      baseYaw: cr.yaw || 0,
-      yaw: cr.yaw || 0,
-      phase: Math.random() * 6.28,
-      happyTimer: 0,
-      greetCd: 0,
-      hopY: 0,
-      squashY: 1.0,
-      squashXZ: 1.0,
-    }));
+    critters = (lv.critters || []).map((cr) => {
+      const homeP = platforms.find((p) =>
+        Math.abs(cr.x - p.x) <= p.sx * 0.5 + 0.3 &&
+        Math.abs(cr.z - p.z) <= p.sz * 0.5 + 0.3 &&
+        Math.abs(cr.y - p.y) < 0.3
+      );
+      const pad = 0.85;
+      return {
+        ...cr,
+        homeX: cr.x,
+        homeZ: cr.z,
+        homeMinX: homeP ? homeP.x - Math.max(0.5, homeP.sx * 0.5 - pad) : cr.x - 1.2,
+        homeMaxX: homeP ? homeP.x + Math.max(0.5, homeP.sx * 0.5 - pad) : cr.x + 1.2,
+        homeMinZ: homeP ? homeP.z - Math.max(0.5, homeP.sz * 0.5 - pad) : cr.z - 1.2,
+        homeMaxZ: homeP ? homeP.z + Math.max(0.5, homeP.sz * 0.5 - pad) : cr.z + 1.2,
+        baseY: cr.y,
+        baseYaw: cr.yaw || 0,
+        yaw: cr.yaw || 0,
+        phase: Math.random() * 6.28,
+        happyTimer: 0,
+        spinTimer: 0,
+        greetCd: 0,
+        hopY: 0,
+        squashY: 1.0,
+        squashXZ: 1.0,
+        befriended: false,
+        followChar: null,
+        chatIdx: 0,
+        inRange: false,
+      };
+    });
     hazardZones = (lv.hazardZones || []).map((hz) => ({ ...hz }));
     cliffPillars = (lv.cliffPillars || []).map((cp) => ({ ...cp }));
     rooftopPillars = (lv.rooftopPillars || []).map((rp) => ({ ...rp }));
     naturalWalls = (lv.naturalWalls || []).map((nw) => ({ ...nw }));
+    details = (lv.details || []).map((d) => ({ ...d }));
     totalStars = stars.length;
 
     chars.girl.spawn = [...lv.spawnGirl];
@@ -2613,6 +2915,10 @@
     chars.boy.dashTimer = 0; chars.boy.dashCd = 0;
     chars.girl.fanLockTimer = 0; chars.boy.fanLockTimer = 0;
     chars.girl.portalCd = 0; chars.boy.portalCd = 0;
+    chars.girl.speedBuff = 0; chars.boy.speedBuff = 0;
+    chars.girl.windShield = 0; chars.boy.windShield = 0;
+    chars.girl.iceGrip = 0; chars.boy.iceGrip = 0;
+    chars.girl.jumpBuff = 0; chars.boy.jumpBuff = 0;
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
 
@@ -2644,8 +2950,8 @@
     cb.classList.toggle("active-emerald", coop2P);
     syncTitleModeButtons();
     document.getElementById("controls-hint-text").innerHTML = coop2P
-      ? `<span><b class="text-pink-300">Girl:</b> WASD Space <b>F</b>-Dash <b>G</b>-Rescue</span><span><b class="text-sky-300">Boy:</b> Arrows Enter <b>/</b>-Anchor <b>'</b>-Rescue</span><span><b class="text-amber-300">R</b> Restart</span>`
-      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">Tab</b> Swap</span><span><b class="text-sky-300">F</b> Dash/Anchor</span><span><b class="text-emerald-300">G</b> Rescue/Snap</span><span><b class="text-amber-300">R</b> Restart</span>`;
+      ? `<span><b class="text-pink-300">Girl:</b> WASD Space <b>F</b>-Dash <b>G</b>-Rescue <b>T</b>-Pet</span><span><b class="text-sky-300">Boy:</b> Arrows Enter <b>/</b>-Anchor <b>'</b>-Rescue <b>,</b>-Pet</span><span><b class="text-amber-300">R</b> Restart</span>`
+      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">Tab</b> Swap</span><span><b class="text-sky-300">F</b> Dash/Anchor</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Pet Animal</span><span><b class="text-amber-300">R</b> Restart</span>`;
   }
 
   function switchActiveChar(target) {
@@ -2788,6 +3094,50 @@
         evEl.classList.add("hidden");
       }
     }
+
+    // Befriended Animals Counter & Active Biome Animal Blessing Pill
+    const frEl = document.getElementById("hud-friends");
+    if (frEl) frEl.textContent = `${animalsBefriended}`;
+
+    const blEl = document.getElementById("hud-blessing");
+    if (blEl) {
+      const fch = chars[activeChar] || chars.girl;
+      const buffs = [];
+      if (fch.speedBuff > 0)  buffs.push(`🦊 Speed ${fch.speedBuff.toFixed(0)}s`);
+      if (fch.windShield > 0) buffs.push(`🦊 Wind Shield ${fch.windShield.toFixed(0)}s`);
+      if (fch.iceGrip > 0)    buffs.push(`🐧 Ice-Grip ${fch.iceGrip.toFixed(0)}s`);
+      if (fch.jumpBuff > 0)   buffs.push(`🦦 Jump+ ${fch.jumpBuff.toFixed(0)}s`);
+      if (gameStarted && !courseWon && !courseLost && buffs.length > 0) {
+        blEl.classList.remove("hidden");
+        blEl.textContent = buffs.join(" · ");
+      } else {
+        blEl.classList.add("hidden");
+      }
+    }
+
+    // Contextual Clickable Animal Petting Prompt Pill
+    const prWrap = document.getElementById("critter-prompt-wrap");
+    const prBtn = document.getElementById("btn-critter-interact");
+    if (prWrap && prBtn) {
+      let nearCr = null, nearKey = "T";
+      if (gameStarted && !courseWon && !courseLost) {
+        if (coop2P) {
+          nearCr = findNearCritter(chars.girl, 3.6);
+          if (!nearCr) { nearCr = findNearCritter(chars.boy, 3.6); if (nearCr) nearKey = ","; }
+        } else {
+          nearCr = findNearCritter(chars[activeChar], 3.6);
+        }
+      }
+      if (nearCr) {
+        const bt = BIOME_THEMES[nearCr.biome] || BIOME_THEMES.forest;
+        prWrap.classList.remove("hidden");
+        prBtn.textContent = nearCr.befriended
+          ? `${bt.animalIcon} Press ${nearKey} to Play with ${bt.animalName} (Refresh Blessing!)`
+          : `${bt.animalIcon} Press ${nearKey} to Pet ${bt.animalName} (${bt.animalPower})`;
+      } else {
+        prWrap.classList.add("hidden");
+      }
+    }
   }
 
   // =========================================================================
@@ -2832,6 +3182,10 @@
         if (coop2P) triggerRoleAction(chars.boy);
       } else if (k === "KeyG") {
         triggerTetherPull(coop2P ? chars.girl : chars[activeChar]);
+      } else if (k === "KeyT") {
+        interactWithCritter(coop2P ? chars.girl : chars[activeChar]);
+      } else if (k === "Comma" && coop2P) {
+        interactWithCritter(chars.boy);
       } else if (k === "Quote" || k === "Semicolon") {
         if (coop2P) triggerTetherPull(chars.boy);
       } else if (k === "KeyL") {
@@ -2845,6 +3199,16 @@
     keys[k] = true;
   });
   window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+  const btnCritterInteract = document.getElementById("btn-critter-interact");
+  if (btnCritterInteract) {
+    btnCritterInteract.addEventListener("click", () => {
+      if (coop2P) {
+        if (!interactWithCritter(chars.girl)) interactWithCritter(chars.boy);
+      } else {
+        interactWithCritter(chars[activeChar]);
+      }
+    });
+  }
 
   let dragging = false, lastX = 0, lastY = 0;
   canvas.addEventListener("pointerdown", (e) => {
@@ -2975,7 +3339,13 @@
     const isGirl = ch.key === "girl";
 
     const charBiome = getCharBiome(ch);
-    const platFriction = (BIOME_THEMES[charBiome] && BIOME_THEMES[charBiome].friction) || 38.0;
+    if (ch.speedBuff > 0) ch.speedBuff = Math.max(0, ch.speedBuff - dt);
+    if (ch.windShield > 0) ch.windShield = Math.max(0, ch.windShield - dt);
+    if (ch.iceGrip > 0) ch.iceGrip = Math.max(0, ch.iceGrip - dt);
+    if (ch.jumpBuff > 0) ch.jumpBuff = Math.max(0, ch.jumpBuff - dt);
+
+    let platFriction = (BIOME_THEMES[charBiome] && BIOME_THEMES[charBiome].friction) || 38.0;
+    if (ch.iceGrip > 0 && charBiome === "arctic") platFriction = 30.0;
 
     if (ch.anchored) {
       // Heavy Anchor Stance: locked solidly in place against ice, wind, and knockback
@@ -2996,16 +3366,20 @@
         spawnParticles(ch.x, ch.y + 0.4, ch.z, 1, [0.70, 0.96, 1.0], 1.3, 1.2);
       }
     } else {
-      const maxSpeed = isGirl ? (dashing ? 9.6 : 6.8) : (dashing ? 8.9 : 6.3);
+      const speedMulBuff = ch.speedBuff > 0 ? 1.22 : 1.0;
+      const maxSpeed = (isGirl ? (dashing ? 9.6 : 6.8) : (dashing ? 8.9 : 6.3)) * speedMulBuff;
       const airAccel = isGirl ? 22.0 : 17.5;
       const accel = ch.grounded ? platFriction : airAccel;
       const blend = Math.min(1, accel * dt);
       ch.vx += (moveX * maxSpeed - ch.vx) * blend;
       ch.vz += (moveZ * maxSpeed - ch.vz) * blend;
+      if (ch.speedBuff > 0 && ch.grounded && Math.hypot(ch.vx, ch.vz) > 2.5 && Math.random() < 0.25) {
+        spawnParticles(ch.x, ch.y + 0.25, ch.z, 1, [1.0, 0.72, 0.86], 1.2, 1.0);
+      }
     }
 
-    // Desert Regional Event: Solar Wind Gusts push unanchored characters on Desert terrain (Anchor shields BOTH!)
-    if (gameStarted && !courseWon && !courseLost && currentBiome.hasDesert && charBiome === "desert" && windState.phase === "gust" && !ch.anchored) {
+    // Desert Regional Event: Solar Wind Gusts push unanchored characters on Desert terrain (Anchor OR Fennec Wind Shield protects!)
+    if (gameStarted && !courseWon && !courseLost && currentBiome.hasDesert && charBiome === "desert" && windState.phase === "gust" && !ch.anchored && ch.windShield <= 0) {
       const windForce = chars.boy.anchored ? 1.3 : 9.0;
       ch.vx += windState.dir * windForce * dt;
     }
@@ -3033,13 +3407,14 @@
     if (ch.jumpBuffer > 0) ch.jumpBuffer = Math.max(0, ch.jumpBuffer - dt);
 
     if (gameStarted && !courseWon && !courseLost && ch.jumpBuffer > 0) {
+      const jumpMul = ch.jumpBuff > 0 ? 1.12 : 1.0;
       if (ch.coyoteTimer > 0) {
-        ch.vy = 10.8; ch.grounded = false; ch.coyoteTimer = 0; ch.jumpsLeft = 1; ch.jumpBuffer = 0;
+        ch.vy = 10.8 * jumpMul; ch.grounded = false; ch.coyoteTimer = 0; ch.jumpsLeft = 1; ch.jumpBuffer = 0;
         ch.squashY = 1.22; ch.squashXZ = 0.86;
         SFX.jump();
-        spawnParticles(ch.x, ch.y + 0.08, ch.z, 6, [0.96, 0.96, 0.98], 2.0, 1.3);
+        spawnParticles(ch.x, ch.y + 0.08, ch.z, 6, ch.jumpBuff > 0 ? [0.56, 0.96, 1.0] : [0.96, 0.96, 0.98], 2.0, 1.3);
       } else if (ch.jumpsLeft > 0) {
-        ch.vy = 8.4; ch.jumpsLeft = 0; ch.jumpBuffer = 0; ch.flipAngle = Math.PI * 2;
+        ch.vy = 8.4 * jumpMul; ch.jumpsLeft = 0; ch.jumpBuffer = 0; ch.flipAngle = Math.PI * 2;
         ch.squashY = 1.20; ch.squashXZ = 0.86;
         SFX.doubleJump();
         spawnParticles(ch.x, ch.y + 0.3, ch.z, 10, [1.0, 0.88, 0.40], 3.0, 1.8);
@@ -3298,7 +3673,7 @@
       }
       // Solid Biome Props (trees, ruins, arctic pines, coral) & Cute Chibi Animals
       for (const pr of props) {
-        if (Math.abs(pr.z - ch.z) > 8 || Math.abs(pr.x - ch.x) > 20) continue;
+        if (pr.noCollide || Math.abs(pr.z - ch.z) > 8 || Math.abs(pr.x - ch.x) > 20) continue;
         resolveCyl(pr.x, pr.z, pr.y, pr.y + 2.4 * pr.s, 0.48 * pr.s);
       }
       for (const cr of critters) {
@@ -3881,10 +4256,11 @@
       }
     }
 
-    // Animate Cute Chibi Animals (breathing, playful hops, turning toward approaching players & happy greet!)
+    // Animate Cute Chibi Animals (curious wandering, befriended companion following, 360 spin-flips & cheerful hops!)
     for (const cr of critters) {
       if (cr.greetCd > 0) cr.greetCd = Math.max(0, cr.greetCd - dt);
       if (cr.happyTimer > 0) cr.happyTimer = Math.max(0, cr.happyTimer - dt);
+      if (cr.spinTimer > 0) cr.spinTimer = Math.max(0, cr.spinTimer - dt);
 
       let nearCh = null, nearD = 7.5;
       for (const ch of [chars.girl, chars.boy]) {
@@ -3894,24 +4270,74 @@
           nearCh = ch;
         }
       }
-      const targetYaw = nearCh ? Math.atan2(nearCh.x - cr.x, nearCh.z - cr.z) : cr.baseYaw;
-      let yDiff = targetYaw - cr.yaw;
-      while (yDiff > Math.PI) yDiff -= Math.PI * 2;
-      while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-      cr.yaw += yDiff * Math.min(1, dt * 5.2);
+      cr.inRange = !!(nearCh && nearD < 3.6);
 
-      if (nearCh && nearD < 2.25 && cr.greetCd <= 0 && gameStarted) {
+      // Movement: befriended animals happily trot & follow their friend across the home platform; others gently wander!
+      let goalX = cr.homeX, goalZ = cr.homeZ, moveSpd = 0.0;
+      const friendCh = cr.befriended && cr.followChar ? chars[cr.followChar] : null;
+      if (friendCh && Math.abs(friendCh.y - cr.baseY) < 2.6 && Math.hypot(friendCh.x - cr.homeX, friendCh.z - cr.homeZ) < 10.0) {
+        const dToFriend = Math.hypot(friendCh.x - cr.x, friendCh.z - cr.z);
+        if (dToFriend > 1.65) {
+          const ang = Math.atan2(cr.x - friendCh.x, cr.z - friendCh.z);
+          goalX = friendCh.x + Math.sin(ang) * 1.45;
+          goalZ = friendCh.z + Math.cos(ang) * 1.45;
+          moveSpd = 3.2;
+        } else {
+          goalX = cr.x; goalZ = cr.z;
+        }
+      } else if (!nearCh || nearD > 3.2) {
+        // Gentle curious idle wander around home spot
+        goalX = cr.homeX + Math.sin(simTime * 0.55 + cr.phase) * 0.72;
+        goalZ = cr.homeZ + Math.cos(simTime * 0.42 + cr.phase * 1.3) * 0.65;
+        moveSpd = 0.85;
+      } else {
+        goalX = cr.x; goalZ = cr.z;
+      }
+      // Strictly clamp inside home platform bounds so critters NEVER fall off edges!
+      goalX = Math.max(cr.homeMinX, Math.min(cr.homeMaxX, goalX));
+      goalZ = Math.max(cr.homeMinZ, Math.min(cr.homeMaxZ, goalZ));
+
+      let moving = false;
+      if (moveSpd > 0) {
+        const mdx = goalX - cr.x, mdz = goalZ - cr.z;
+        const md = Math.hypot(mdx, mdz);
+        if (md > 0.08) {
+          const step = Math.min(md, moveSpd * dt);
+          cr.x += (mdx / md) * step;
+          cr.z += (mdz / md) * step;
+          moving = true;
+          const moveYaw = Math.atan2(mdx, mdz);
+          let yd = moveYaw - cr.yaw;
+          while (yd > Math.PI) yd -= Math.PI * 2;
+          while (yd < -Math.PI) yd += Math.PI * 2;
+          cr.yaw += yd * Math.min(1, dt * 6.5);
+        }
+      }
+      if (!moving) {
+        const targetYaw = nearCh ? Math.atan2(nearCh.x - cr.x, nearCh.z - cr.z) : cr.baseYaw;
+        let yDiff = targetYaw - cr.yaw;
+        while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+        while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+        cr.yaw += yDiff * Math.min(1, dt * 5.2);
+      }
+
+      if (nearCh && nearD < 2.15 && cr.greetCd <= 0 && gameStarted) {
         cr.happyTimer = 0.85;
-        cr.greetCd = 4.2;
+        cr.greetCd = 4.6;
         SFX.critter();
-        spawnParticles(cr.x, cr.baseY + 0.95, cr.z, 10, nearCh.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.gold, 2.4, 2.8);
+        spawnParticles(cr.x, cr.baseY + 0.95, cr.z, 8, cr.befriended ? LINK_COLORS.pink : LINK_COLORS.gold, 2.2, 2.6);
       }
 
       if (cr.happyTimer > 0) {
-        const u = 1.0 - cr.happyTimer / 0.85;
-        cr.hopY = Math.abs(Math.sin(u * Math.PI * 2.0)) * 0.46;
-        cr.squashY = 1.0 + Math.sin(u * Math.PI * 4.0) * 0.14;
+        const u = 1.0 - cr.happyTimer / 1.15;
+        cr.hopY = Math.abs(Math.sin(u * Math.PI * 3.0)) * 0.52;
+        cr.squashY = 1.0 + Math.sin(u * Math.PI * 6.0) * 0.14;
         cr.squashXZ = 1.0 / Math.sqrt(Math.max(0.7, cr.squashY));
+      } else if (moving) {
+        const trot = Math.abs(Math.sin(simTime * 10.5 + cr.phase));
+        cr.hopY = trot * 0.18;
+        cr.squashY = 0.94 + trot * 0.14;
+        cr.squashXZ = 1.0 / Math.sqrt(cr.squashY);
       } else {
         const pulse = Math.sin(simTime * 2.5 + cr.phase);
         cr.hopY = pulse > 0.68 ? Math.sin(((pulse - 0.68) / 0.32) * Math.PI) * 0.18 : 0.0;
@@ -3919,6 +4345,26 @@
         cr.squashY = breath + cr.hopY * 0.45;
         cr.squashXZ = 1.0 / Math.sqrt(cr.squashY);
       }
+    }
+
+    // Floating Biome Atmosphere Motes (Forest cherry blossom petals, Desert sun dust, Arctic snowflakes, Ocean bubbles!)
+    if (Math.random() < 0.48) {
+      const fch = chars[activeChar] || chars.girl;
+      const fb = getCharBiome(fch);
+      const bt = BIOME_THEMES[fb] || BIOME_THEMES.forest;
+      const isRise = fb === "ocean";
+      particles.push({
+        x: fch.x + (Math.random() - 0.5) * 20.0,
+        y: fch.y + (isRise ? -1.5 : 5.5 + Math.random() * 3.0),
+        z: fch.z + (Math.random() - 0.5) * 22.0,
+        vx: (fb === "desert" ? 2.4 : (Math.random() - 0.5) * 1.4),
+        vy: isRise ? (2.6 + Math.random() * 1.6) : (fb === "arctic" ? -0.4 : 0.8),
+        vz: (Math.random() - 0.5) * 1.2,
+        life: 1.0 + Math.random() * 0.6,
+        maxLife: 1.6,
+        scale: fb === "arctic" ? 0.24 : 0.28,
+        col: bt.atmoCol || [1, 1, 1],
+      });
     }
 
     // Ambient Natural Biome Trap Particles (swamp bubbles, quicksand puffs, frost mist, whirlpool foam!)
@@ -4126,7 +4572,7 @@
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.pink, 5.0, 5.5);
       spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.blue, 5.0, 5.5);
 
-      const score = starsCollected * 150 + Math.round(timeLeft * 20) + hearts * 300 + crystalsActivated * 300;
+      const score = starsCollected * 150 + Math.round(timeLeft * 20) + hearts * 300 + crystalsActivated * 300 + animalsBefriended * 100;
       const rank = (hearts === MAX_HEARTS && starsCollected >= totalStars - 2 && timeLeft >= 20) || score >= 3600
         ? "S"
         : (hearts >= 2 && score >= 2600) ? "A"
@@ -4556,6 +5002,25 @@
       const sway = (pr.prefab === "pine_tree" || pr.prefab === "blossom_tree") ? Math.sin(simTime * 1.4 + pr.x) * 0.03 : 0;
       drawWorldMesh(m, mat4TRS(pr.x, pr.y, pr.z, 0, 0, sway, pr.s, pr.s, pr.s));
     }
+    // Rich Biome Micro-Detail Props (flowers, toadstools, fairy lanterns, urns, agaves, braziers, snowmen, starfish, pearl clams!)
+    for (const dtProp of details) {
+      if (!inRealm(dtProp.x, dtProp.z)) continue;
+      const m = PREFABS[dtProp.prefab];
+      if (!m) continue;
+      const unlitAmt = dtProp.glow ? (0.48 + 0.14 * Math.sin(simTime * 4.2 + dtProp.x)) : 0.0;
+      drawWorldMesh(m, mat4TRS(dtProp.x, dtProp.y, dtProp.z, dtProp.yaw, 0, 0, dtProp.s, dtProp.s, dtProp.s), [1, 1, 1], 1.0, unlitAmt);
+    }
+    // Floating Cute 3D Heart Badges above interactive animals (gold when ready to pet, glowing pink when befriended & cheering!)
+    for (const cr of critters) {
+      if (!inRealm(cr.x, cr.z)) continue;
+      if (!cr.inRange && cr.happyTimer <= 0 && !cr.befriended) continue;
+      const showHeart = cr.inRange || cr.happyTimer > 0;
+      if (!showHeart) continue;
+      const hBob = Math.sin(simTime * 5.0 + cr.phase) * 0.12;
+      const hSc = cr.happyTimer > 0 ? 0.92 : 0.68;
+      const hCol = cr.befriended ? [1.0, 0.36, 0.58] : [1.0, 0.84, 0.28];
+      drawWorldMesh(PREFABS.critter_heart, mat4TRS(cr.x, cr.baseY + cr.hopY + 1.38 + hBob, cr.z, simTime * 2.2, 0, 0, hSc, hSc, hSc), hCol, 1.0, 0.85);
+    }
     for (const cl of clouds) {
       let cz = cl.z;
       while (cz > targetZ + 40) cz -= 150;
@@ -4620,9 +5085,10 @@
       if (!m) continue;
       const sc = m.worldH * cr.s;
       const wiggle = cr.happyTimer > 0 ? Math.sin(cr.happyTimer * 28.0) * 0.16 : Math.sin(simTime * 2.2 + cr.phase) * 0.03;
+      const spinAdd = cr.spinTimer > 0 ? (1.0 - cr.spinTimer / 0.92) * Math.PI * 2.0 : 0.0;
       drawChibiProp(
         m,
-        mat4TRS(cr.x, cr.baseY + cr.hopY - 0.01, cr.z, cr.yaw, 0, wiggle, sc * cr.squashXZ, sc * cr.squashY, sc * cr.squashXZ),
+        mat4TRS(cr.x, cr.baseY + cr.hopY - 0.01, cr.z, cr.yaw + spinAdd, 0, wiggle, sc * cr.squashXZ, sc * cr.squashY, sc * cr.squashXZ),
         [1, 1, 1],
         0.0092,
         null

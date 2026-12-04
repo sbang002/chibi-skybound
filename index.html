@@ -247,6 +247,11 @@
         <span id="hud-star-req" class="text-[11px] font-bold text-slate-400">(62 req)</span>
       </div>
       <div class="h-4 w-px bg-white/15"></div>
+      <div class="flex items-center gap-1" title="Befriended Cute Animals (Press T near animals to pet & receive biome blessings!)">
+        <span class="text-sm leading-none">&#128062;</span>
+        <span id="hud-friends" class="font-mono font-bold text-xs text-pink-300 tabular-nums">0</span>
+      </div>
+      <div class="h-4 w-px bg-white/15"></div>
       <span id="hud-time" class="font-mono font-bold text-xs text-slate-100 tabular-nums" title="Countdown Timer">30:00.0</span>
     </div>
 
@@ -279,6 +284,9 @@
       </div>
       <div id="hud-rescue" class="glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-emerald-300 whitespace-nowrap">
         G: &#128279; Rescue Ready
+      </div>
+      <div id="hud-blessing" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-pink-300 whitespace-nowrap">
+        &#128062; Animal Blessing
       </div>
       <div id="hud-event" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap danger-pulse">
         &#127786; DESERT WIND!
@@ -384,14 +392,22 @@
     </div>
   </div>
 
+  <!-- Interactive Animal Petting Prompt (appears when near any cute chibi animal!) -->
+  <div id="critter-prompt-wrap" class="pointer-events-none hidden absolute left-1/2 -translate-x-1/2 z-20" style="bottom:52px;">
+    <button id="btn-critter-interact" type="button" class="pointer-events-auto glass-pill rounded-full px-4 py-1.5 text-xs font-extrabold text-amber-300 cursor-pointer border border-white/25 whitespace-nowrap">
+      &#128062; Press T to Pet Animal
+    </button>
+  </div>
+
   <!-- Bottom Controls Hint (Desktop) -->
   <div id="controls-hint" class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20">
     <div id="controls-hint-text" class="glass-pill rounded-full px-4 py-1.5 text-[11px] text-slate-200 flex items-center gap-3 whitespace-nowrap">
       <span><b class="text-amber-300">WASD</b> Move</span>
       <span><b class="text-amber-300">Space</b> 2x Jump</span>
-      <span><b class="text-amber-300">Shift</b> Run</span>
-      <span><b class="text-pink-300">Tab</b> Switch Girl/Boy</span>
-      <span><b class="text-amber-300">Drag / Q&middot;E</b> Camera</span>
+      <span><b class="text-pink-300">Tab</b> Swap</span>
+      <span><b class="text-sky-300">F</b> Dash/Anchor</span>
+      <span><b class="text-emerald-300">G</b> Rescue</span>
+      <span><b class="text-rose-300">T</b> Pet Animal</span>
       <span><b class="text-amber-300">R</b> Restart</span>
     </div>
   </div>
