@@ -1844,8 +1844,10 @@
 
     // Completely separate realms for Sectors 1-11 so Girl & Boy CANNOT see each other on the map!
     // At the end of Sector 11, Grand Convergence Portals bring both to x = 0 (Sector 12, endBiome)!
-    const GX = -140.0;
-    const BX =  140.0;
+    const BASE_GX = -140.0;
+    const BASE_BX =  140.0;
+    let GX = BASE_GX;
+    let BX = BASE_BX;
 
     function platPref(b) { return BIOME_THEMES[b].plat; }
     function propPref(b, k = 0) { return BIOME_THEMES[b].props[k % 2]; }
@@ -2200,11 +2202,79 @@
       }
     }
 
+    // Distinct handcrafted winding S-curve offsets per chapter (Girl & Boy wind independently around blind corners!)
+    const CHAPTER_CURVES = [
+      { g: [-18,  14, -22,  10,  24, -14, -24,  16,  -8,  20, -12, 0], b: [ 18, -16,  20, -12, -22,  16,  24, -14,  12, -20,  14, 0] },
+      { g: [ 20, -14,  22, -18,  12,  24, -20,  14, -22,  16,  -8, 0], b: [-20,  16, -22,  18, -10, -24,  18, -16,  22, -14,  10, 0] },
+      { g: [-22, -10,  18,  24, -16,  14, -22,  18,  24, -14,  10, 0], b: [ 22,   8, -18, -24,  16, -12,  22, -18, -24,  14, -10, 0] },
+      { g: [ 16,  24, -18, -24,  18, -16,  22, -18,  14,  24, -16, 0], b: [-16, -24,  18,  24, -18,  16, -22,  18, -14, -24,  16, 0] },
+    ];
+    const chCurve = CHAPTER_CURVES[chIdx % CHAPTER_CURVES.length];
+
+    // Helper: Build a handcrafted It Takes Two-style 90° / S-Curve Winding Turn with a towering Sightline-Blocking Cliff & Landmark Arch!
+    // Hides the next sector completely behind natural cliffs & giant sculpted landmarks until you actually turn the corner!
+    function addWindingCornerBend(oldX, newX, y0, z0, bm, bendElev, sIdx) {
+      const dx = newX - oldX;
+      const absDx = Math.abs(dx);
+      const dir = dx >= 0 ? 1 : -1;
+
+      // 1. Towering Sightline-Blocking Cliff Buttress + Giant Sculpted Landmark Cluster straight ahead of oldX!
+      //    Kills the "bowling alley" straight-line view so you MUST turn the corner to discover what's next!
+      sideWalls.push({
+        x: +oldX.toFixed(2), y: +(y0 - 3.5).toFixed(2), z: +(z0 - 8.8).toFixed(2),
+        sx: 11.2, sy: 15.5, sz: 5.2, biome: bm, isEdge: true,
+      });
+      PR(bm, +(oldX - dir * 2.8).toFixed(2), y0 + 1.2, +(z0 - 7.8).toFixed(2), 1.95, 0, 0.45);
+      PR(bm, +(oldX + dir * 2.4).toFixed(2), y0 + 0.8, +(z0 - 8.4).toFixed(2), 1.75, 1, -0.55);
+
+      // 2. Curved Stepped Lateral Promenade winding from oldX -> newX across 4 organic overlapping terraces!
+      const steps = Math.max(3, Math.ceil(absDx / 6.2));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = +(oldX + dx * t).toFixed(2);
+        const py = +(y0 + bendElev * t).toFixed(2);
+        // Gentle S-curve Z-bow as we wind sideways around the cliff
+        const pz = +(z0 - 2.6 - Math.sin(t * Math.PI) * 3.4 - t * 6.8).toFixed(2);
+        P({ x: px, y: py, z: pz, sx: 7.4, sy: 1.15, sz: 6.4, prefab: platPref(bm) }, bm);
+        if (i === Math.floor(steps * 0.5)) {
+          ST(px, py + 1.5, pz);
+          // Overhanging framing landmark on the outer rim of the turn
+          PR(bm, +(px - dir * 2.4).toFixed(2), py, +(pz + 2.6).toFixed(2), 1.45, sIdx % 2, dir * 0.5);
+        }
+      }
+
+      // 3. Corner-Reveal Overlook Courtyard at (newX, y0 + bendElev, z0 - 15.0) — opens onto the newly revealed sector!
+      const endY = +(y0 + bendElev).toFixed(2);
+      const endZ = +(z0 - 15.0).toFixed(2);
+      P({ x: newX, y: endY, z: endZ, sx: 9.4, sy: 1.2, sz: 7.6, prefab: platPref(bm) }, bm);
+      PR(bm, +(newX - 3.9).toFixed(2), endY, +(endZ + 2.4).toFixed(2), 1.22, 0, 0.3);
+      PR(bm, +(newX + 3.9).toFixed(2), endY, +(endZ + 2.4).toFixed(2), 1.18, 1, -0.3);
+      // Outer cliff wall behind the bend so players feel nestled inside a real sculpted canyon
+      sideWalls.push({
+        x: +(newX + dir * 6.8).toFixed(2), y: +(endY - 2.0).toFixed(2), z: +(endZ + 3.5).toFixed(2),
+        sx: 3.6, sy: 11.0, sz: 10.5, biome: bm, isEdge: true,
+      });
+    }
+
     for (let s = 0; s < 12; s++) {
       const id = `${pfx}_s${s}`;
       const secNum = s + 1;
       const isConverged = (s === 11);
       const tIdx = (cfg.sectorOrder && cfg.sectorOrder[s] !== undefined) ? cfg.sectorOrder[s] : s;
+
+      // Wind Girl & Boy around a blind handcrafted corner bend BEFORE every split sector (including S1!)
+      if (!isConverged) {
+        const nextGX = BASE_GX + chCurve.g[s];
+        const nextBX = BASE_BX + chCurve.b[s];
+        const bendElev = (s % 3 === 0) ? 1.4 : ((s % 3 === 1) ? -1.0 : 1.0);
+        addWindingCornerBend(GX, nextGX, y, z, gB, bendElev, s);
+        addWindingCornerBend(BX, nextBX, y, z, bB, bendElev, s);
+        GX = nextGX;
+        BX = nextBX;
+        y = +(y + bendElev).toFixed(2);
+        z = +(z - 15.0).toFixed(2);
+      }
+
       const zStart = z, yStart = y;
       const gMech = (tIdx === 3) ? 3 : orderedSingles[singleSlot];
       const bMech = (tIdx === 3) ? 3 : orderedSingles[11 + singleSlot];
@@ -2727,16 +2797,16 @@
 
     const TERRAIN_PREFABS = new Set(["grass_island", "sand_island", "ice_island", "coral_island"]);
 
-    // 1. Continuous Stepped Natural Biome Trap Floors beneath every chasm, valley & bridge!
+    // 1. Continuous Stepped Natural Biome Trap Floors & Canyon Walls following the winding S-curves!
     const realms = [
-      { cx: GX, biome: gB, zStart: 12, zEnd: Math.floor(sepEndZ) - 16, xMin: GX - 40, xMax: GX + 40 },
-      { cx: BX, biome: bB, zStart: 12, zEnd: Math.floor(sepEndZ) - 16, xMin: BX - 40, xMax: BX + 40 },
-      { cx: 0,  biome: eB, zStart: Math.ceil(sepEndZ) + 4, zEnd: Math.floor(z) - 24, xMin: -40, xMax: 40 },
+      { cx: BASE_GX, biome: gB, zStart: 12, zEnd: Math.floor(sepEndZ) - 16, xMin: BASE_GX - 68, xMax: BASE_GX + 68 },
+      { cx: BASE_BX, biome: bB, zStart: 12, zEnd: Math.floor(sepEndZ) - 16, xMin: BASE_BX - 68, xMax: BASE_BX + 68 },
+      { cx: 0,       biome: eB, zStart: Math.ceil(sepEndZ) + 4, zEnd: Math.floor(z) - 24, xMin: -52, xMax: 52 },
     ];
     for (const rl of realms) {
       for (let cz = rl.zStart; cz >= rl.zEnd; cz -= 22) {
         let localMinY = 9999, localMaxY = -9999;
-        let sliceMinX = rl.cx - 6.0, sliceMaxX = rl.cx + 6.0;
+        let sliceMinX = 99999, sliceMaxX = -99999;
         let found = false;
         for (const p of platforms) {
           if (p.x < rl.xMin || p.x > rl.xMax || Math.abs(p.z - cz) > 28) continue;
@@ -2744,16 +2814,19 @@
           const pyLow = p.y + Math.min(0, p.liftY || 0);
           if (pyLow < localMinY) localMinY = pyLow;
           if (p.y > localMaxY) localMaxY = p.y;
-          if (Math.abs(p.z - cz) <= 20) {
+          if (Math.abs(p.z - cz) <= 22) {
             sliceMinX = Math.min(sliceMinX, p.x - p.sx * 0.5);
             sliceMaxX = Math.max(sliceMaxX, p.x + p.sx * 0.5);
           }
         }
         if (!found) continue;
+        if (sliceMinX > sliceMaxX) { sliceMinX = rl.cx - 8.0; sliceMaxX = rl.cx + 8.0; }
+        const sliceMidX = +((sliceMinX + sliceMaxX) * 0.5).toFixed(2);
+        const trapSx = Math.max(64, Math.ceil((sliceMaxX - sliceMinX) + 28));
         const trapY = +(localMinY - 4.2).toFixed(2);
-        hazardZones.push({ x: rl.cx, y: trapY, z: cz, sx: 58, sz: 26, biome: rl.biome });
+        hazardZones.push({ x: sliceMidX, y: trapY, z: cz, sx: trapSx, sz: 26, biome: rl.biome });
 
-        // Flanking Natural Biome Canyon Walls framing both sides of the gorge!
+        // Flanking Natural Biome Canyon Walls framing both sides of the winding gorge!
         const wallH = Math.max(12.0, (localMaxY + 8.5) - (trapY - 2.0));
         naturalWalls.push({ x: +(sliceMinX - 5.4).toFixed(2), y: +(trapY - 2.0).toFixed(2), z: cz, sx: 7.4, sy: +wallH.toFixed(2), sz: 24, biome: rl.biome, isCanyon: true });
         naturalWalls.push({ x: +(sliceMaxX + 5.4).toFixed(2), y: +(trapY - 2.0).toFixed(2), z: cz, sx: 7.4, sy: +wallH.toFixed(2), sz: 24, biome: rl.biome, isCanyon: true });
@@ -2954,8 +3027,8 @@
       skyEnd:  BIOME_THEMES[cfg.endBiome].sky,
       bounceTint: BIOME_THEMES[cfg.endBiome].bounceTint,
       bumperTint: BIOME_THEMES[cfg.endBiome].bumperTint,
-      spawnGirl: [GX, 0.1, 0],
-      spawnBoy:  [BX, 0.1, 0],
+      spawnGirl: [BASE_GX, 0.1, 0],
+      spawnBoy:  [BASE_BX, 0.1, 0],
       goal: [0, +y.toFixed(2), +z.toFixed(2)],
       milestoneZones,
       sectorMarks,
@@ -7012,7 +7085,7 @@
 
     // --- PASS 2: 3D BIOME WORLD & PREFABS (STRICT REALM + VIEW-FRUSTUM CULLING!) ---
     const CULL_Z = 108.0;
-    const CULL_X = 72.0; // Realms are 280m apart — guarantees ZERO cross-realm visibility!
+    const CULL_X = 96.0; // Realms are 280m apart — guarantees ZERO cross-realm visibility even on wide S-curves!
     const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
     const inRealm = (x, z, r = 16.0) => {
       if (Math.abs(x - viewWorldX) > CULL_X || Math.abs(z - targetZ) > CULL_Z) return false;
