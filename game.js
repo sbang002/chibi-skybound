@@ -2265,17 +2265,6 @@
     }),
   ];
 
-  // Non-clipping drifting clouds (dynamically wrap around camera across the entire 1,060m climb!)
-  const clouds = [];
-  for (let i = 0; i < 28; i++) {
-    if (i < 14) {
-      clouds.push({ x: (Math.random() - 0.5) * 130, yOff: -12.5 + Math.random() * 4.5, z: 20 - Math.random() * 140, s: 2.2 + Math.random() * 2.4, speed: 0.35 + Math.random() * 0.65, band: "sea" });
-    } else {
-      const side = (i % 2 === 0) ? 1 : -1;
-      clouds.push({ x: side * (32 + Math.random() * 34), yOff: 1.0 + Math.random() * 18, z: 20 - Math.random() * 140, s: 1.8 + Math.random() * 2.2, speed: 0.25 + Math.random() * 0.5, band: side > 0 ? "right" : "left" });
-    }
-  }
-
   // =========================================================================
   // 7. DUAL-CHARACTER CO-OP STATE (TETHERED ASYMMETRIC ROLES + GDD STAKES)
   // =========================================================================
@@ -3945,18 +3934,6 @@
       }
     }
 
-    // Drift & wrap clouds dynamically around the active camera Z band across the full 1,086m climb!
-    for (const c of clouds) {
-      if (c.band === "sea") {
-        c.x += c.speed * dt;
-        if (c.x > 68) c.x = -68;
-      } else {
-        c.z += c.speed * dt;
-      }
-      if (c.z > camTargetZ + 40) c.z -= 150;
-      if (c.z < camTargetZ - 110) c.z += 150;
-    }
-
     // Simulate Pushable Heavy Rune Crates (per-platform friction, X+Z culled collisions, relative cliff respawn)
     for (const cr of crates) {
       const nearG = Math.abs(cr.z - chars.girl.z) <= 45 && Math.abs(cr.x - chars.girl.x) <= 45;
@@ -5020,12 +4997,6 @@
       const hSc = cr.happyTimer > 0 ? 0.92 : 0.68;
       const hCol = cr.befriended ? [1.0, 0.36, 0.58] : [1.0, 0.84, 0.28];
       drawWorldMesh(PREFABS.critter_heart, mat4TRS(cr.x, cr.baseY + cr.hopY + 1.38 + hBob, cr.z, simTime * 2.2, 0, 0, hSc, hSc, hSc), hCol, 1.0, 0.85);
-    }
-    for (const cl of clouds) {
-      let cz = cl.z;
-      while (cz > targetZ + 40) cz -= 150;
-      while (cz < targetZ - 110) cz += 150;
-      drawWorldMesh(PREFABS.cloud, mat4TRS(viewWorldX + cl.x, targetY + cl.yOff, cz, 0, 0, 0, cl.s, cl.s, cl.s));
     }
     for (const pt of particles) {
       if (!inRealm(pt.x, pt.z)) continue;
