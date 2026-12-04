@@ -267,9 +267,9 @@
        float topMask = smoothstep(0.65, 0.92, N.y);
        float sideMask = 1.0 - abs(N.y);
        float dapple = sin(vWorldPos.x * 1.15 + sin(vWorldPos.z * 0.95) * 1.6) * cos(vWorldPos.z * 1.05 - vWorldPos.x * 0.45);
-       float tileGrid = smoothstep(0.92, 0.98, abs(sin(vWorldPos.x * 1.57)) * abs(sin(vWorldPos.z * 1.57)));
+       float tileGrid = smoothstep(0.90, 0.98, abs(sin(vWorldPos.x * 1.57)) * abs(sin(vWorldPos.z * 1.57)));
        float strata = sin(vWorldPos.y * 3.8 + sin(vWorldPos.x * 0.4 + vWorldPos.z * 0.4) * 1.2);
-       base *= 1.0 + topMask * (dapple * 0.055 - tileGrid * 0.045) + sideMask * (strata * 0.065 - 0.05);
+       base *= 1.0 + topMask * (dapple * 0.085 - tileGrid * 0.075) + sideMask * (strata * 0.095 - 0.06);
        // Crisp stepped cel-toon diffuse + sky-hemisphere ambient + warm sunlight rim
        float ndl = dot(N, L);
        float cel = mix(smoothstep(-0.22, 0.78, ndl), step(0.18, ndl) * 0.45 + 0.55, 0.28) * 0.46;
@@ -3260,6 +3260,13 @@
     ch.vx = 0; ch.vy = 0; ch.vz = 0;
     ch.grounded = false; ch.jumpsLeft = 2; ch.flipAngle = 0;
     ch.squashY = 1.15; ch.squashXZ = 0.9;
+    ch.invulnTimer = Math.max(ch.invulnTimer, 1.85);
+    // Gently pause any patrolling beetle/bumper near the spawn point so players never respawn directly into a hit!
+    for (const bp of bumpers) {
+      if (Math.abs(bp.y - ch.spawn[1]) < 1.8 && Math.hypot(bp.x - ch.spawn[0], bp.z - ch.spawn[2]) < 3.2) {
+        bp.stunTimer = Math.max(bp.stunTimer || 0, 2.2);
+      }
+    }
     if (playSfx) SFX.fall();
     spawnParticles(ch.x, ch.y + 0.8, ch.z, 10, ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 2.5, 2.0);
   }
@@ -3282,7 +3289,7 @@
       const canCp = timeLeft > 15;
       cpBtn.classList.toggle("hidden", !canCp);
       const sec = getCurrentSectorInfo();
-      cpBtn.textContent = `Resume Sector ${sec.sec} (-45s)`;
+      cpBtn.textContent = `Resume Sector ${sec.sec} (-45s) [Enter]`;
     }
     document.getElementById("lose-overlay").classList.remove("hidden");
     updateHud();
@@ -4029,9 +4036,13 @@
     cb.textContent = coop2P ? "2P Co-op" : "Solo Swap";
     cb.classList.toggle("active-emerald", coop2P);
     syncTitleModeButtons();
-    document.getElementById("controls-hint-text").innerHTML = coop2P
-      ? `<span><b class="text-pink-300">Girl:</b> WASD Space <b>F</b>-Dash <b>G</b>-Rescue <b>T</b>-Interact</span><span><b class="text-sky-300">Boy:</b> Arrows Enter <b>/</b>-Anchor <b>'</b>-Rescue <b>,</b>-Interact</span><span><b class="text-amber-300">R</b> Restart</span>`
-      : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">Tab</b> Swap</span><span><b class="text-sky-300">F</b> Dash/Anchor</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Interact</span><span><b class="text-amber-300">R</b> Restart</span>`;
+    document.getElementById("controls-hint-text").innerHTML = netRole
+      ? (netRole === "host"
+        ? `<span><b class="text-pink-300">Girl (You):</b> <b>WASD</b> Move</span><span><b class="text-amber-300">Shift</b> Sprint</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">F</b> Slingshot Dash</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Interact</span><span><b class="text-amber-300">R</b> Restart</span>`
+        : `<span><b class="text-sky-300">Boy (You):</b> <b>WASD</b> Move</span><span><b class="text-amber-300">Shift</b> Sprint</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-sky-300">F</b> Heavy Anchor (F/Space)</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Interact</span><span><b class="text-amber-300">R</b> Restart</span>`)
+      : coop2P
+        ? `<span><b class="text-pink-300">Girl:</b> WASD Space <b>F</b>-Dash <b>G</b>-Rescue <b>T</b>-Interact</span><span><b class="text-sky-300">Boy:</b> Arrows Enter <b>/</b>-Anchor <b>'</b>-Rescue <b>,</b>-Interact</span><span><b class="text-amber-300">R</b> Restart</span>`
+        : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Shift</b> Sprint</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">Tab</b> Swap</span><span><b class="text-sky-300">F</b> Dash/Anchor</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Interact</span><span><b class="text-amber-300">R</b> Restart</span>`;
   }
 
   function switchActiveChar(target) {
@@ -4095,21 +4106,25 @@
     timeEl.className = "font-mono font-bold text-xs tabular-nums " +
       (lowTime ? "text-rose-400 danger-pulse" : warnTime ? "text-amber-300" : "text-slate-100");
 
-    // Live Red String Pill
+    // Live Red String Pill + Partner Relative Progress Readout
     const tetherEl = document.getElementById("hud-tether");
     if (tetherEl) {
       const sameW = isSameWorld();
-      const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : (sameW ? "CONNECTED" : "UNSEEN")));
+      const meCh = chars[activeChar] || chars.girl;
+      const partnerCh = meCh.key === "girl" ? chars.boy : chars.girl;
+      const relAhead = Math.round(meCh.z - partnerCh.z); // >0 means partner is ahead (-Z)
+      const relLbl = sameW ? "REUNITED" : (Math.abs(relAhead) <= 4 ? "Parallel" : (relAhead > 0 ? `Partner +${relAhead}m ahead` : `Partner ${Math.abs(relAhead)}m behind`));
+      const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : relLbl));
       tetherEl.textContent = `Red String ${tetherDist.toFixed(1)}m · ${stateLabel}`;
       tetherEl.className = "text-[11px] font-mono font-bold whitespace-nowrap px-1 " +
         (tetherTaut ? "text-rose-400 danger-pulse" : (tetherCharged ? "text-amber-300" : "text-rose-300"));
     }
 
-    // Active Role Ability Pill
+    // Active Role Ability Pill (explicit F/Space Anchor release hint!)
     const abEl = document.getElementById("hud-ability");
     if (abEl) {
       if (!coop2P && activeChar === "boy") {
-        abEl.textContent = chars.boy.anchored ? "F: ⚓ ANCHORED" : "F: ⚓ Anchor";
+        abEl.textContent = chars.boy.anchored ? "F: ⚓ ANCHORED (F/Space)" : "F: ⚓ Anchor";
         abEl.className = "text-[11px] font-bold whitespace-nowrap px-1 " +
           (chars.boy.anchored ? "text-sky-300" : "text-slate-200");
       } else {
@@ -4141,7 +4156,7 @@
       }
     }
 
-    // Compact Sector & Progress Indicator
+    // Compact Sector & Progress Indicator + Live Checkmark Objective Banner
     const secEl = document.getElementById("hud-sector");
     const sec = getCurrentSectorInfo();
     if (secEl) {
@@ -4158,7 +4173,18 @@
     }
     const hintEl = document.getElementById("coop-hint");
     if (hintEl && gameStarted && sec.puzzleTitle && sec.puzzleHint) {
-      hintEl.textContent = `${sec.puzzleTitle} — ${sec.puzzleHint}`;
+      const pfx = CHAPTER_CONFIGS[currentLevelIdx]?.id || "ch1";
+      const sIdx = Math.max(0, (sec.sec || 1) - 1);
+      const gSolved = !!linkState[`${pfx}_s${sIdx}_bMain`];
+      const bSolved = !!linkState[`${pfx}_s${sIdx}_gMain`];
+      if (!sec.converged && gSolved && bSolved) {
+        hintEl.textContent = `✅ S${sec.sec} Co-op Paths Unlocked (Girl ✓ · Boy ✓) — Ascend & Advance! (Try Left/Right Side Paths!)`;
+      } else if (!sec.converged && (gSolved || bSolved)) {
+        const status = `${gSolved ? "✅ Girl Solved" : "⏳ Girl"} · ${bSolved ? "✅ Boy Solved" : "⏳ Boy"}`;
+        hintEl.textContent = `${status} — ${sec.puzzleHint}`;
+      } else {
+        hintEl.textContent = `${sec.puzzleTitle} — ${sec.puzzleHint}`;
+      }
     }
 
     // Biome Event Pill (only shown when the active character is actually in Desert or Ocean!)
@@ -4299,7 +4325,7 @@
         showToast(`Restarted ${currentBiome.name}`);
       } else if (courseWon || courseLost) {
         if (k === "Enter" || k === "Space") {
-          if (courseLost) loadLevel(currentLevelIdx, false);
+          if (courseLost) retryFromCheckpoint();
           else loadLevel((currentLevelIdx + 1) % LEVELS.length, false);
         }
       } else if (k === "Space") {
@@ -4670,7 +4696,9 @@
         const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
         resolveBox(p.x, p.y, p.y - p.sy, p.z, p.sx * 0.5, curSz * 0.5, true, p);
       }
+      const isRemoteForHint = !!netRole && ((netRole === "host" && ch.key === "boy") || (netRole === "guest" && ch.key === "girl"));
       const notifyPartnerLock = (msg, col) => {
+        if (isRemoteForHint) return;
         if (gameStarted && barrierHintCd <= 0) {
           barrierHintCd = 2.4;
           SFX.bump();
@@ -5091,9 +5119,15 @@
             windState.phase = "warn";
             windState.timer = 1.5;
             windState.dir = -windState.dir;
-            SFX.windWarn();
-            if (getCharBiome(chars.girl) === "desert" || getCharBiome(chars.boy) === "desert") {
-              showToast(chars.boy.anchored ? "🌪 Desert Wind incoming — Boy Anchor Shield ready!" : "🌪 Desert Wind incoming! Plant Boy's Anchor (F)!");
+            const viewCh = chars[activeChar] || chars.girl;
+            const localInDesert = coop2P
+              ? (getCharBiome(chars.girl) === "desert" || getCharBiome(chars.boy) === "desert")
+              : (getCharBiome(viewCh) === "desert");
+            if (localInDesert) {
+              SFX.windWarn();
+              showToast(viewCh.key === "boy"
+                ? (chars.boy.anchored ? "🌪 Desert Wind incoming — Anchor Shield ready!" : "🌪 Desert Wind incoming! Plant Anchor (F)!")
+                : "🌪 Desert Wind incoming! Brace or Dash (F)!");
             }
           } else if (windState.phase === "warn") {
             windState.phase = "gust";
@@ -6215,8 +6249,21 @@
       }
       if (p.prefab === "coop_lift") {
         const on = p.invertLink ? !linkState[p.linkId] : !!linkState[p.linkId];
-        const target = on ? 1.0 : 0.0;
-        p.liftT += (target - p.liftT) * Math.min(1, 2.6 * dt);
+        if (on) {
+          // Smooth elevator cycle (ascend -> 2.0s dwell at top -> descend -> 1.8s dwell at bottom) so falling never strands you!
+          p.liftCycle = (p.liftCycle || 0) + dt;
+          const period = 7.6;
+          const ph = p.liftCycle % period;
+          let target;
+          if (ph < 1.9) target = ph / 1.9;                   // Smooth ride UP
+          else if (ph < 3.9) target = 1.0;                   // Dwell at TOP plateau
+          else if (ph < 5.8) target = 1.0 - (ph - 3.9) / 1.9;// Smooth return DOWN
+          else target = 0.0;                                 // Dwell at BOTTOM bridge
+          p.liftT += (target - p.liftT) * Math.min(1, 5.5 * dt);
+        } else {
+          p.liftCycle = 0;
+          p.liftT += (0.0 - p.liftT) * Math.min(1, 2.6 * dt);
+        }
         p.y = p.baseY + p.liftY * p.liftT;
       }
       if (p.crumble) {

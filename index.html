@@ -107,6 +107,15 @@
     .rank-B { background: #38bdf8; color: #082f49; }
     .rank-C { background: #cbd5e1; color: #0f172a; }
 
+    @media (max-height: 580px) {
+      #title-overlay { padding: 8px !important; }
+      #title-overlay > div { padding: 12px 14px !important; }
+      #title-overlay .space-y-4 > * + * { margin-top: 8px !important; }
+      #title-overlay h1 { font-size: 22px !important; }
+      #title-overlay p { display: none; }
+      #title-overlay .biome-card { padding: 6px 8px !important; }
+    }
+
     #damage-flash {
       position: absolute; inset: 0; z-index: 25; pointer-events: none; opacity: 0;
       background: radial-gradient(circle at center, transparent 42%, rgba(244, 63, 94, 0.58) 100%);
@@ -302,7 +311,7 @@
     </div>
   </div>
 
-  <!-- Non-Colliding Center Objective, Active Blessing & Biome Event Strip -->
+  <!-- Non-Colliding Center Objective, Active Blessing, Biome Event & Toast Flex Stack -->
   <div id="coop-banner" class="pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 px-2" style="top:54px; width:min(700px, 92vw);">
     <div id="coop-hint" class="glass-pill rounded-2xl px-3.5 py-1 text-[11px] font-semibold text-slate-200 text-center" style="max-width:100%; line-height:1.35;">
       Start in two different biomes and converge across 12 Sectors!
@@ -315,11 +324,9 @@
         &#127786; DESERT WIND!
       </div>
     </div>
-  </div>
-
-  <!-- Toast Banner (Positioned cleanly below objective strip, never overlapping!) -->
-  <div id="toast-banner" class="pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-300" style="top:116px; max-width:90vw;">
-    <div id="toast-text" class="glass-pill rounded-full px-4 py-1.5 text-xs font-bold tracking-wide text-amber-300 text-center"></div>
+    <div id="toast-banner" class="pointer-events-none opacity-0 transition-all duration-300" style="max-width:90vw;">
+      <div id="toast-text" class="glass-pill rounded-full px-4 py-1 text-xs font-bold tracking-wide text-amber-300 text-center"></div>
+    </div>
   </div>
 
   <!-- Online 2P WebRTC Co-op Modal -->
