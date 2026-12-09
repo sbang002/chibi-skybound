@@ -35,12 +35,53 @@ namespace ChibiSkybound
 
         public static Material CreateTerrainMaterial(Color color, bool painterly = true, float outlineWidth = 0f, float unlitMix = 0f)
         {
+            Color autoSide = Color.Lerp(color * 0.56f, new Color(0.46f, 0.35f, 0.27f), 0.52f);
+            return CreateTerrainMaterial(color, autoSide, painterly, outlineWidth, unlitMix);
+        }
+
+        public static Material CreateTerrainMaterial(Color topColor, Color sideColor, bool painterly = true, float outlineWidth = 0f, float unlitMix = 0f)
+        {
             var mat = new Material(GetToonShader());
-            mat.SetColor("_Color", color);
+            mat.SetColor("_Color", topColor);
+            mat.SetColor("_SideColor", sideColor);
             mat.SetFloat("_UseVertexColor", 0f);
             mat.SetFloat("_PainterlyTerrain", painterly ? 1f : 0f);
+            mat.SetFloat("_WaterMode", 0f);
             mat.SetFloat("_OutlineWidth", outlineWidth);
             mat.SetFloat("_UnlitMix", unlitMix);
+            return mat;
+        }
+
+        public static Material CreateWaterMaterial(Color color)
+        {
+            var mat = new Material(GetToonShader());
+            mat.SetColor("_Color", color);
+            mat.SetColor("_SideColor", color * 0.7f);
+            mat.SetFloat("_UseVertexColor", 0f);
+            mat.SetFloat("_PainterlyTerrain", 0f);
+            mat.SetFloat("_WaterMode", 1f);
+            mat.SetFloat("_OutlineWidth", 0f);
+            mat.SetFloat("_UnlitMix", 0.08f);
+            return mat;
+        }
+
+        public static Material CreateSkyMaterial(BiomeTheme theme)
+        {
+            var shader = Shader.Find("ChibiSkybound/SkyboundSkybox");
+            if (shader == null) return null;
+            var mat = new Material(shader);
+            Color zenith  = Color.Lerp(theme.skyColor, new Color(0.18f, 0.48f, 0.92f), 0.45f);
+            Color horizon = Color.Lerp(theme.fogColor, new Color(1.00f, 0.97f, 0.90f), 0.35f);
+            Color ground  = Color.Lerp(theme.fogColor, theme.skyColor, 0.25f);
+            Color sunCol  = (theme.id == BiomeId.Desert)
+                ? new Color(1.00f, 0.92f, 0.72f)
+                : (theme.id == BiomeId.Arctic ? new Color(0.96f, 0.98f, 1.00f) : new Color(1.00f, 0.97f, 0.84f));
+            mat.SetColor("_ZenithColor", zenith);
+            mat.SetColor("_HorizonColor", horizon);
+            mat.SetColor("_GroundColor", ground);
+            mat.SetColor("_SunColor", sunCol);
+            mat.SetVector("_SunDir", new Vector4(0.45f, 0.36f, -0.82f, 0f));
+            mat.SetColor("_CloudTint", new Color(1.00f, 0.99f, 0.96f));
             return mat;
         }
 
