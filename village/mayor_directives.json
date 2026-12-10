@@ -1,0 +1,20 @@
+[
+  {
+    "id": "DIR-L001",
+    "ts": "2026-12-10T06:06:27Z",
+    "completedAt": "2026-12-10T07:57:00Z",
+    "pod": "all",
+    "text": "top priority is making the game UI UX AAA ready",
+    "status": "EXECUTED",
+    "result": "CERTIFIED: AAA Genshin ('Teyvat') obsidian-champagne-gold UI/UX shipped across index.html & game.js (clear sunlit Title Screen, 2x2 elemental chapters, single-row 60px mobile header, 452px 3-section drawer with 1-row Graphics & Audio, 21.9px 1-line quest ribbon, square gold <kbd> keycaps, radial touch cluster + exact 88x88 joystick). UI/UX benchmark 6.8 -> 7.9/10 (beats 7.8 target!), 0 px² HUD overlap across Desktop, 2P Split & Mobile, 9/9 --strict PASS."
+  },
+  {
+    "id": "DIR-L002",
+    "ts": "2026-12-10T06:06:27Z",
+    "completedAt": "2026-12-10T07:57:00Z",
+    "pod": "all",
+    "text": "Have it use Genshin Impact as a reference for how the graphics in the game should look: character models + environment + UI",
+    "status": "EXECUTED",
+    "result": "CERTIFIED: Genshin Impact WebGL2 overhaul shipped in game.js & index.html — default Cel-Lit mode (exact Unlit albedo preserved on L / #btn-shading), warm SSS cel ramp + silky chestnut-gold hair sheen + warm espresso-plum ink outlines, open-sky terraced Mondstadt/Sumeru/Dragonspine/Fontaine vistas, billowing cumulus sky dome with Early-Z ordering, clean backlit sakura crowns, fixed NaN ambient-mote bug with glowing petals/sparkles, and FOV frustum culling (-32% tris). Graphics benchmark 5.8 -> 7.6/10, Environment 5.2 -> 6.8/10."
+  }
+]

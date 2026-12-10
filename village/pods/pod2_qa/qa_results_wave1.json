@@ -1,0 +1,1297 @@
+{
+  "suite": "Pod 2 Iron Gate \u2014 Sprint 01 Wave 1 Live QA",
+  "url": "http://127.0.0.1:39735/index.html",
+  "timestamp_utc": "2026-12-10T02:55:06Z",
+  "gates": {
+    "load_and_asset_gate": {
+      "priority": "P0",
+      "status": "PASS"
+    },
+    "zero_console_error_gate": {
+      "priority": "P0",
+      "status": "PASS"
+    },
+    "desktop_hud_layout_gate": {
+      "priority": "P0",
+      "status": "FAIL",
+      "idle_overlap_count": 0,
+      "drawer_overlap_count": 3,
+      "overlap_count": 3
+    },
+    "mobile_hud_layout_gate": {
+      "priority": "P0",
+      "status": "FAIL",
+      "overlap_count": 4,
+      "clipped_count": 0,
+      "joystick_squashed": true,
+      "joystick_dimensions": "48x112"
+    },
+    "core_coop_loop_gate": {
+      "priority": "P0",
+      "status": "FAIL",
+      "key_e_conflict": true,
+      "pip_toggle_ok": true
+    },
+    "2p_local_split_gate": {
+      "priority": "P1",
+      "status": "FAIL",
+      "overlap_count": 3,
+      "enter_jump_retriggered_menu": true
+    },
+    "online_2p_resilience_gate": {
+      "priority": "P1",
+      "status": "FAIL",
+      "duplicate_peerjs_scripts": 2,
+      "single_cdn_spof": true
+    }
+  },
+  "desktop": {
+    "load_ms": 5439.8,
+    "canvas": {
+      "ok": true,
+      "isWebGL2": true,
+      "width": 1280,
+      "height": 720,
+      "glError": 0
+    },
+    "title_clipped": false,
+    "title_card_rect": {
+      "visible": true,
+      "left": 410,
+      "top": 79.22,
+      "right": 870,
+      "bottom": 640.78,
+      "width": 460,
+      "height": 561.56,
+      "scrollWidth": 458,
+      "clientWidth": 458,
+      "clippedViewport": false,
+      "text": "TETHERED 3D CO-OP PUZZLE PLATFORMER\nChibi Skybound Co-op\n\nStart in two unseen realms bound only by a magical Red String: climb cliffs, desce"
+    },
+    "flows": {
+      "title_2p_active": true,
+      "title_solo_active": true,
+      "online_modal_opened": true,
+      "online_modal_closed": true,
+      "gamemode_toggle": {
+        "initial": "\ud83c\udf3f Cozy Co-op",
+        "after_first_click": "\u23f1 Arcade Mode",
+        "after_second_click": "\ud83c\udf3f Cozy Co-op",
+        "ok": true
+      },
+      "chapters": [
+        {
+          "level": 0,
+          "active": true,
+          "hud_sector": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)",
+          "hud_stars": "0 / 253",
+          "hud_req": "\u2713 Cozy"
+        },
+        {
+          "level": 1,
+          "active": true,
+          "hud_sector": "S1/12 \u2744|\ud83c\udf0a (0%)",
+          "hud_stars": "0 / 253",
+          "hud_req": "\u2713 Cozy"
+        },
+        {
+          "level": 2,
+          "active": true,
+          "hud_sector": "S1/12 \ud83c\udfdc|\u2744 (0%)",
+          "hud_stars": "0 / 253",
+          "hud_req": "\u2713 Cozy"
+        },
+        {
+          "level": 3,
+          "active": true,
+          "hud_sector": "S1/12 \ud83c\udf32|\ud83c\udf0a (0%)",
+          "hud_stars": "0 / 253",
+          "hud_req": "\u2713 Cozy"
+        }
+      ],
+      "shuffle_360": {
+        "before": "360-Puzzle Codex \u00b7 30 Mechanics per Level \u00b7 Deal #1/30",
+        "after": "360-Puzzle Codex \u00b7 30 Mechanics per Level \u00b7 Deal #2/30",
+        "changed": true
+      },
+      "title_dismissed_on_start": true,
+      "key_e_conflict_observed": {
+        "toast_on_hold_E": "\u2693 Boy waved & cheered! (Hold V to Peek Partner)",
+        "emote_triggered_while_holding_camera_key_E": true
+      },
+      "ability_after_dash": "F: \u26a1 1.5s",
+      "toast_swap": "Boy (Desert Realm) \u2014 F: Anchor Slam",
+      "ability_boy_anchored": "F: \u2693 ANCHORED (F/Space)",
+      "tether_boy_anchored": "Red String 2.8m \u00b7 ANCHORED \u26a1",
+      "rescue_after_g": "G: \ud83d\udd17 1.8s",
+      "toast_after_g": "\ud83c\udf80 Boy playfully tugged the Red String!",
+      "pip_visible_on_v": true,
+      "pip_hidden_after_v": true,
+      "drawer_opened_esc": true,
+      "drawer_closed_esc": true,
+      "arcade_hearts": "\u2665\n\u2665\n\u2665\n\u2665\n\u2665",
+      "arcade_time": "30:00.0",
+      "shading_after_l": "Lit"
+    },
+    "hud_overlaps": {
+      "cozy": [],
+      "boy_anchored": [],
+      "pip_open": [],
+      "drawer_open": [
+        {
+          "a": "#hud-top",
+          "b": "#coop-banner",
+          "overlap_px": {
+            "w": 700,
+            "h": 94.69,
+            "area": 66283.0
+          },
+          "rect_a": {
+            "left": 12,
+            "top": 12,
+            "right": 1268,
+            "bottom": 208
+          },
+          "rect_b": {
+            "left": 290,
+            "top": 54,
+            "right": 990,
+            "bottom": 148.69
+          }
+        },
+        {
+          "a": "#hud-top > div:last-child",
+          "b": "#coop-banner",
+          "overlap_px": {
+            "w": 182,
+            "h": 94.69,
+            "area": 17233.58
+          },
+          "rect_a": {
+            "left": 808,
+            "top": 12,
+            "right": 1268,
+            "bottom": 208
+          },
+          "rect_b": {
+            "left": 290,
+            "top": 54,
+            "right": 990,
+            "bottom": 148.69
+          }
+        },
+        {
+          "a": "#hud-drawer",
+          "b": "#coop-banner",
+          "overlap_px": {
+            "w": 182,
+            "h": 90.69,
+            "area": 16505.58
+          },
+          "rect_a": {
+            "left": 808,
+            "top": 58,
+            "right": 1268,
+            "bottom": 208
+          },
+          "rect_b": {
+            "left": 290,
+            "top": 54,
+            "right": 990,
+            "bottom": 148.69
+          }
+        }
+      ],
+      "arcade": []
+    },
+    "hud_rects_cozy": {
+      "#hud-top": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 1268,
+        "bottom": 52,
+        "width": 1256,
+        "height": 40,
+        "scrollWidth": 1256,
+        "clientWidth": 1256,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:00.1\nRed String 0.0m \u00b7 Parallel\nF: \u26a1 Dash\nG: \ud83d\udd17 Rescue\n\u2699 Menu"
+      },
+      "#hud-top > div:first-child": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 435.33,
+        "bottom": 42,
+        "width": 423.33,
+        "height": 30,
+        "scrollWidth": 421,
+        "clientWidth": 421,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:00.1"
+      },
+      "#hud-top > div:last-child": {
+        "visible": true,
+        "left": 864.11,
+        "top": 12,
+        "right": 1268,
+        "bottom": 52,
+        "width": 403.89,
+        "height": 40,
+        "scrollWidth": 404,
+        "clientWidth": 404,
+        "clippedViewport": false,
+        "text": "Red String 0.0m \u00b7 Parallel\nF: \u26a1 Dash\nG: \ud83d\udd17 Rescue\n\u2699 Menu"
+      },
+      "#hud-drawer": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "1. Forest\u21c4Desert\n          2. Arctic\u21c4Ocean\n          3. Desert\u21c4Arctic\n          4. Forest\u21c4Ocean\n        \n        \n          Girl \u26a1\n         "
+      },
+      "#coop-banner": {
+        "visible": true,
+        "left": 290,
+        "top": 54,
+        "right": 990,
+        "bottom": 125.69,
+        "width": 700,
+        "height": 71.69,
+        "scrollWidth": 700,
+        "clientWidth": 700,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#coop-hint": {
+        "visible": true,
+        "left": 298,
+        "top": 54,
+        "right": 982,
+        "bottom": 93.69,
+        "width": 684,
+        "height": 39.69,
+        "scrollWidth": 682,
+        "clientWidth": 682,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#controls-hint": {
+        "visible": true,
+        "left": 323.41,
+        "top": 681,
+        "right": 956.59,
+        "bottom": 708,
+        "width": 633.19,
+        "height": 27,
+        "scrollWidth": 633,
+        "clientWidth": 633,
+        "clippedViewport": false,
+        "text": "WASD Move\nShift Sprint\nSpace 2x Jump\nTab Swap\nF Dash/Anchor\nG Rescue\nT Interact\nR Restart"
+      },
+      "#pip-frame": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "\ud83d\udc41 Partner's Realm (Hold V)"
+      },
+      "#critter-prompt-wrap": {
+        "visible": true,
+        "left": 465.39,
+        "top": 640,
+        "right": 814.61,
+        "bottom": 668,
+        "width": 349.22,
+        "height": 28,
+        "scrollWidth": 349,
+        "clientWidth": 349,
+        "clippedViewport": false,
+        "text": "\ud83e\udd8a Press T to Pet Forest Fox (Nimble Speed +10s Time)"
+      }
+    },
+    "hud_rects_anchored": {
+      "#hud-top": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 1268,
+        "bottom": 52,
+        "width": 1256,
+        "height": 40,
+        "scrollWidth": 1256,
+        "clientWidth": 1256,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:01.0\nRed String 2.8m \u00b7 ANCHORED \u26a1\nF: \u2693 ANCHORED (F/Space)\nG: \ud83d\udd17 Snap\n\u2699 Menu"
+      },
+      "#hud-top > div:first-child": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 435.33,
+        "bottom": 42,
+        "width": 423.33,
+        "height": 30,
+        "scrollWidth": 421,
+        "clientWidth": 421,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:01.0"
+      },
+      "#hud-top > div:last-child": {
+        "visible": true,
+        "left": 760.83,
+        "top": 12,
+        "right": 1268,
+        "bottom": 52,
+        "width": 507.17,
+        "height": 40,
+        "scrollWidth": 507,
+        "clientWidth": 507,
+        "clippedViewport": false,
+        "text": "Red String 2.8m \u00b7 ANCHORED \u26a1\nF: \u2693 ANCHORED (F/Space)\nG: \ud83d\udd17 Snap\n\u2699 Menu"
+      },
+      "#hud-drawer": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "1. Forest\u21c4Desert\n          2. Arctic\u21c4Ocean\n          3. Desert\u21c4Arctic\n          4. Forest\u21c4Ocean\n        \n        \n          Girl \u26a1\n         "
+      },
+      "#coop-banner": {
+        "visible": true,
+        "left": 290,
+        "top": 54,
+        "right": 990,
+        "bottom": 148.69,
+        "width": 700,
+        "height": 94.69,
+        "scrollWidth": 700,
+        "clientWidth": 700,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#coop-hint": {
+        "visible": true,
+        "left": 298,
+        "top": 54,
+        "right": 982,
+        "bottom": 93.69,
+        "width": 684,
+        "height": 39.69,
+        "scrollWidth": 682,
+        "clientWidth": 682,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#controls-hint": {
+        "visible": true,
+        "left": 323.41,
+        "top": 681,
+        "right": 956.59,
+        "bottom": 708,
+        "width": 633.19,
+        "height": 27,
+        "scrollWidth": 633,
+        "clientWidth": 633,
+        "clippedViewport": false,
+        "text": "WASD Move\nShift Sprint\nSpace 2x Jump\nTab Swap\nF Dash/Anchor\nG Rescue\nT Interact\nR Restart"
+      },
+      "#pip-frame": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "\ud83d\udc41 Partner's Realm (Hold V)"
+      },
+      "#critter-prompt-wrap": {
+        "visible": true,
+        "left": 444.85,
+        "top": 640,
+        "right": 835.15,
+        "bottom": 668,
+        "width": 390.3,
+        "height": 28,
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "clippedViewport": false,
+        "text": "\ud83e\udd8a Press T to Pet Desert Fennec (Bonus Star \u2605 + Wind Shield)"
+      }
+    },
+    "hud_rects_pip": {
+      "#hud-top": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 1268,
+        "bottom": 52,
+        "width": 1256,
+        "height": 40,
+        "scrollWidth": 1256,
+        "clientWidth": 1256,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:01.2\nRed String 2.8m \u00b7 Parallel\nF: \u2693 Anchor\nG: \ud83d\udd17 1.6s\n\u2699 Menu"
+      },
+      "#hud-top > div:first-child": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 435.33,
+        "bottom": 42,
+        "width": 423.33,
+        "height": 30,
+        "scrollWidth": 421,
+        "clientWidth": 421,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:01.2"
+      },
+      "#hud-top > div:last-child": {
+        "visible": true,
+        "left": 867.5,
+        "top": 12,
+        "right": 1268,
+        "bottom": 52,
+        "width": 400.5,
+        "height": 40,
+        "scrollWidth": 401,
+        "clientWidth": 401,
+        "clippedViewport": false,
+        "text": "Red String 2.8m \u00b7 Parallel\nF: \u2693 Anchor\nG: \ud83d\udd17 1.6s\n\u2699 Menu"
+      },
+      "#hud-drawer": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "1. Forest\u21c4Desert\n          2. Arctic\u21c4Ocean\n          3. Desert\u21c4Arctic\n          4. Forest\u21c4Ocean\n        \n        \n          Girl \u26a1\n         "
+      },
+      "#coop-banner": {
+        "visible": true,
+        "left": 290,
+        "top": 54,
+        "right": 990,
+        "bottom": 148.69,
+        "width": 700,
+        "height": 94.69,
+        "scrollWidth": 700,
+        "clientWidth": 700,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#coop-hint": {
+        "visible": true,
+        "left": 298,
+        "top": 54,
+        "right": 982,
+        "bottom": 93.69,
+        "width": 684,
+        "height": 39.69,
+        "scrollWidth": 682,
+        "clientWidth": 682,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#controls-hint": {
+        "visible": true,
+        "left": 323.41,
+        "top": 681,
+        "right": 956.59,
+        "bottom": 708,
+        "width": 633.19,
+        "height": 27,
+        "scrollWidth": 633,
+        "clientWidth": 633,
+        "clippedViewport": false,
+        "text": "WASD Move\nShift Sprint\nSpace 2x Jump\nTab Swap\nF Dash/Anchor\nG Rescue\nT Interact\nR Restart"
+      },
+      "#pip-frame": {
+        "visible": true,
+        "left": 934,
+        "top": 479,
+        "right": 1266,
+        "bottom": 666,
+        "width": 332,
+        "height": 187,
+        "scrollWidth": 328,
+        "clientWidth": 328,
+        "clippedViewport": false,
+        "text": "\ud83d\udc41 Girl's Realm (Hold V)"
+      },
+      "#critter-prompt-wrap": {
+        "visible": true,
+        "left": 444.85,
+        "top": 640,
+        "right": 835.15,
+        "bottom": 668,
+        "width": 390.3,
+        "height": 28,
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "clippedViewport": false,
+        "text": "\ud83e\udd8a Press T to Pet Desert Fennec (Bonus Star \u2605 + Wind Shield)"
+      }
+    },
+    "hud_rects_drawer": {
+      "#hud-top": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 1268,
+        "bottom": 208,
+        "width": 1256,
+        "height": 196,
+        "scrollWidth": 1256,
+        "clientWidth": 1256,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:01.3\nRed String 2.8m \u00b7 Parallel\nF: \u2693 Anchor\nG: \ud83d\udd17 1.5s\n\u2699 Menu\n1. Forest\u21c4Desert\n2. Arctic\u21c4Oce"
+      },
+      "#hud-top > div:first-child": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 435.33,
+        "bottom": 42,
+        "width": 423.33,
+        "height": 30,
+        "scrollWidth": 421,
+        "clientWidth": 421,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:01.3"
+      },
+      "#hud-top > div:last-child": {
+        "visible": true,
+        "left": 808,
+        "top": 12,
+        "right": 1268,
+        "bottom": 208,
+        "width": 460,
+        "height": 196,
+        "scrollWidth": 460,
+        "clientWidth": 460,
+        "clippedViewport": false,
+        "text": "Red String 2.8m \u00b7 Parallel\nF: \u2693 Anchor\nG: \ud83d\udd17 1.5s\n\u2699 Menu\n1. Forest\u21c4Desert\n2. Arctic\u21c4Ocean\n3. Desert\u21c4Arctic\n4. Forest\u21c4Ocean\nGirl \u26a1\nBoy \u2693\nSolo"
+      },
+      "#hud-drawer": {
+        "visible": true,
+        "left": 808,
+        "top": 58,
+        "right": 1268,
+        "bottom": 208,
+        "width": 460,
+        "height": 150,
+        "scrollWidth": 458,
+        "clientWidth": 458,
+        "clippedViewport": false,
+        "text": "1. Forest\u21c4Desert\n2. Arctic\u21c4Ocean\n3. Desert\u21c4Arctic\n4. Forest\u21c4Ocean\nGirl \u26a1\nBoy \u2693\nSolo Swap\nOnline 2P\n\ud83c\udf3f Cozy Co-op\nUnlit\nInk\nSFX\nRestart\nTitle"
+      },
+      "#coop-banner": {
+        "visible": true,
+        "left": 290,
+        "top": 54,
+        "right": 990,
+        "bottom": 148.69,
+        "width": 700,
+        "height": 94.69,
+        "scrollWidth": 700,
+        "clientWidth": 700,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#coop-hint": {
+        "visible": true,
+        "left": 298,
+        "top": 54,
+        "right": 982,
+        "bottom": 93.69,
+        "width": 684,
+        "height": 39.69,
+        "scrollWidth": 682,
+        "clientWidth": 682,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#controls-hint": {
+        "visible": true,
+        "left": 323.41,
+        "top": 681,
+        "right": 956.59,
+        "bottom": 708,
+        "width": 633.19,
+        "height": 27,
+        "scrollWidth": 633,
+        "clientWidth": 633,
+        "clippedViewport": false,
+        "text": "WASD Move\nShift Sprint\nSpace 2x Jump\nTab Swap\nF Dash/Anchor\nG Rescue\nT Interact\nR Restart"
+      },
+      "#pip-frame": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "\ud83d\udc41 Girl's Realm (Hold V)"
+      },
+      "#critter-prompt-wrap": {
+        "visible": true,
+        "left": 444.85,
+        "top": 640,
+        "right": 835.15,
+        "bottom": 668,
+        "width": 390.3,
+        "height": 28,
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "clippedViewport": false,
+        "text": "\ud83e\udd8a Press T to Pet Desert Fennec (Bonus Star \u2605 + Wind Shield)"
+      }
+    },
+    "perf": {
+      "frames": 2,
+      "elapsed_sec": 2.689,
+      "fps_est": 0.7,
+      "mean_ms": 1344.35,
+      "p95_ms": 2183.3,
+      "max_ms": 2183.3,
+      "gl_draw_calls_per_frame": 296,
+      "gl_triangles_per_frame": 731604,
+      "gl_buffer_binds_per_frame": 1080,
+      "gl_uniform_loc_lookups_per_frame": 6,
+      "gl_attrib_loc_lookups_per_frame": 1,
+      "hud_mutations": 30,
+      "hud_mutations_per_sec": 11.2,
+      "hud_hearts_innerhtml_resets": 2,
+      "has_nan_hud": false
+    },
+    "errors": {
+      "console_errors": [],
+      "console_warnings": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "request_failures": []
+    }
+  },
+  "mobile": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "pointer_coarse_matched": true,
+    "title_card_rect": {
+      "visible": true,
+      "left": 16,
+      "top": 52.02,
+      "right": 374,
+      "bottom": 791.97,
+      "width": 358,
+      "height": 739.95,
+      "scrollWidth": 356,
+      "clientWidth": 356,
+      "clippedViewport": false,
+      "text": "TETHERED 3D CO-OP PUZZLE PLATFORMER\nChibi Skybound Co-op\n\nStart in two unseen realms bound only by a magical Red String: climb cliffs, desce"
+    },
+    "doc_overflow_x": false,
+    "hud_overlaps": [
+      {
+        "a": "#hud-top",
+        "b": "#coop-banner",
+        "overlap_px": {
+          "w": 358.8,
+          "h": 60,
+          "area": 21528.0
+        },
+        "rect_a": {
+          "left": 12,
+          "top": 12,
+          "right": 378,
+          "bottom": 114
+        },
+        "rect_b": {
+          "left": 15.6,
+          "top": 54,
+          "right": 374.4,
+          "bottom": 141.38
+        }
+      },
+      {
+        "a": "#hud-top > div:first-child",
+        "b": "#coop-banner",
+        "overlap_px": {
+          "w": 173.59,
+          "h": 60,
+          "area": 10415.4
+        },
+        "rect_a": {
+          "left": 12,
+          "top": 12,
+          "right": 189.19,
+          "bottom": 114
+        },
+        "rect_b": {
+          "left": 15.6,
+          "top": 54,
+          "right": 374.4,
+          "bottom": 141.38
+        }
+      },
+      {
+        "a": "#hud-top > div:last-child",
+        "b": "#coop-banner",
+        "overlap_px": {
+          "w": 177.21,
+          "h": 39,
+          "area": 6911.19
+        },
+        "rect_a": {
+          "left": 197.19,
+          "top": 12,
+          "right": 378,
+          "bottom": 93
+        },
+        "rect_b": {
+          "left": 15.6,
+          "top": 54,
+          "right": 374.4,
+          "bottom": 141.38
+        }
+      },
+      {
+        "a": "#critter-prompt-wrap",
+        "b": ".touch-zone",
+        "overlap_px": {
+          "w": 349.22,
+          "h": 28,
+          "area": 9778.16
+        },
+        "rect_a": {
+          "left": 20.39,
+          "top": 764,
+          "right": 369.61,
+          "bottom": 792
+        },
+        "rect_b": {
+          "left": 20,
+          "top": 712,
+          "right": 370,
+          "bottom": 824
+        }
+      }
+    ],
+    "clipped_elements": [],
+    "hud_rects": {
+      "#hud-top": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 378,
+        "bottom": 114,
+        "width": 366,
+        "height": 102,
+        "scrollWidth": 366,
+        "clientWidth": 366,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:00.0\nRed String 12.0m \u00b7 Parallel\nF: \u26a1 Dash\nG: \ud83d\udd17 Rescue\n\u2699 Menu"
+      },
+      "#hud-top > div:first-child": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 189.19,
+        "bottom": 114,
+        "width": 177.19,
+        "height": 102,
+        "scrollWidth": 175,
+        "clientWidth": 175,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u221e Cozy\n\u2605\n0 / 253\n\u2713 Cozy\n\ud83d\udc3e\n0\n0:00.0"
+      },
+      "#hud-top > div:last-child": {
+        "visible": true,
+        "left": 197.19,
+        "top": 12,
+        "right": 378,
+        "bottom": 93,
+        "width": 180.81,
+        "height": 81,
+        "scrollWidth": 181,
+        "clientWidth": 181,
+        "clippedViewport": false,
+        "text": "Red String 12.0m \u00b7 Parallel\nF: \u26a1 Dash\nG: \ud83d\udd17 Rescue\n\u2699 Menu"
+      },
+      "#coop-banner": {
+        "visible": true,
+        "left": 15.6,
+        "top": 54,
+        "right": 374.4,
+        "bottom": 141.38,
+        "width": 358.8,
+        "height": 87.38,
+        "scrollWidth": 359,
+        "clientWidth": 359,
+        "clippedViewport": false,
+        "text": "#001 \ud83d\udc8eCrystal Seal Lever | \ud83e\uddf2Magnetic Orb Escort \u2014 Girl: Shatter the Cracked Seal (F) & flip the Lever \u00b7 Boy: Touch the floating Energy Orb"
+      },
+      "#coop-hint": {
+        "visible": true,
+        "left": 23.6,
+        "top": 54,
+        "right": 366.4,
+        "bottom": 123.38,
+        "width": 342.8,
+        "height": 69.38,
+        "scrollWidth": 341,
+        "clientWidth": 341,
+        "clippedViewport": false,
+        "text": "#001 \ud83d\udc8eCrystal Seal Lever | \ud83e\uddf2Magnetic Orb Escort \u2014 Girl: Shatter the Cracked Seal (F) & flip the Lever \u00b7 Boy: Touch the floating Energy Orb"
+      },
+      "#controls-hint": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "WASD MoveShift SprintSpace 2x JumpTab SwapF Dash/AnchorG RescueT InteractR Restart"
+      },
+      "#pip-frame": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "\ud83d\udc41 Partner's Realm (Hold V)"
+      },
+      "#critter-prompt-wrap": {
+        "visible": true,
+        "left": 20.39,
+        "top": 764,
+        "right": 369.61,
+        "bottom": 792,
+        "width": 349.22,
+        "height": 28,
+        "scrollWidth": 349,
+        "clientWidth": 349,
+        "clippedViewport": false,
+        "text": "\ud83e\udd8a Press T to Pet Forest Fox (Nimble Speed +10s Time)"
+      },
+      ".touch-zone": {
+        "visible": true,
+        "left": 20,
+        "top": 712,
+        "right": 370,
+        "bottom": 824,
+        "width": 350,
+        "height": 112,
+        "scrollWidth": 358,
+        "clientWidth": 350,
+        "clippedViewport": false,
+        "text": "SWAP\nACT\nPULL\nRUN\nJUMP"
+      },
+      "#joy-base": {
+        "visible": true,
+        "left": 20,
+        "top": 712,
+        "right": 68,
+        "bottom": 824,
+        "width": 48,
+        "height": 112,
+        "scrollWidth": 44,
+        "clientWidth": 44,
+        "clippedViewport": false,
+        "text": ""
+      },
+      ".touch-zone > div:last-child": {
+        "visible": true,
+        "left": 68,
+        "top": 758,
+        "right": 378,
+        "bottom": 824,
+        "width": 310,
+        "height": 66,
+        "scrollWidth": 310,
+        "clientWidth": 310,
+        "clippedViewport": false,
+        "text": "SWAP\nACT\nPULL\nRUN\nJUMP"
+      },
+      "#touch-swap": {
+        "visible": true,
+        "left": 68,
+        "top": 765,
+        "right": 120,
+        "bottom": 817,
+        "width": 52,
+        "height": 52,
+        "scrollWidth": 48,
+        "clientWidth": 48,
+        "clippedViewport": false,
+        "text": "SWAP"
+      },
+      "#touch-action": {
+        "visible": true,
+        "left": 128,
+        "top": 764,
+        "right": 182,
+        "bottom": 818,
+        "width": 54,
+        "height": 54,
+        "scrollWidth": 50,
+        "clientWidth": 50,
+        "clippedViewport": false,
+        "text": "ACT"
+      },
+      "#touch-rescue": {
+        "visible": true,
+        "left": 190,
+        "top": 764,
+        "right": 244,
+        "bottom": 818,
+        "width": 54,
+        "height": 54,
+        "scrollWidth": 50,
+        "clientWidth": 50,
+        "clippedViewport": false,
+        "text": "PULL"
+      },
+      "#touch-dash": {
+        "visible": true,
+        "left": 252,
+        "top": 765,
+        "right": 304,
+        "bottom": 817,
+        "width": 52,
+        "height": 52,
+        "scrollWidth": 48,
+        "clientWidth": 48,
+        "clippedViewport": false,
+        "text": "RUN"
+      },
+      "#touch-jump": {
+        "visible": true,
+        "left": 312,
+        "top": 758,
+        "right": 378,
+        "bottom": 824,
+        "width": 66,
+        "height": 66,
+        "scrollWidth": 62,
+        "clientWidth": 62,
+        "clippedViewport": false,
+        "text": "JUMP"
+      }
+    },
+    "perf": {
+      "frames": 3,
+      "elapsed_sec": 1.506,
+      "fps_est": 2,
+      "mean_ms": 501.83,
+      "p95_ms": 816.7,
+      "max_ms": 816.7,
+      "gl_draw_calls_per_frame": 257,
+      "gl_triangles_per_frame": 752590,
+      "gl_buffer_binds_per_frame": 924,
+      "gl_uniform_loc_lookups_per_frame": 6,
+      "gl_attrib_loc_lookups_per_frame": 1,
+      "hud_mutations": 48,
+      "hud_mutations_per_sec": 31.9,
+      "hud_hearts_innerhtml_resets": 3,
+      "has_nan_hud": false
+    },
+    "errors": {
+      "console_errors": [],
+      "console_warnings": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "request_failures": []
+    }
+  },
+  "split_2p": {
+    "split_divider_visible": true,
+    "drawer_closed_before_enter": true,
+    "enter_jump_retriggered_focused_menu_bug": true,
+    "controls_hint_2p": "Girl: WASD Space F-Dash G-Rescue T-Interact\nBoy: Arrows Enter /-Anchor '-Rescue ,-Interact\nR Restart",
+    "hud_overlaps": [
+      {
+        "a": "#hud-top",
+        "b": "#coop-banner",
+        "overlap_px": {
+          "w": 700,
+          "h": 94.69,
+          "area": 66283.0
+        },
+        "rect_a": {
+          "left": 12,
+          "top": 12,
+          "right": 1268,
+          "bottom": 208
+        },
+        "rect_b": {
+          "left": 290,
+          "top": 54,
+          "right": 990,
+          "bottom": 148.69
+        }
+      },
+      {
+        "a": "#hud-top > div:last-child",
+        "b": "#coop-banner",
+        "overlap_px": {
+          "w": 182,
+          "h": 94.69,
+          "area": 17233.58
+        },
+        "rect_a": {
+          "left": 808,
+          "top": 12,
+          "right": 1268,
+          "bottom": 208
+        },
+        "rect_b": {
+          "left": 290,
+          "top": 54,
+          "right": 990,
+          "bottom": 148.69
+        }
+      },
+      {
+        "a": "#hud-drawer",
+        "b": "#coop-banner",
+        "overlap_px": {
+          "w": 182,
+          "h": 90.69,
+          "area": 16505.58
+        },
+        "rect_a": {
+          "left": 808,
+          "top": 58,
+          "right": 1268,
+          "bottom": 208
+        },
+        "rect_b": {
+          "left": 290,
+          "top": 54,
+          "right": 990,
+          "bottom": 148.69
+        }
+      }
+    ],
+    "hud_rects": {
+      "#hud-top": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 1268,
+        "bottom": 208,
+        "width": 1256,
+        "height": 196,
+        "scrollWidth": 1256,
+        "clientWidth": 1256,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u2665\n\u2665\n\u2665\n\u2665\n\u2665\n\u2605\n0 / 253\n(151 req)\n\ud83d\udc3e\n0\n29:59.3\nRed String 3.6m \u00b7 Parallel\nF: \u26a1 1.4s\nG: \ud83d\udd17 0.7s\n\u2699 Menu\n1. Forest\u21c4Desert\n2. Arcti"
+      },
+      "#hud-top > div:first-child": {
+        "visible": true,
+        "left": 12,
+        "top": 12,
+        "right": 499.59,
+        "bottom": 42,
+        "width": 487.59,
+        "height": 30,
+        "scrollWidth": 486,
+        "clientWidth": 486,
+        "clippedViewport": false,
+        "text": "S1/12 \ud83c\udf32|\ud83c\udfdc (0%)\n\u2665\n\u2665\n\u2665\n\u2665\n\u2665\n\u2605\n0 / 253\n(151 req)\n\ud83d\udc3e\n0\n29:59.3"
+      },
+      "#hud-top > div:last-child": {
+        "visible": true,
+        "left": 808,
+        "top": 12,
+        "right": 1268,
+        "bottom": 208,
+        "width": 460,
+        "height": 196,
+        "scrollWidth": 460,
+        "clientWidth": 460,
+        "clippedViewport": false,
+        "text": "Red String 3.6m \u00b7 Parallel\nF: \u26a1 1.4s\nG: \ud83d\udd17 0.7s\n\u2699 Menu\n1. Forest\u21c4Desert\n2. Arctic\u21c4Ocean\n3. Desert\u21c4Arctic\n4. Forest\u21c4Ocean\nGirl \u26a1\nBoy \u2693\n2P Co-"
+      },
+      "#hud-drawer": {
+        "visible": true,
+        "left": 808,
+        "top": 58,
+        "right": 1268,
+        "bottom": 208,
+        "width": 460,
+        "height": 150,
+        "scrollWidth": 458,
+        "clientWidth": 458,
+        "clippedViewport": false,
+        "text": "1. Forest\u21c4Desert\n2. Arctic\u21c4Ocean\n3. Desert\u21c4Arctic\n4. Forest\u21c4Ocean\nGirl \u26a1\nBoy \u2693\n2P Co-op\nOnline 2P\n\u23f1 Arcade Mode\nUnlit\nInk\nSFX\nRestart\nTitle"
+      },
+      "#coop-banner": {
+        "visible": true,
+        "left": 290,
+        "top": 54,
+        "right": 990,
+        "bottom": 148.69,
+        "width": 700,
+        "height": 94.69,
+        "scrollWidth": 700,
+        "clientWidth": 700,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#coop-hint": {
+        "visible": true,
+        "left": 298,
+        "top": 54,
+        "right": 982,
+        "bottom": 93.69,
+        "width": 684,
+        "height": 39.69,
+        "scrollWidth": 682,
+        "clientWidth": 682,
+        "clippedViewport": false,
+        "text": "#007 \ud83d\udc3eAnimal Paw-Totem | \ud83c\udfc3Speed-Gate Relay \u2014 Girl: Pet the cute biome animal (T) & lead it onto the Paw Totem \u00b7 Boy: Sprint through all 3 "
+      },
+      "#controls-hint": {
+        "visible": true,
+        "left": 328.52,
+        "top": 681,
+        "right": 951.48,
+        "bottom": 708,
+        "width": 622.97,
+        "height": 27,
+        "scrollWidth": 623,
+        "clientWidth": 623,
+        "clippedViewport": false,
+        "text": "Girl: WASD Space F-Dash G-Rescue T-Interact\nBoy: Arrows Enter /-Anchor '-Rescue ,-Interact\nR Restart"
+      },
+      "#pip-frame": {
+        "visible": false,
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "width": 0,
+        "height": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "clippedViewport": false,
+        "text": "\ud83d\udc41 Girl's Realm (Hold V)"
+      },
+      "#critter-prompt-wrap": {
+        "visible": true,
+        "left": 446.85,
+        "top": 640,
+        "right": 833.15,
+        "bottom": 668,
+        "width": 386.3,
+        "height": 28,
+        "scrollWidth": 386,
+        "clientWidth": 386,
+        "clippedViewport": false,
+        "text": "\ud83e\udd8a Press , to Pet Desert Fennec (Bonus Star \u2605 + Wind Shield)"
+      }
+    },
+    "perf": {
+      "frames": 1,
+      "elapsed_sec": 2.458,
+      "fps_est": 0.4,
+      "mean_ms": 2457.6,
+      "p95_ms": 2457.6,
+      "max_ms": 2457.6,
+      "gl_draw_calls_per_frame": 566,
+      "gl_triangles_per_frame": 1582614,
+      "gl_buffer_binds_per_frame": 2040,
+      "gl_uniform_loc_lookups_per_frame": 12,
+      "gl_attrib_loc_lookups_per_frame": 2,
+      "hud_mutations": 15,
+      "hud_mutations_per_sec": 6.1,
+      "hud_hearts_innerhtml_resets": 1,
+      "has_nan_hud": false
+    }
+  },
+  "online_resilience": {
+    "cdn_blocked_status_text": "Error: Could not load PeerJS signaling library.",
+    "graceful_error_message": true,
+    "duplicate_peerjs_scripts_leaked": 2,
+    "modal_dismissible_after_failure": true,
+    "page_errors": [],
+    "single_cdn_spof": true
+  },
+  "screenshots": {
+    "desktop_title": {
+      "path": "/home/antigravity/sbang002/chibi-skybound/village/pods/pod2_qa/screenshots/desktop_title.png",
+      "exists": true,
+      "bytes": 391231,
+      "capture_ms": 18498.7
+    },
+    "desktop_gameplay": {
+      "path": "/home/antigravity/sbang002/chibi-skybound/village/pods/pod2_qa/screenshots/desktop_gameplay.png",
+      "exists": true,
+      "bytes": 652578,
+      "capture_ms": 37212.2
+    },
+    "2p_split": {
+      "path": "/home/antigravity/sbang002/chibi-skybound/village/pods/pod2_qa/screenshots/2p_split.png",
+      "exists": true,
+      "bytes": 550132,
+      "capture_ms": 41823.1
+    },
+    "mobile_gameplay": {
+      "path": "/home/antigravity/sbang002/chibi-skybound/village/pods/pod2_qa/screenshots/mobile_gameplay.png",
+      "exists": true,
+      "bytes": 149648,
+      "capture_ms": 23784.3
+    }
+  },
+  "p0_failures": [
+    "desktop_hud_layout_gate",
+    "mobile_hud_layout_gate",
+    "core_coop_loop_gate"
+  ],
+  "overall_verdict": "FAIL"
+}

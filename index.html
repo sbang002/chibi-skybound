@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%23fb7185'/><path d='M32 14l5.5 11.5 12.5 1.8-9 8.8 2.1 12.5L32 42.6 20.9 48.6 23 36.1l-9-8.8 12.5-1.8z' fill='%23fef08a'/></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='29' fill='%23141926' stroke='%23e3c687' stroke-width='3.5'/><path d='M32 10 L37.5 26.5 L54 32 L37.5 37.5 L32 54 L26.5 37.5 L10 32 L26.5 26.5 Z' fill='%23f6d58e'/></svg>" />
   <title>Chibi Skybound Co-op — 3D Tethered Puzzle Platformer</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
       user-select: none; -webkit-user-select: none; background: #4fa8e8;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Segoe UI", "SF Pro Display", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
     }
     .hidden { display: none !important; }
     #game-wrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
@@ -30,168 +30,778 @@
     .flex-1 { flex: 1 1 0%; } .items-center { align-items: center; } .items-start { align-items: flex-start; }
     .items-end { align-items: flex-end; } .justify-center { justify-content: center; } .justify-between { justify-content: space-between; }
     .gap-1 { gap: 4px; } .gap-1\.5 { gap: 6px; } .gap-2 { gap: 8px; } .gap-2\.5 { gap: 10px; } .gap-3 { gap: 12px; } .gap-6 { gap: 24px; }
-    .space-y-2 > * + * { margin-top: 8px; } .space-y-4 > * + * { margin-top: 16px; }
-    .w-full { width: 100%; } .max-w-sm { max-width: 384px; } .max-w-md { max-width: 460px; } .max-w-xl { max-width: 576px; }
+    .space-y-1 > * + * { margin-top: 4px; } .space-y-2 > * + * { margin-top: 8px; } .space-y-3 > * + * { margin-top: 12px; } .space-y-4 > * + * { margin-top: 16px; }
+    .justify-end { justify-content: flex-end; }
+    .w-full { width: 100%; } .max-w-sm { max-width: 384px; } .max-w-md { max-width: 448px; } .max-w-xl { max-width: 576px; }
     .grid { display: grid; } .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .w-px { width: 1px; } .h-4 { height: 16px; } .mx-0\.5 { margin-left: 2px; margin-right: 2px; }
     .w-28 { width: 112px; } .h-28 { height: 112px; } .w-11 { width: 44px; } .h-11 { height: 44px; }
-    .p-3 { padding: 12px; } .p-4 { padding: 16px; } .p-6 { padding: 24px; } .px-2 { padding-left: 8px; padding-right: 8px; }
-    .px-3 { padding-left: 12px; padding-right: 12px; } .px-4 { padding-left: 16px; padding-right: 16px; }
+    .p-3 { padding: 12px; } .p-4 { padding: 16px; } .p-5 { padding: 20px; } .p-6 { padding: 24px; }
+    .px-1 { padding-left: 4px; padding-right: 4px; } .px-2 { padding-left: 8px; padding-right: 8px; }
+    .px-2\.5 { padding-left: 10px; padding-right: 10px; } .px-3 { padding-left: 12px; padding-right: 12px; }
+    .px-3\.5 { padding-left: 14px; padding-right: 14px; } .px-4 { padding-left: 16px; padding-right: 16px; }
     .px-7 { padding-left: 28px; padding-right: 28px; } .py-1 { padding-top: 4px; padding-bottom: 4px; } .py-1\.5 { padding-top: 6px; padding-bottom: 6px; }
     .py-2 { padding-top: 8px; padding-bottom: 8px; } .py-2\.5 { padding-top: 10px; padding-bottom: 10px; }
     .py-3 { padding-top: 12px; padding-bottom: 12px; } .py-5 { padding-top: 20px; padding-bottom: 20px; }
     .rounded-xl { border-radius: 12px; } .rounded-2xl { border-radius: 16px; }
-    .rounded-3xl { border-radius: 24px; } .rounded-full { border-radius: 9999px; }
+    .rounded-3xl { border-radius: 22px; } .rounded-full { border-radius: 9999px; }
     .text-center { text-align: center; } .text-left { text-align: left; } .whitespace-nowrap { white-space: nowrap; }
     .text-\[11px\] { font-size: 11px; } .text-xs { font-size: 12px; } .text-sm { font-size: 14px; } .text-base { font-size: 16px; }
-    .text-lg { font-size: 18px; } .text-2xl { font-size: 24px; margin: 0; } .text-3xl { font-size: 30px; margin: 0; }
-    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .text-lg { font-size: 18px; } .text-2xl { font-size: 24px; margin: 0; } .text-3xl { font-size: 30px; margin: 0; } .text-4xl { font-size: 36px; line-height: 1.05; margin: 0; }
+    .font-mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    .font-semibold { font-weight: 600; } .font-bold { font-weight: 700; } .font-extrabold { font-weight: 800; }
+    .font-semibold { font-weight: 600; } .font-bold { font-weight: 700; } .font-extrabold { font-weight: 800; } .font-black { font-weight: 900; }
     .uppercase { text-transform: uppercase; } .tracking-tight { letter-spacing: -0.02em; }
-    .tracking-wide { letter-spacing: 0.025em; } .tracking-widest { letter-spacing: 0.1em; }
+    .tracking-wide { letter-spacing: 0.025em; } .tracking-widest { letter-spacing: 0.12em; }
     .leading-none { line-height: 1; } .opacity-0 { opacity: 0; } .cursor-pointer { cursor: pointer; }
     .pointer-events-none { pointer-events: none; } .pointer-events-auto { pointer-events: auto; }
-    .transition-opacity { transition: opacity 300ms ease; } .transition-all { transition: all 300ms ease; }
-    .text-white { color: #ffffff; } .text-slate-100 { color: #f1f5f9; } .text-slate-200 { color: #e2e8f0; }
-    .text-slate-300 { color: #cbd5e1; } .text-slate-400 { color: #94a3b8; } .text-slate-950 { color: #020617; }
-    .text-amber-300 { color: #fcd34d; } .text-amber-400 { color: #fbbf24; }
-    .text-sky-300 { color: #7dd3fc; } .text-pink-300 { color: #f9a8d4; } .text-emerald-300 { color: #6ee7b7; }
+    .transition-opacity { transition: opacity 300ms ease; } .transition-all { transition: all 300ms ease; } .duration-300 { transition-duration: 300ms; }
+    .text-white { color: #f6f1e5; } .text-slate-100 { color: #f6f1e5; } .text-slate-200 { color: #e5dfd1; }
+    .text-slate-300 { color: #cfc7b5; } .text-slate-400 { color: #a9a08e; } .text-slate-950 { color: #1c160e; }
+    .text-amber-300 { color: #f6d58e; } .text-amber-400 { color: #e3c687; }
+    .text-sky-300 { color: #8bd5ff; } .text-pink-300 { color: #f9a8c4; } .text-emerald-300 { color: #86e3b0; }
     .text-rose-300 { color: #fda4af; } .text-rose-400 { color: #fb7185; }
-    .bg-slate-900\/75 { background: rgba(15, 23, 42, 0.75); } .bg-slate-950\/40 { background: rgba(2, 6, 23, 0.40); }
-    .bg-slate-950\/55 { background: rgba(2, 6, 23, 0.55); }
-    .bg-slate-900\/55 { background: rgba(15, 23, 42, 0.55); } .bg-white\/5 { background: rgba(255, 255, 255, 0.05); }
-    .bg-white\/10 { background: rgba(255, 255, 255, 0.10); } .bg-white\/15 { background: rgba(255, 255, 255, 0.15); }
-    .bg-white\/85 { background: rgba(255, 255, 255, 0.85); } .bg-amber-400 { background: #fbbf24; border: none; }
-    .bg-amber-400:hover { background: #fcd34d; }
-    .bg-rose-500 { background: #f43f5e; border: none; } .bg-rose-500:hover { background: #fb7185; }
+    .bg-slate-900\/75 { background: rgba(14, 18, 29, 0.84); } .bg-slate-950\/40 { background: rgba(10, 14, 24, 0.44); }
+    .bg-slate-950\/55 { background: rgba(10, 14, 24, 0.56); }
+    .bg-slate-900\/55 { background: rgba(16, 21, 34, 0.60); } .bg-white\/5 { background: rgba(246, 241, 229, 0.05); }
+    .bg-white\/10 { background: rgba(246, 241, 229, 0.10); } .bg-white\/15 { background: rgba(227, 198, 135, 0.24); }
+    .bg-white\/85 { background: rgba(246, 241, 229, 0.88); } .bg-amber-400 { background: linear-gradient(180deg, #f7e2ad, #ddb563); border: none; }
+    .bg-amber-400:hover { filter: brightness(1.06); }
+    .bg-rose-500 { background: #e11d48; border: none; } .bg-rose-500:hover { background: #f43f5e; }
     .border { border-width: 1px; border-style: solid; } .border-2 { border-width: 2px; border-style: solid; }
-    .border-white\/10 { border-color: rgba(255, 255, 255, 0.10); } .border-white\/15 { border-color: rgba(255, 255, 255, 0.15); }
-    .border-white\/25 { border-color: rgba(255, 255, 255, 0.25); } .border-rose-400\/40 { border-color: rgba(251, 113, 133, 0.45); }
+    .border-white\/10 { border-color: rgba(227, 198, 135, 0.20); } .border-white\/15 { border-color: rgba(227, 198, 135, 0.30); }
+    .border-white\/25 { border-color: rgba(227, 198, 135, 0.48); } .border-rose-400\/40 { border-color: rgba(251, 113, 133, 0.50); }
     .backdrop-blur-md { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-    .shadow-md { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25); }
+    .shadow-md { box-shadow: 0 6px 18px rgba(8, 12, 22, 0.36); }
 
+    /* === GAME_THEME_START === */
+
+    /* Scoped Teyvat ("Genshin Impact") Design Tokens — Zero global root pollution */
+    #game-wrap.t-scope, .t-scope {
+      /* Obsidian-Celeste Translucent Glass Surfaces */
+      --t-glass:         rgba(20, 25, 38, 0.74);
+      --t-glass-hud:     rgba(20, 25, 38, 0.68);
+      --t-glass-deep:    rgba(14, 18, 29, 0.84);
+      --t-glass-veil:    rgba(16, 21, 34, 0.60);
+
+      /* Warm Champagne-Gold Filigree & Borders */
+      --t-gold:          #e3c687;
+      --t-gold-bright:   #f6d58e;
+      --t-gold-border:   rgba(227, 198, 135, 0.48);
+      --t-gold-hairline: rgba(227, 198, 135, 0.24);
+      --t-gold-tint:     rgba(227, 198, 135, 0.16);
+      --t-gold-cta-top:  #f7e2ad;
+      --t-gold-cta-bot:  #ddb563;
+      --t-ink-dark:      #1c160e;
+
+      /* Warm Ivory Typography */
+      --t-ivory:         #f6f1e5;
+      --t-ivory-soft:    #ded6c5;
+      --t-ivory-muted:   #b4ab99;
+
+      /* Character & Gameplay Elemental Accents */
+      --t-hana:          #f9a8c4;
+      --t-hana-tint:     rgba(249, 168, 196, 0.20);
+      --t-hana-border:   rgba(249, 168, 196, 0.54);
+      --t-ren-anemo:     #7de2d1;
+      --t-ren-sky:       #8bd5ff;
+      --t-ren-tint:      rgba(125, 226, 209, 0.18);
+      --t-ren-border:    rgba(139, 213, 255, 0.52);
+      --t-string:        #ff7a96;
+      --t-cozy:          #86e3b0;
+      --t-danger:        #fb7185;
+
+      /* Typography Stacks (100% System / Zero Network) */
+      --t-font-display:  "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Times New Roman", serif;
+      --t-font-ui:       "Segoe UI", "SF Pro Display", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --t-font-mono:     ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+      font-family: var(--t-font-ui);
+      color: var(--t-ivory);
+    }
+
+    /* Scoped Teyvat Palette Remap (keeps embedded Command Center Tailwind host untouched) */
+    .t-scope .text-white { color: var(--t-ivory); }
+    .t-scope .text-slate-100 { color: var(--t-ivory); }
+    .t-scope .text-slate-200 { color: #e5dfd1; }
+    .t-scope .text-slate-300 { color: #cfc7b5; }
+    .t-scope .text-slate-400 { color: #a9a08e; }
+    .t-scope .text-slate-950 { color: var(--t-ink-dark); }
+    .t-scope .text-amber-300 { color: var(--t-gold-bright); }
+    .t-scope .text-amber-400 { color: var(--t-gold); }
+    .t-scope .text-pink-300 { color: var(--t-hana); }
+    .t-scope .text-sky-300 { color: var(--t-ren-sky); }
+    .t-scope .text-emerald-300 { color: var(--t-cozy); }
+    .t-scope .text-rose-300 { color: #fda4af; }
+    .t-scope .text-rose-400 { color: var(--t-danger); }
+
+    /* Pure-CSS Celestial Ornaments & Material Primitives */
     .glass-pill {
-      background: rgba(13, 20, 34, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #f8fafc;
-      box-shadow: 0 6px 20px rgba(10, 16, 30, 0.36);
+      background: linear-gradient(180deg, rgba(22, 28, 44, 0.84) 0%, rgba(14, 18, 30, 0.88) 100%);
+      border: 1px solid var(--t-gold-border);
+      color: var(--t-ivory);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 248, 228, 0.16),
+        inset 0 0 0 1px rgba(227, 198, 135, 0.12),
+        0 8px 24px rgba(8, 12, 22, 0.44);
     }
+    .t-panel {
+      position: relative;
+      background:
+        linear-gradient(180deg, rgba(246, 213, 142, 0.07) 0%, rgba(20, 25, 38, 0.0) 30%),
+        var(--t-glass);
+      border: 1px solid rgba(227, 198, 135, 0.58);
+      box-shadow:
+        inset 0 0 0 1px rgba(246, 213, 142, 0.18),
+        inset 0 1px 0 rgba(255, 250, 236, 0.22),
+        0 18px 46px rgba(6, 10, 20, 0.54);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .t-panel-danger {
+      border-color: rgba(251, 113, 133, 0.52);
+      box-shadow:
+        inset 0 0 0 1px rgba(251, 113, 133, 0.20),
+        inset 0 1px 0 rgba(255, 236, 240, 0.16),
+        0 18px 46px rgba(16, 6, 14, 0.58);
+    }
+    .t-modal-veil {
+      background: rgba(10, 14, 24, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .t-crest {
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--t-font-ui); font-size: 10.5px; font-weight: 700;
+      letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--t-gold-bright); line-height: 1.2;
+      text-shadow: 0 1px 8px rgba(246, 213, 142, 0.25);
+    }
+    .t-crest::before, .t-crest::after {
+      content: "✦"; color: var(--t-gold-bright); font-size: 9px;
+      margin: 0 7px; opacity: 0.9; line-height: 1;
+    }
+    .t-crest-rose { color: #fda4af; }
+    .t-crest-rose::before, .t-crest-rose::after { color: var(--t-danger); }
+    .t-crest-cozy { color: var(--t-cozy); }
+    .t-crest-cozy::before, .t-crest-cozy::after { color: var(--t-gold-bright); }
+    .t-crest-sky { color: var(--t-ren-sky); }
+    .t-crest-sky::before, .t-crest-sky::after { color: var(--t-ren-anemo); }
+
+    .t-divider {
+      height: 1px; width: 100%; position: relative; margin: 2px 0;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(227, 198, 135, 0.48) 22%,
+        rgba(246, 213, 142, 0.88) 50%,
+        rgba(227, 198, 135, 0.48) 78%,
+        transparent 100%
+      );
+    }
+    .t-divider::after {
+      content: ""; position: absolute; left: 50%; top: 50%;
+      width: 6px; height: 6px;
+      background: var(--t-gold-bright);
+      box-shadow: 0 0 8px rgba(246, 213, 142, 0.65);
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+    .t-sep {
+      width: 1px; height: 13px; flex-shrink: 0;
+      background: rgba(227, 198, 135, 0.28);
+    }
+    .t-star {
+      color: var(--t-gold-bright);
+      text-shadow: 0 0 8px rgba(246, 213, 142, 0.55);
+    }
+    .t-critter-ico {
+      color: var(--t-hana);
+      text-shadow: 0 0 7px rgba(249, 168, 196, 0.45);
+    }
+    .t-kbd {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 18px; height: 17px; padding: 0 5px; border-radius: 4px;
+      font-family: var(--t-font-ui); font-size: 10px; font-weight: 800; line-height: 1;
+      background: rgba(246, 241, 229, 0.12);
+      border: 1px solid rgba(227, 198, 135, 0.48);
+      color: #f6e7c1;
+      box-shadow: 0 1px 0 rgba(227, 198, 135, 0.28);
+      flex-shrink: 0;
+    }
+    .t-kbd-gold {
+      background: linear-gradient(180deg, var(--t-gold-cta-top), var(--t-gold-cta-bot));
+      color: var(--t-ink-dark);
+      border-color: #fff2cc;
+      box-shadow: 0 0 8px rgba(246, 213, 142, 0.48);
+    }
+    .t-cta-gold {
+      background: linear-gradient(180deg, var(--t-gold-cta-top) 0%, var(--t-gold-cta-bot) 100%);
+      color: var(--t-ink-dark);
+      border: 1px solid rgba(255, 248, 224, 0.74);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.48),
+        0 6px 20px rgba(227, 198, 135, 0.32);
+      letter-spacing: 0.02em;
+      transition: filter 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+    }
+    .t-cta-gold:hover {
+      filter: brightness(1.06);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.58),
+        0 8px 24px rgba(246, 213, 142, 0.48);
+    }
+    .t-cta-gold:active { transform: translateY(1px); }
+    .t-cta-ghost {
+      background: rgba(20, 25, 38, 0.64);
+      color: var(--t-ivory);
+      border: 1px solid rgba(227, 198, 135, 0.36);
+      transition: all 140ms ease;
+    }
+    .t-cta-ghost:hover {
+      background: var(--t-gold-tint);
+      border-color: var(--t-gold);
+      color: #fffbf0;
+    }
+    .t-cta-crimson {
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.88), rgba(190, 18, 60, 0.90));
+      color: #fff5f7;
+      border: 1px solid rgba(253, 164, 175, 0.56);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 16px rgba(244, 63, 94, 0.28);
+      transition: filter 140ms ease;
+    }
+    .t-cta-crimson:hover { filter: brightness(1.08); }
+    .t-plaque {
+      background: rgba(10, 14, 24, 0.54);
+      border: 1px solid rgba(227, 198, 135, 0.22);
+      border-radius: 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 248, 228, 0.06);
+    }
+    .t-seg-tray {
+      display: inline-flex; align-items: center; gap: 3px; padding: 3px;
+      border-radius: 999px;
+      background: rgba(10, 14, 24, 0.58);
+      border: 1px solid var(--t-gold-hairline);
+    }
+    .t-title-heading {
+      font-family: var(--t-font-display); font-size: 30px; font-weight: 700;
+      letter-spacing: 0.02em; line-height: 1.1; margin: 0;
+      color: var(--t-ivory);
+      text-shadow: 0 2px 14px rgba(246, 213, 142, 0.24);
+    }
+    .t-title-sub {
+      font-size: 12px; color: var(--t-ivory-soft);
+      margin: 5px 0 0; line-height: 1.42;
+    }
+    .t-modal-heading {
+      font-family: var(--t-font-display); font-size: 23px; font-weight: 700;
+      letter-spacing: 0.02em; line-height: 1.15; margin: 0;
+      color: var(--t-ivory);
+      text-shadow: 0 2px 12px rgba(246, 213, 142, 0.18);
+    }
+    .t-input {
+      flex: 1; padding: 8px 12px; border-radius: 12px;
+      border: 1px solid rgba(227, 198, 135, 0.38);
+      background: rgba(10, 14, 24, 0.68);
+      color: var(--t-ivory); font-family: var(--t-font-mono);
+      font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
+      outline: none; transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .t-input::placeholder { color: var(--t-ivory-muted); text-transform: none; letter-spacing: 0; }
+    .t-input:focus {
+      border-color: var(--t-gold-bright);
+      box-shadow: 0 0 0 2px rgba(246, 213, 142, 0.22);
+    }
+    .t-drawer-hdr {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--t-gold); text-align: left;
+    }
+    .t-drawer-hdr::after {
+      content: ""; flex: 1; height: 1px;
+      background: linear-gradient(90deg, rgba(227, 198, 135, 0.34), transparent);
+    }
+    .t-hide-sm { display: inline; }
+
+    /* Loading Overlay Celestial Animation */
+    #loading-overlay {
+      background: radial-gradient(circle at 50% 44%, #1d2740 0%, #0f1524 100%);
+    }
+    @keyframes tStarPulse {
+      0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.88; text-shadow: 0 0 12px rgba(246, 213, 142, 0.55); }
+      50% { transform: scale(1.16) rotate(45deg); opacity: 1; text-shadow: 0 0 22px rgba(246, 213, 142, 0.92); }
+    }
+    @keyframes tShimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
+    .t-load-star {
+      display: inline-block; font-size: 26px; line-height: 1;
+      color: var(--t-gold-bright);
+      animation: tStarPulse 2.1s ease-in-out infinite;
+    }
+    .t-load-bar {
+      width: 220px; max-width: 100%; height: 3px; margin: 8px auto 4px;
+      border-radius: 999px; overflow: hidden;
+      background: rgba(227, 198, 135, 0.16);
+      border: 1px solid rgba(227, 198, 135, 0.22);
+    }
+    .t-load-bar-fill {
+      width: 42%; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--t-gold-bright), transparent);
+      animation: tShimmer 1.4s ease-in-out infinite;
+    }
+
+    /* Title Screen — Clear Sunlit Window + Delicate Edge Vignette (Zero full-screen blur!) */
+    #title-overlay {
+      background: radial-gradient(
+        ellipse at 50% 44%,
+        rgba(18, 26, 44, 0.04) 24%,
+        rgba(12, 16, 28, 0.42) 100%
+      );
+    }
+    #title-overlay > div {
+      max-width: 448px; padding: 20px 22px;
+    }
+
+    /* Interactive HUD Buttons & Mode Chips */
     .hud-btn {
-      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08);
-      color: #e2e8f0; cursor: pointer; transition: all 140ms ease; white-space: nowrap;
+      padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      border: 1px solid rgba(227, 198, 135, 0.28);
+      background: rgba(246, 241, 229, 0.06);
+      color: var(--t-ivory-soft); cursor: pointer;
+      transition: all 140ms ease; white-space: nowrap;
     }
-    .hud-btn:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
-    .hud-btn.active { background: #f59e0b; color: #111827; border-color: #fbbf24; box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35); }
-    .hud-btn.active-sky { background: #38bdf8; color: #082f49; border-color: #7dd3fc; }
-    .hud-btn.active-pink { background: #fb7185; color: #ffffff; border-color: #fda4af; }
-    .hud-btn.active-emerald { background: #34d399; color: #064e3b; border-color: #6ee7b7; }
+    .hud-btn:hover {
+      background: var(--t-gold-tint);
+      border-color: rgba(227, 198, 135, 0.56);
+      color: var(--t-ivory);
+    }
+    .hud-btn.active {
+      background: linear-gradient(180deg, var(--t-gold-cta-top), var(--t-gold-cta-bot));
+      color: var(--t-ink-dark); border-color: rgba(255, 248, 224, 0.72);
+      box-shadow: 0 2px 12px rgba(227, 198, 135, 0.34);
+      font-weight: 700;
+    }
+    .hud-btn.active-sky {
+      background: linear-gradient(180deg, rgba(139, 213, 255, 0.32), rgba(125, 226, 209, 0.24));
+      color: #e6f7ff; border-color: var(--t-ren-border);
+      box-shadow: 0 0 10px rgba(139, 213, 255, 0.22);
+    }
+    .hud-btn.active-pink {
+      background: linear-gradient(180deg, rgba(249, 168, 196, 0.34), rgba(244, 114, 182, 0.24));
+      color: #ffe4ee; border-color: var(--t-hana-border);
+      box-shadow: 0 0 10px rgba(249, 168, 196, 0.24);
+    }
+    .hud-btn.active-emerald {
+      background: linear-gradient(180deg, rgba(134, 227, 176, 0.30), rgba(125, 226, 209, 0.22));
+      color: #dcfce9; border-color: rgba(134, 227, 176, 0.58);
+      box-shadow: 0 0 10px rgba(134, 227, 176, 0.20);
+    }
+    .t-seg-tray .hud-btn {
+      border-color: transparent; background: transparent;
+      padding: 4px 11px; font-size: 11.5px;
+    }
+    .t-seg-tray .hud-btn:hover { background: rgba(227, 198, 135, 0.14); border-color: transparent; }
+    .t-seg-tray .hud-btn.active {
+      background: linear-gradient(180deg, var(--t-gold-cta-top), var(--t-gold-cta-bot));
+      color: var(--t-ink-dark); border-color: rgba(255, 248, 224, 0.65);
+    }
+    .t-seg-tray .hud-btn.active-emerald {
+      background: linear-gradient(180deg, rgba(134, 227, 176, 0.32), rgba(125, 226, 209, 0.24));
+      color: #e4fdf0; border-color: rgba(134, 227, 176, 0.58);
+    }
+    .t-paimon-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      border: 1px solid rgba(227, 198, 135, 0.56);
+      background: rgba(227, 198, 135, 0.13);
+      color: #f6e7c1; padding: 3px 10px; font-size: 11.5px; font-weight: 700;
+    }
+    .t-paimon-btn:hover {
+      background: rgba(227, 198, 135, 0.24);
+      border-color: var(--t-gold-bright); color: #fff8e6;
+    }
+    .t-shuffle-btn {
+      border-color: rgba(227, 198, 135, 0.44);
+      background: rgba(14, 18, 29, 0.66);
+      color: #f3e4be;
+    }
 
+    /* 2x2 Elemental Biome Chapter Cards */
     .biome-card {
-      padding: 10px 12px; border-radius: 14px; text-align: left; cursor: pointer;
-      border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06);
-      color: #f1f5f9; transition: all 150ms ease;
+      position: relative; overflow: hidden;
+      padding: 9px 11px 9px 14px; border-radius: 12px; text-align: left; cursor: pointer;
+      border: 1px solid rgba(227, 198, 135, 0.24);
+      background: rgba(14, 18, 30, 0.62);
+      color: var(--t-ivory); transition: all 150ms ease;
     }
-    .biome-card:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); }
-    .biome-card.active { background: rgba(245, 158, 11, 0.22); border-color: #fbbf24; box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.5); }
+    .biome-card::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: var(--t-gold); opacity: 0.78; transition: opacity 150ms ease;
+    }
+    .biome-card[data-title-level="0"]::before { background: linear-gradient(180deg, #86e3b0, #e3c687); }
+    .biome-card[data-title-level="1"]::before { background: linear-gradient(180deg, #8bd5ff, #7de2d1); }
+    .biome-card[data-title-level="2"]::before { background: linear-gradient(180deg, #f6d58e, #bae6fd); }
+    .biome-card[data-title-level="3"]::before { background: linear-gradient(180deg, #f9a8c4, #8bd5ff); }
+    .biome-card:hover {
+      background: rgba(26, 33, 50, 0.74);
+      border-color: rgba(227, 198, 135, 0.56);
+    }
+    .biome-card:hover::before, .biome-card.active::before { opacity: 1; }
+    .biome-card.active {
+      background: linear-gradient(135deg, rgba(227, 198, 135, 0.20), rgba(20, 25, 38, 0.80));
+      border-color: var(--t-gold-bright);
+      box-shadow: inset 0 0 0 1px rgba(246, 213, 142, 0.30), 0 4px 16px rgba(227, 198, 135, 0.16);
+    }
 
+    /* Circular Gold-Rimmed Rank Badges & Glowing Win Medallion */
     .rank-badge {
       display: inline-flex; align-items: center; justify-content: center;
-      min-width: 24px; height: 22px; padding: 0 7px; border-radius: 999px;
-      font-size: 11px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      background: rgba(255, 255, 255, 0.12); color: #cbd5e1;
+      min-width: 24px; height: 22px; padding: 0 6px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 800; font-family: var(--t-font-mono);
+      background: rgba(14, 18, 29, 0.72); color: var(--t-ivory-soft);
+      border: 1px solid rgba(227, 198, 135, 0.36);
     }
-    .rank-S { background: #fbbf24; color: #020617; }
-    .rank-A { background: #34d399; color: #022c22; }
-    .rank-B { background: #38bdf8; color: #082f49; }
-    .rank-C { background: #cbd5e1; color: #0f172a; }
+    .rank-Splus {
+      background: linear-gradient(135deg, #f6d58e, #f9a8c4);
+      color: var(--t-ink-dark); border-color: #fff4d2;
+      box-shadow: 0 0 10px rgba(246, 213, 142, 0.55);
+    }
+    .rank-S { background: linear-gradient(180deg, #f7e2ad, #ddb563); color: var(--t-ink-dark); border-color: #fff2cc; }
+    .rank-A { background: rgba(134, 227, 176, 0.24); color: #bdf7d6; border-color: rgba(134, 227, 176, 0.65); }
+    .rank-B { background: rgba(139, 213, 255, 0.24); color: #d6f1ff; border-color: rgba(139, 213, 255, 0.65); }
+    .rank-C { background: rgba(222, 214, 197, 0.18); color: var(--t-ivory); border-color: rgba(227, 198, 135, 0.40); }
+
+    /* Immune to game.js winRank.className overwrite */
+    #win-rank {
+      width: 66px; height: 66px; margin: 0 auto; border-radius: 9999px;
+      border: 2px solid var(--t-gold);
+      background: radial-gradient(circle at 35% 30%, rgba(246, 213, 142, 0.28), rgba(14, 18, 30, 0.90));
+      box-shadow:
+        0 0 26px rgba(246, 213, 142, 0.36),
+        inset 0 0 0 3px rgba(227, 198, 135, 0.16);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--t-font-display); font-size: 28px; line-height: 1; padding: 0;
+      text-shadow: 0 2px 10px rgba(246, 213, 142, 0.42);
+    }
+
+    /* Top HUD Ribbons & Telemetry Alignment */
+    .t-hud-bar {
+      background: var(--t-glass-hud);
+      min-height: 32px;
+      padding: 4px 13px;
+    }
+    .t-hud-right-bar {
+      padding: 4px 6px 4px 12px;
+    }
+    #hud-ability, #hud-rescue {
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    #hud-hearts .text-rose-400 { text-shadow: 0 0 6px rgba(251, 113, 133, 0.48); }
+    #hud-hearts .text-emerald-300 { text-shadow: 0 0 8px rgba(134, 227, 176, 0.38); }
+
+    /* Zero overlap between Settings Drawer and Center Banner, plus clean Title Screen backdrop */
+    #hud-drawer { position: relative; z-index: 35; }
+    #game-wrap.drawer-open #coop-banner { display: none !important; }
+    #game-wrap.on-title #hud-top,
+    #game-wrap.on-title #coop-banner,
+    #game-wrap.on-title #controls-hint { opacity: 0; pointer-events: none; }
+
+    /* Uncluttered Center Banner: Translucent Quest Ribbon, Genshin Subtitle & Domain Toast */
+    .t-quest-line {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 3px 16px; border-radius: 999px; max-width: 100%;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(16, 21, 34, 0.56) 10%,
+        rgba(16, 21, 34, 0.56) 90%,
+        transparent 100%
+      );
+      border-bottom: 1px solid rgba(227, 198, 135, 0.28);
+      color: var(--t-ivory); font-size: 11.5px; font-weight: 600; line-height: 1.3;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.74);
+      overflow: hidden;
+    }
+    .t-quest-line::before {
+      content: "✦"; color: var(--t-gold-bright); font-size: 10px; flex-shrink: 0;
+      text-shadow: 0 0 8px rgba(246, 213, 142, 0.65);
+    }
+
+    .story-pill {
+      display: flex; align-items: center; gap: 9px;
+      padding: 4px 18px; border-radius: 8px;
+      max-width: min(580px, 100%);
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(14, 18, 30, 0.72) 10%,
+        rgba(14, 18, 30, 0.72) 90%,
+        transparent 100%
+      );
+      border-top: 1px solid rgba(227, 198, 135, 0.16);
+      border-bottom: 1px solid rgba(227, 198, 135, 0.26);
+      font-size: 11.5px; line-height: 1.35; color: var(--t-ivory);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.80);
+      transition: opacity 260ms ease, transform 260ms ease;
+    }
+    .story-speaker {
+      font-family: var(--t-font-display); font-weight: 700; letter-spacing: 0.03em;
+      white-space: nowrap; flex-shrink: 0; padding: 1px 8px; border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .story-speaker-girl { background: rgba(249, 168, 196, 0.16); color: #ffd0e2; border-color: rgba(249, 168, 196, 0.42); }
+    .story-speaker-boy { background: rgba(139, 213, 255, 0.16); color: #cdeeff; border-color: rgba(139, 213, 255, 0.42); }
+    .story-speaker-narrator { background: rgba(227, 198, 135, 0.18); color: var(--t-gold-bright); border-color: rgba(227, 198, 135, 0.45); }
+
+    #hud-combo, #hud-blessing, #hud-event {
+      padding: 2px 10px; font-size: 10.5px;
+      background: rgba(20, 25, 38, 0.72);
+      border: 1px solid rgba(227, 198, 135, 0.42);
+      box-shadow: 0 4px 12px rgba(8, 12, 22, 0.36);
+    }
+
+    .t-domain-toast {
+      position: relative; padding: 4px 26px;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(16, 21, 34, 0.78) 18%,
+        rgba(16, 21, 34, 0.78) 82%,
+        transparent 100%
+      );
+      color: var(--t-gold-bright); font-size: 11.5px; font-weight: 700;
+      letter-spacing: 0.03em; text-align: center;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+    }
+    .t-domain-toast::before, .t-domain-toast::after {
+      content: ""; position: absolute; left: 8%; right: 8%; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(227, 198, 135, 0.72), transparent);
+    }
+    .t-domain-toast::before { top: 0; }
+    .t-domain-toast::after { bottom: 0; }
+
+    /* PiP Partner Peek Frame & Split Divider */
+    #pip-frame {
+      border: 1.5px solid rgba(227, 198, 135, 0.82);
+      box-shadow: 0 10px 28px rgba(8, 12, 22, 0.55), 0 0 0 1px rgba(249, 168, 196, 0.30);
+      overflow: hidden;
+    }
+    #pip-label {
+      background: linear-gradient(180deg, rgba(14, 18, 30, 0.84), rgba(14, 18, 30, 0.0));
+      color: var(--t-ivory);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Genshin Golden [T] Interact Prompt & Bottom Keycap Ribbon */
+    #btn-critter-interact {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 6px 15px; border-radius: 999px;
+      background: linear-gradient(180deg, rgba(24, 30, 46, 0.90) 0%, rgba(15, 19, 32, 0.94) 100%);
+      border: 1px solid rgba(227, 198, 135, 0.78);
+      color: var(--t-ivory); font-size: 12px; font-weight: 700;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 248, 228, 0.18),
+        0 6px 20px rgba(8, 12, 22, 0.48),
+        0 0 14px rgba(246, 213, 142, 0.18);
+      transition: transform 120ms ease, border-color 140ms ease;
+    }
+    #btn-critter-interact:hover {
+      border-color: var(--t-gold-bright);
+      transform: translateY(-1px);
+    }
+
+    #controls-hint-text {
+      height: 28px; padding: 0 14px; gap: 10px;
+      background: linear-gradient(180deg, rgba(20, 26, 40, 0.82) 0%, rgba(14, 18, 30, 0.86) 100%);
+      border: 1px solid rgba(227, 198, 135, 0.34);
+      color: var(--t-ivory-soft); font-size: 11px;
+      box-shadow: inset 0 1px 0 rgba(255, 248, 228, 0.12), 0 6px 18px rgba(8, 12, 22, 0.40);
+    }
+    #controls-hint-text > span {
+      display: inline-flex; align-items: center; gap: 4px;
+    }
 
     @media (max-height: 580px) {
       #title-overlay { padding: 8px !important; }
       #title-overlay > div { padding: 12px 14px !important; }
-      #title-overlay .space-y-4 > * + * { margin-top: 8px !important; }
+      #title-overlay .space-y-3 > * + *,
+      #title-overlay .space-y-4 > * + * { margin-top: 7px !important; }
       #title-overlay h1 { font-size: 22px !important; }
       #title-overlay p { display: none; }
-      #title-overlay .biome-card { padding: 6px 8px !important; }
+      #title-overlay .biome-card { padding: 6px 8px 6px 11px !important; }
+    }
+
+    /* Compact Portrait / Narrow-Screen HUD Layout (Single-Row Top Bars, Zero Overlaps on 390x844!) */
+    @media (max-width: 640px) {
+      #title-overlay > div { padding: 16px 14px; }
+      .t-title-heading { font-size: 24px; }
+      .t-modal-heading { font-size: 20px; }
+      .t-crest { font-size: 10px; }
+      .t-hide-sm { display: none; }
+
+      #hud-top {
+        top: 6px !important; left: 6px !important; right: 6px !important;
+        flex-direction: column; align-items: stretch; gap: 4px;
+      }
+      #hud-top > div:first-child {
+        padding: 3px 8px; gap: 4px; min-height: 24px; border-radius: 10px;
+        font-size: 10px; justify-content: space-between;
+      }
+      #hud-top > div:last-child { align-items: stretch; gap: 4px; }
+      #hud-top > div:last-child > div:first-child {
+        padding: 3px 6px 3px 8px; gap: 5px; min-height: 26px; border-radius: 10px;
+        flex-wrap: nowrap; justify-content: space-between;
+      }
+      #hud-top .t-sep, #hud-top .h-4.w-px { display: none; }
+      #hud-tether { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-left: 0; padding-right: 0; }
+      #hud-ability, #hud-rescue { padding-left: 0; padding-right: 0; flex-shrink: 0; }
+      #hud-top .t-kbd { min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; }
+      #hud-top .hud-btn { padding: 3px 8px; font-size: 10px; }
+      #btn-hud-drawer {
+        width: 24px; height: 24px; padding: 0 !important;
+        border-radius: 999px; flex-shrink: 0; font-size: 12px !important;
+      }
+      #hud-sector, #hud-tether, #hud-ability, #hud-rescue, #hud-star-req, #hud-stars, #hud-time, #hud-friends {
+        font-size: 10px !important;
+      }
+      #coop-banner {
+        width: calc(100vw - 16px) !important; max-width: calc(100vw - 16px);
+        gap: 3px; padding-left: 0; padding-right: 0;
+      }
+      #coop-hint { font-size: 10px; padding: 3px 10px; }
+      .story-pill { font-size: 10px; padding: 4px 10px; gap: 6px; }
+      .t-domain-toast { font-size: 10.5px; padding: 3px 14px; }
+      #hud-drawer { width: 100% !important; max-width: calc(100vw - 12px) !important; padding: 9px 10px; }
     }
 
     #damage-flash {
       position: absolute; inset: 0; z-index: 25; pointer-events: none; opacity: 0;
-      background: radial-gradient(circle at center, transparent 42%, rgba(244, 63, 94, 0.58) 100%);
+      background: radial-gradient(circle at center, transparent 42%, rgba(244, 63, 94, 0.56) 100%);
       transition: opacity 220ms ease-out;
     }
     #split-divider {
-      position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px;
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px;
       z-index: 15; pointer-events: none;
-      background: linear-gradient(180deg, rgba(251,113,133,0.75), rgba(255,255,255,0.92), rgba(56,189,248,0.75));
-      box-shadow: 0 0 14px rgba(15, 23, 42, 0.65);
+      background: linear-gradient(180deg, rgba(249, 168, 196, 0.74), rgba(246, 213, 142, 0.95), rgba(125, 226, 209, 0.74));
+      box-shadow: 0 0 12px rgba(246, 213, 142, 0.36);
     }
 
     @keyframes pulseDanger {
       0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.08); opacity: 0.72; }
+      50% { transform: scale(1.08); opacity: 0.74; }
     }
     .danger-pulse { animation: pulseDanger 0.65s ease-in-out infinite; }
 
+    /* Genshin Radial Obsidian-Gold Touch Controls (Preserves exact 88x88 #joy-base invariant!) */
     .touch-zone { display: none; }
+    .touch-cluster { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .touch-row { display: flex; align-items: center; gap: 6px; }
+    #joy-base {
+      flex-shrink: 0; width: 88px !important; height: 88px !important; min-width: 88px; min-height: 88px;
+      background: radial-gradient(circle, rgba(20, 25, 38, 0.36) 0%, rgba(16, 21, 34, 0.78) 100%);
+      border: 1.5px solid rgba(227, 198, 135, 0.58);
+      box-shadow: inset 0 0 0 6px rgba(227, 198, 135, 0.08), 0 6px 18px rgba(8, 12, 22, 0.44);
+    }
+    #joy-knob {
+      width: 36px !important; height: 36px !important;
+      background: radial-gradient(circle at 35% 32%, #fffdf8 0%, #e7d3a7 100%);
+      border: 1.5px solid rgba(246, 213, 142, 0.92);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.38), 0 0 12px rgba(246, 213, 142, 0.30);
+    }
     @media (pointer: coarse) {
-      .touch-zone { display: flex; }
+      .touch-zone { display: flex; bottom: 14px !important; left: 12px !important; right: 12px !important; }
       #controls-hint { display: none; }
+      #critter-prompt-wrap { bottom: 148px !important; max-width: calc(100vw - 24px); }
+      #btn-critter-interact { font-size: 11px; padding: 6px 12px; white-space: normal; text-align: center; }
+      #pip-frame { bottom: 148px !important; right: 10px !important; }
     }
     .touch-btn {
-      width: 60px; height: 60px; border-radius: 999px; background: rgba(15, 22, 36, 0.72);
-      border: 2px solid rgba(255, 255, 255, 0.32); color: #fff; font-weight: 700; font-size: 12px;
-      display: flex; align-items: center; justify-content: center; touch-action: none;
+      width: 48px; height: 48px; border-radius: 999px;
+      background: rgba(20, 25, 38, 0.84);
+      border: 1.5px solid rgba(227, 198, 135, 0.58);
+      color: var(--t-ivory); font-weight: 700; font-size: 10px; letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none; flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 248, 228, 0.16), 0 4px 14px rgba(8, 12, 22, 0.42);
+      transition: transform 90ms ease, filter 120ms ease;
     }
-    .touch-btn:active { transform: scale(0.92); background: rgba(245, 158, 11, 0.9); color: #111827; }
+    .touch-btn:active {
+      transform: scale(0.92);
+      background: linear-gradient(180deg, var(--t-gold-cta-top), var(--t-gold-cta-bot));
+      color: var(--t-ink-dark); border-color: #fff2cc;
+    }
+    .touch-btn-swap {
+      width: 46px; height: 46px;
+      background: radial-gradient(circle at 35% 30%, rgba(249, 168, 196, 0.24), rgba(20, 25, 38, 0.78));
+      border-color: rgba(249, 168, 196, 0.72); color: #ffd4e4;
+    }
+    .touch-btn-act {
+      width: 46px; height: 46px;
+      background: radial-gradient(circle at 35% 30%, rgba(139, 213, 255, 0.24), rgba(20, 25, 38, 0.78));
+      border-color: rgba(139, 213, 255, 0.75); color: #d6f1ff;
+    }
+    .touch-btn-pull {
+      width: 46px; height: 46px;
+      background: radial-gradient(circle at 35% 30%, rgba(125, 226, 209, 0.24), rgba(20, 25, 38, 0.78));
+      border-color: rgba(125, 226, 209, 0.75); color: #d0fbf2;
+    }
+    .touch-btn-run {
+      width: 48px; height: 48px;
+      border-color: rgba(227, 198, 135, 0.62); color: var(--t-ivory);
+    }
+    .touch-btn-jump {
+      width: 58px; height: 58px; font-size: 11px; font-weight: 800;
+      background: radial-gradient(circle at 35% 30%, rgba(246, 213, 142, 0.32), rgba(20, 25, 38, 0.82));
+      border: 2px solid var(--t-gold); color: #fff5d6;
+      box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.28), 0 0 16px rgba(246, 213, 142, 0.26);
+    }
 
     @keyframes popIn {
-      0% { opacity: 0; transform: scale(0.9) translateY(8px); }
+      0% { opacity: 0; transform: scale(0.92) translateY(8px); }
       100% { opacity: 1; transform: scale(1) translateY(0); }
     }
     .animate-pop { animation: popIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
   </style>
 </head>
 <body>
-<div id="game-wrap">
+<div id="game-wrap" class="on-title t-scope">
   <canvas id="glcanvas"></canvas>
   <div id="split-divider" class="hidden"></div>
   <div id="damage-flash"></div>
 
   <!-- Loading Overlay -->
-  <div id="loading-overlay" class="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-900/75 backdrop-blur-md text-white transition-opacity duration-300">
-    <div class="glass-pill rounded-2xl px-7 py-5 text-center space-y-2">
-      <div class="text-lg font-bold tracking-tight">Loading Chibi Skybound Co-op...</div>
+  <div id="loading-overlay" class="absolute inset-0 z-40 flex flex-col items-center justify-center text-white transition-opacity duration-300">
+    <div class="glass-pill t-panel rounded-2xl px-7 py-5 text-center space-y-2 max-w-sm">
+      <div class="t-load-star">&#10022;</div>
+      <div class="t-crest">Sky-Loom Realm Link</div>
+      <div class="t-modal-heading">Chibi Skybound Co-op</div>
+      <div class="t-load-bar"><div class="t-load-bar-fill"></div></div>
       <div id="loading-sub" class="text-xs text-slate-300">Unpacking 44-bone rigs, 12 sculpted chibi 3D environments, animals &amp; obstacles</div>
     </div>
   </div>
 
-  <!-- Title Screen Overlay -->
-  <div id="title-overlay" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md" style="overflow-y:auto; align-items:safe center;">
-    <div class="glass-pill animate-pop rounded-3xl max-w-md w-full p-6 text-center space-y-4">
+  <!-- Title Screen Overlay (Clear sunlit live 3D window + floating Teyvat Expedition Card) -->
+  <div id="title-overlay" class="absolute inset-0 z-30 flex items-center justify-center p-4" style="overflow-y:auto; align-items:safe center;">
+    <div class="glass-pill t-panel animate-pop rounded-3xl max-w-md w-full text-center space-y-3">
       <div class="space-y-1">
-        <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300">Tethered 3D Co-op Puzzle Platformer</div>
-        <h1 class="text-3xl font-extrabold tracking-tight text-white">Chibi Skybound Co-op</h1>
-        <p class="text-xs text-slate-300" style="margin:6px 0 0; line-height:1.45;">
-          Start in <b class="text-amber-300">two unseen realms</b> bound only by a magical <b class="text-rose-400">Red String</b>: climb cliffs, descend sunken basins &amp; scale 2-story fortresses across <b>12 Sectors</b> (~20+ min) until you finally reunite in one shared biome at the Summit!
+        <div class="t-crest">Tethered 3D Co-op Expedition</div>
+        <h1 class="t-title-heading">Chibi Skybound Co-op</h1>
+        <p class="t-title-sub">
+          Guide <b class="text-pink-300">Hana</b> &amp; <b class="text-sky-300">Ren</b> across <b class="text-amber-300">two unseen realms</b> bound by a <b class="text-rose-400">Red String</b> &mdash; weave <b>12 Sectors</b> until their worlds converge at the Sky-Loom Summit.
         </p>
       </div>
 
-      <!-- Core Rules Pills -->
-      <div class="flex flex-wrap items-center justify-center gap-1.5">
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-amber-300 border border-white/10">&#129513; 30 Mechanics &middot; Branching Side Paths</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-pink-300 border border-white/10">&#9889; F: Dash / Anchor</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 border border-white/10">&#128279; G: Rescue / Tug &middot; E: Wave</span>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-sky-300 border border-white/10">&#128065; Hold V: Partner Peek</span>
-      </div>
+      <div class="t-divider"></div>
 
-      <!-- Mode Picker + Cozy/Arcade Toggle -->
-      <div class="flex flex-wrap items-center justify-center gap-1.5">
-        <button id="title-mode-solo" class="hud-btn active" type="button">Solo Swap</button>
-        <button id="title-mode-2p" class="hud-btn" type="button">2P Local</button>
-        <button id="title-mode-online" class="hud-btn" type="button">Online 2P</button>
-        <button id="title-gamemode" class="hud-btn active-emerald" type="button" title="Toggle Cozy Co-op (zero timer/hearts stress) vs Arcade Challenge">&#127807; Cozy Co-op</button>
+      <!-- Segmented Mode Tray + Cozy/Arcade Selector -->
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <div class="t-seg-tray">
+          <button id="title-mode-solo" class="hud-btn active" type="button">Solo Swap</button>
+          <button id="title-mode-2p" class="hud-btn" type="button">2P Local</button>
+          <button id="title-mode-online" class="hud-btn" type="button">Online 2P</button>
+        </div>
+        <button id="title-gamemode" class="hud-btn active-emerald" type="button" title="Toggle Cozy Co-op (zero timer/hearts stress) vs Arcade Challenge">&#10022; Cozy Co-op</button>
       </div>
 
       <!-- Dual-Biome Convergence Chapter Grid -->
@@ -199,266 +809,297 @@
         <button class="biome-card active" data-title-level="0" type="button">
           <div class="flex items-center justify-between gap-1">
             <span class="text-xs font-bold text-white">1. Forest &#8644; Desert</span>
-            <span class="rank-badge" data-rank-badge="0">—</span>
+            <span class="rank-badge" data-rank-badge="0">&mdash;</span>
           </div>
           <div class="text-[11px] text-emerald-300 font-semibold" style="margin-top:2px;">Converge &rarr; Forest Oasis</div>
-          <div class="text-[11px] text-slate-300">30 Mechanics &middot; 30:00</div>
+          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 30:00</div>
         </button>
         <button class="biome-card" data-title-level="1" type="button">
           <div class="flex items-center justify-between gap-1">
             <span class="text-xs font-bold text-white">2. Arctic &#8644; Ocean</span>
-            <span class="rank-badge" data-rank-badge="1">—</span>
+            <span class="rank-badge" data-rank-badge="1">&mdash;</span>
           </div>
           <div class="text-[11px] text-sky-300 font-semibold" style="margin-top:2px;">Converge &rarr; Coral Reef</div>
-          <div class="text-[11px] text-slate-300">30 Mechanics &middot; 30:00</div>
+          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 30:00</div>
         </button>
         <button class="biome-card" data-title-level="2" type="button">
           <div class="flex items-center justify-between gap-1">
             <span class="text-xs font-bold text-white">3. Desert &#8644; Arctic</span>
-            <span class="rank-badge" data-rank-badge="2">—</span>
+            <span class="rank-badge" data-rank-badge="2">&mdash;</span>
           </div>
           <div class="text-[11px] text-amber-300 font-semibold" style="margin-top:2px;">Converge &rarr; Aurora Frost</div>
-          <div class="text-[11px] text-slate-300">30 Mechanics &middot; 29:00</div>
+          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 29:00</div>
         </button>
         <button class="biome-card" data-title-level="3" type="button">
           <div class="flex items-center justify-between gap-1">
             <span class="text-xs font-bold text-white">4. Forest &#8644; Ocean</span>
-            <span class="rank-badge" data-rank-badge="3">—</span>
+            <span class="rank-badge" data-rank-badge="3">&mdash;</span>
           </div>
           <div class="text-[11px] text-pink-300 font-semibold" style="margin-top:2px;">Converge &rarr; Sunlit Sky</div>
-          <div class="text-[11px] text-slate-300">30 Mechanics &middot; 28:00</div>
+          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 28:00</div>
         </button>
       </div>
 
-      <div id="title-puzzle-seed" class="text-[11px] font-semibold text-sky-300">
-        360-Puzzle Codex &middot; 30 Mechanics per Level &middot; Deal #1/30
+      <div id="title-puzzle-seed" class="text-[11px] font-semibold text-slate-300">
+        &#10022; 360-Puzzle Codex &middot; 30 Mechanics per Level &middot; Deal #1/30
       </div>
 
       <div class="flex items-center gap-2">
-        <button id="btn-start-game" class="flex-1 py-3 rounded-2xl font-extrabold text-sm bg-amber-400 text-slate-950 cursor-pointer shadow-md" type="button">
-          Start 12-Sector Expedition &rarr;
+        <button id="btn-start-game" class="t-cta-gold flex-1 py-2.5 px-4 rounded-2xl font-extrabold text-sm cursor-pointer" type="button">
+          &#10022; Start Expedition &rarr;
         </button>
-        <button id="btn-shuffle-puzzles" class="hud-btn px-4 py-3 rounded-2xl text-xs font-bold" type="button" title="Shuffle all 30 mechanics per level across the 360-Puzzle Codex">
-          &#127922; Shuffle 360
+        <button id="btn-shuffle-puzzles" class="hud-btn t-shuffle-btn px-3.5 py-2.5 rounded-2xl text-xs font-bold" type="button" title="Shuffle all 30 mechanics per level across the 360-Puzzle Codex">
+          &#10070; Shuffle 360
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Clean Corner-Anchored Top HUD Bar (Zero Overlap!) -->
+  <!-- Clean Corner-Anchored Top HUD Bar (Exact 2 Direct Child <div>s — Zero Overlap!) -->
   <div id="hud-top" class="pointer-events-none absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2">
-    <!-- Top-Left: Sector Progress + Team Vitals (Hearts, Stars, Friends, Timer) -->
-    <div class="pointer-events-auto glass-pill rounded-2xl px-3 py-1.5 flex flex-wrap items-center gap-2">
+    <!-- Top-Left: Teyvat Compass & Team Vitals Ribbon -->
+    <div class="pointer-events-auto glass-pill t-hud-bar rounded-full flex flex-wrap items-center gap-2">
       <div id="hud-sector" class="text-[11px] font-bold text-slate-100 whitespace-nowrap">
-        S1/12 &middot; &#127794;|&#127964; (0%)
+        &#10022; S1/12 &middot; 0%
       </div>
-      <div class="h-4 w-px bg-white/15"></div>
+      <div class="t-sep"></div>
       <div id="hud-hearts" class="flex items-center gap-1 text-base leading-none font-bold text-rose-400" title="Shared Team Hearts">
-        &#9829;&#9829;&#9829;&#9829;&#9829;
+        <span class="text-emerald-300 text-xs font-extrabold">&#8734; Cozy</span>
       </div>
-      <div class="h-4 w-px bg-white/15"></div>
+      <div class="t-sep"></div>
       <div class="flex items-center gap-1" title="Collect enough stars to unlock the Summit Goal Pads">
-        <span class="text-amber-400 text-sm leading-none">&#9733;</span>
-        <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 99</span>
-        <span id="hud-star-req" class="text-[11px] font-bold text-slate-400">(59 req)</span>
+        <span class="t-star text-xs leading-none">&#10022;</span>
+        <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 253</span>
+        <span id="hud-star-req" class="text-[11px] font-bold text-emerald-300">&#10003; Cozy</span>
       </div>
-      <div class="h-4 w-px bg-white/15"></div>
+      <div class="t-sep"></div>
       <div class="flex items-center gap-1" title="Befriended Cute Animals (Press T near animals)">
-        <span class="text-xs leading-none">&#128062;</span>
+        <span class="t-critter-ico text-[11px] leading-none">&#10070;</span>
         <span id="hud-friends" class="font-mono font-bold text-xs text-pink-300 tabular-nums">0</span>
       </div>
-      <div class="h-4 w-px bg-white/15"></div>
-      <span id="hud-time" class="font-mono font-bold text-xs text-slate-100 tabular-nums" title="Countdown Timer">30:00.0</span>
+      <div class="t-sep"></div>
+      <span id="hud-time" class="font-mono font-bold text-xs text-emerald-300 tabular-nums" title="Run Timer">0:00.0</span>
     </div>
 
-    <!-- Top-Right: Red String Telemetry + Compact Abilities + Collapsible Settings Drawer Button -->
+    <!-- Top-Right: Red String Resonance + Genshin Skill Chips + Paimon Menu Drawer -->
     <div class="pointer-events-auto flex flex-col items-end gap-1.5">
-      <div class="glass-pill rounded-2xl px-2.5 py-1.5 flex flex-wrap items-center justify-end gap-1.5">
+      <div class="glass-pill t-hud-bar t-hud-right-bar rounded-full flex flex-wrap items-center justify-end gap-1.5">
         <div id="hud-tether" class="text-[11px] font-mono font-bold text-rose-300 whitespace-nowrap px-1">
-          Red String 12.0m &middot; UNSEEN
+          Red String 12.0m &middot; Parallel
         </div>
-        <div class="h-4 w-px bg-white/15"></div>
+        <div class="t-sep"></div>
         <div id="hud-ability" class="text-[11px] font-bold text-pink-300 whitespace-nowrap px-1">
-          F: &#9889; Dash Ready
+          <kbd class="t-kbd">F</kbd> Dash
         </div>
         <div id="hud-rescue" class="text-[11px] font-bold text-emerald-300 whitespace-nowrap px-1">
-          G: &#128279; Rescue
+          <kbd class="t-kbd">G</kbd> Rescue
         </div>
-        <button id="btn-hud-drawer" class="hud-btn" type="button" title="Chapters, Mode &amp; Settings (Esc)">&#9881; Menu</button>
+        <button id="btn-hud-drawer" class="hud-btn t-paimon-btn" type="button" title="Chapters, Mode &amp; Settings (Esc)">&#9881;<span class="t-hide-sm"> Menu</span></button>
       </div>
 
-      <!-- Collapsible Settings, Chapters & Mode Drawer (keeps live gameplay viewport ultra-clean!) -->
-      <div id="hud-drawer" class="hidden glass-pill rounded-2xl p-3 flex flex-col gap-2" style="max-width:min(460px, 92vw);">
-        <div class="flex flex-wrap items-center gap-1">
-          <button class="hud-btn active" data-level="0">1. Forest&#8644;Desert</button>
-          <button class="hud-btn" data-level="1">2. Arctic&#8644;Ocean</button>
-          <button class="hud-btn" data-level="2">3. Desert&#8644;Arctic</button>
-          <button class="hud-btn" data-level="3">4. Forest&#8644;Ocean</button>
+      <!-- Collapsible 3-Section Teyvat Menu Drawer -->
+      <div id="hud-drawer" class="hidden glass-pill t-panel rounded-2xl p-3 flex flex-col gap-2" style="width:min(452px, 92vw);">
+        <div class="t-drawer-hdr">Expedition Chapters</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button class="hud-btn active" data-level="0" type="button">1. Forest &#8644; Desert</button>
+          <button class="hud-btn" data-level="1" type="button">2. Arctic &#8644; Ocean</button>
+          <button class="hud-btn" data-level="2" type="button">3. Desert &#8644; Arctic</button>
+          <button class="hud-btn" data-level="3" type="button">4. Forest &#8644; Ocean</button>
         </div>
+
+        <div class="t-divider"></div>
+
+        <div class="t-drawer-hdr">Party &amp; Co-op</div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-char-girl" class="hud-btn active-pink" title="Girl — Spark Mover: F = Slingshot Dash (Tab / C)">Girl &#9889;</button>
-          <button id="btn-char-boy" class="hud-btn" title="Boy — Heavy Anchor: F = Anchor Slam (Tab / C)">Boy &#9875;</button>
-          <button id="btn-coop" class="hud-btn" title="Toggle Solo-Swap vs 2P Local Co-op">Solo Swap</button>
-          <button id="btn-online" class="hud-btn" title="Play Online 2-Player Co-op across two PCs/phones">Online 2P</button>
+          <button id="btn-char-girl" class="hud-btn active-pink" type="button" title="Hana (Girl) — Spark Mover: F = Slingshot Dash (Tab / C)">&#10022; Hana</button>
+          <button id="btn-char-boy" class="hud-btn" type="button" title="Ren (Boy) — Heavy Anchor: F = Anchor Slam (Tab / C)">&#10022; Ren</button>
+          <button id="btn-coop" class="hud-btn" type="button" title="Toggle Solo-Swap vs 2P Local Co-op">Solo Swap</button>
+          <button id="btn-online" class="hud-btn" type="button" title="Play Online 2-Player Co-op across two PCs/phones">Online 2P</button>
         </div>
+
+        <div class="t-divider"></div>
+
+        <div class="t-drawer-hdr">Graphics &amp; Audio</div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-gamemode" class="hud-btn active-emerald" title="Toggle Cozy Co-op vs Arcade Mode">&#127807; Cozy Co-op</button>
-          <button id="btn-shading" class="hud-btn active-sky" title="Toggle Unlit Albedo vs 3-Point Lit (L)">Unlit</button>
-          <button id="btn-outline" class="hud-btn active-sky" title="Toggle Ink Outline (O)">Ink</button>
-          <button id="btn-sound" class="hud-btn active-sky" title="Toggle Music &amp; SFX (M)">SFX</button>
-          <button id="btn-reset" class="hud-btn" title="Restart chapter (R)">Restart</button>
-          <button id="btn-title" class="hud-btn" title="Return to Title Screen">Title</button>
+          <button id="btn-gamemode" class="hud-btn active-emerald" type="button" title="Toggle Cozy Co-op vs Arcade Mode">&#10022; Cozy Co-op</button>
+          <button id="btn-shading" class="hud-btn active-sky" type="button" title="Toggle Genshin Cel Lit vs Flat Unlit (L)">&#10022; Cel Lit</button>
+          <button id="btn-outline" class="hud-btn active-sky" type="button" title="Toggle Ink Outline (O)">Ink</button>
+          <button id="btn-sound" class="hud-btn active-sky" type="button" title="Toggle Music &amp; SFX (M)">SFX</button>
+          <button id="btn-reset" class="hud-btn" type="button" title="Restart chapter (R)">Restart</button>
+          <button id="btn-title" class="hud-btn" type="button" title="Return to Title Screen">Title</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Live Picture-in-Picture "Partner Peek" Frame (Hold V or auto-pops on partner actions!) -->
-  <div id="pip-frame" class="hidden pointer-events-none absolute z-20 rounded-2xl" style="right:14px; bottom:54px; border:2px solid rgba(251,113,133,0.85); box-shadow:0 8px 28px rgba(0,0,0,0.45); overflow:hidden;">
-    <div id="pip-label" class="px-2.5 py-1 text-[11px] font-bold text-white" style="background:linear-gradient(180deg, rgba(15,23,42,0.88), rgba(15,23,42,0.0));">
-      &#128065; Partner's Realm (Hold V)
+  <div id="pip-frame" class="hidden pointer-events-none absolute z-20 rounded-2xl" style="right:14px; bottom:54px;">
+    <div id="pip-label" class="px-2.5 py-1 text-[11px] font-bold text-white">
+      &#10022; Partner's Realm &middot; Hold V
     </div>
   </div>
 
-  <!-- Non-Colliding Center Objective, Active Blessing, Biome Event & Toast Flex Stack -->
-  <div id="coop-banner" class="pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 px-2" style="top:54px; width:min(700px, 92vw);">
-    <div id="coop-hint" class="glass-pill rounded-2xl px-3.5 py-1 text-[11px] font-semibold text-slate-200 text-center" style="max-width:100%; line-height:1.35;">
-      Start in two different biomes and converge across 12 Sectors!
+  <!-- Uncluttered Translucent Center Banner: Quest Line, Dialogue Subtitle, Status Chips & Domain Toast -->
+  <div id="coop-banner" class="pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 px-2" style="top:54px; width:min(640px, 92vw);">
+    <div id="coop-hint" class="t-quest-line text-center">
+      Hana &amp; Ren begin in two unseen realms &mdash; weave their paths across 12 Sectors!
+    </div>
+    <div id="story-pill" class="hidden pointer-events-none story-pill">
+      <span id="story-speaker" class="story-speaker story-speaker-girl">&#10022; Hana</span>
+      <span id="story-text" class="text-slate-100 text-left"></span>
     </div>
     <div class="flex flex-wrap items-center justify-center gap-1.5">
+      <div id="hud-combo" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap">
+        &#10022; Harmony 1.0x
+      </div>
       <div id="hud-blessing" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-pink-300 whitespace-nowrap">
-        &#128062; Animal Blessing
+        &#10070; Animal Blessing
       </div>
       <div id="hud-event" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap danger-pulse">
-        &#127786; DESERT WIND!
+        &#10022; DESERT WIND!
       </div>
     </div>
     <div id="toast-banner" class="pointer-events-none opacity-0 transition-all duration-300" style="max-width:90vw;">
-      <div id="toast-text" class="glass-pill rounded-full px-4 py-1 text-xs font-bold tracking-wide text-amber-300 text-center"></div>
+      <div id="toast-text" class="t-domain-toast"></div>
     </div>
   </div>
 
   <!-- Online 2P WebRTC Co-op Modal -->
-  <div id="online-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md">
-    <div class="glass-pill animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-4">
-      <div class="text-xs font-bold uppercase tracking-widest text-sky-300">WebRTC Peer-to-Peer Co-op</div>
-      <h2 class="text-2xl font-extrabold text-white">Online 2-Player Room</h2>
-      <p id="online-status" class="text-xs text-slate-300">Host a room as Girl (Left) or join a friend's room as Boy (Right).</p>
-      <div id="online-room-box" class="hidden space-y-2 p-4 bg-white/5 rounded-xl border border-white/10">
-        <div class="text-[11px] text-slate-400 uppercase">Room Code</div>
+  <div id="online-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 t-modal-veil">
+    <div class="glass-pill t-panel animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-3">
+      <div class="space-y-1">
+        <div class="t-crest t-crest-sky">Celestial Co-op Domain</div>
+        <h2 class="t-modal-heading">Online 2-Player Room</h2>
+      </div>
+      <div class="t-divider"></div>
+      <p id="online-status" class="text-xs text-slate-300" style="margin:0;">Host a room as Hana (Left) or join a friend's room as Ren (Right).</p>
+      <div id="online-room-box" class="hidden space-y-2 p-4 t-plaque">
+        <div class="text-[11px] text-slate-400 uppercase tracking-widest">Room Code</div>
         <div id="online-code-display" class="text-2xl font-mono font-extrabold text-amber-300 tracking-widest">----</div>
-        <button id="btn-copy-link" class="hud-btn active-sky w-full py-2">Copy Shareable Invite Link</button>
+        <button id="btn-copy-link" class="hud-btn active-sky w-full py-2" type="button">Copy Shareable Invite Link</button>
       </div>
       <div id="online-actions" class="space-y-2">
-        <button id="btn-host-room" class="w-full py-2.5 rounded-xl font-bold text-xs bg-amber-400 text-slate-950 cursor-pointer">Host Room (Play as Girl)</button>
+        <button id="btn-host-room" class="t-cta-gold w-full py-2.5 rounded-xl font-extrabold text-xs cursor-pointer" type="button">&#10022; Host Room (Play as Hana)</button>
         <div class="flex gap-2">
-          <input id="join-code-input" type="text" maxlength="6" placeholder="Room code (e.g. AB12)" style="flex:1;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-family:monospace;font-size:13px;text-transform:uppercase;outline:none;" />
-          <button id="btn-join-room" class="hud-btn active-emerald px-4">Join (Boy)</button>
+          <input id="join-code-input" class="t-input" type="text" maxlength="6" placeholder="Room code (e.g. AB12)" />
+          <button id="btn-join-room" class="hud-btn active-emerald px-4" type="button">Join (Ren)</button>
         </div>
       </div>
       <div class="flex gap-2">
-        <button id="btn-leave-room" class="hidden flex-1 py-2 rounded-xl font-bold text-xs bg-white/10 text-pink-300 border border-white/15 cursor-pointer">Disconnect</button>
-        <button id="btn-close-online" class="flex-1 py-2 rounded-xl font-bold text-xs bg-white/10 text-white border border-white/15 cursor-pointer">Close</button>
+        <button id="btn-leave-room" class="hidden flex-1 py-2 rounded-xl font-bold text-xs t-cta-ghost text-pink-300 cursor-pointer" type="button">Disconnect</button>
+        <button id="btn-close-online" class="flex-1 py-2 rounded-xl font-bold text-xs t-cta-ghost cursor-pointer" type="button">Close</button>
       </div>
     </div>
   </div>
 
   <!-- Course Failed / Lose Overlay -->
-  <div id="lose-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-md">
-    <div class="glass-pill animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-4 border-rose-400/40">
-      <div class="text-xs font-bold uppercase tracking-widest text-rose-400">Expedition Paused</div>
-      <h2 id="lose-title" class="text-2xl font-extrabold text-white">Out of Hearts!</h2>
-      <p id="lose-reason" class="text-xs text-slate-300">Resume from your latest Sector Checkpoint or restart the chapter!</p>
-      <div class="grid grid-cols-3 gap-2 py-2.5 px-3 bg-white/5 rounded-xl border border-white/10">
+  <div id="lose-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 t-modal-veil">
+    <div class="glass-pill t-panel t-panel-danger animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-3">
+      <div class="space-y-1">
+        <div class="t-crest t-crest-rose">Expedition Paused</div>
+        <h2 id="lose-title" class="t-modal-heading">Out of Hearts!</h2>
+      </div>
+      <div class="t-divider"></div>
+      <p id="lose-reason" class="text-xs text-slate-300" style="margin:0;">Resume from your latest Sector Checkpoint or restart the chapter!</p>
+      <div class="grid grid-cols-3 gap-2 py-2.5 px-3 t-plaque">
         <div>
           <div class="text-[11px] text-slate-400 uppercase">Stars</div>
-          <div id="lose-stars" class="text-base font-mono font-bold text-amber-300">0 / 100</div>
+          <div id="lose-stars" class="text-base font-mono font-bold text-amber-300 tabular-nums">0 / 253</div>
         </div>
         <div>
           <div class="text-[11px] text-slate-400 uppercase">Time Left</div>
-          <div id="lose-time" class="text-base font-mono font-bold text-sky-300">0:00.0</div>
+          <div id="lose-time" class="text-base font-mono font-bold text-sky-300 tabular-nums">0:00.0</div>
         </div>
         <div>
           <div class="text-[11px] text-slate-400 uppercase">Hearts</div>
-          <div id="lose-hearts" class="text-base font-mono font-bold text-rose-400">0 / 5</div>
+          <div id="lose-hearts" class="text-base font-mono font-bold text-rose-400 tabular-nums">0 / 5</div>
         </div>
       </div>
       <div class="space-y-2">
-        <button id="btn-lose-checkpoint" class="w-full py-2.5 rounded-xl font-extrabold text-xs bg-amber-400 text-slate-950 cursor-pointer">Resume Sector Checkpoint (-45s)</button>
+        <button id="btn-lose-checkpoint" class="t-cta-gold w-full py-2.5 rounded-xl font-extrabold text-xs cursor-pointer" type="button">&#10022; Resume Sector Checkpoint (-45s)</button>
         <div class="flex gap-2">
-          <button id="btn-lose-title" class="flex-1 py-2 rounded-xl font-bold text-xs bg-white/10 text-white border border-white/15 cursor-pointer">Title</button>
-          <button id="btn-lose-retry" class="flex-1 py-2 rounded-xl font-extrabold text-xs bg-rose-500 text-white cursor-pointer">Restart Chapter (R)</button>
+          <button id="btn-lose-title" class="flex-1 py-2 rounded-xl font-bold text-xs t-cta-ghost cursor-pointer" type="button">Title</button>
+          <button id="btn-lose-retry" class="flex-1 py-2 rounded-xl font-extrabold text-xs t-cta-crimson cursor-pointer" type="button">Restart Chapter (R)</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Course Clear Overlay -->
-  <div id="win-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md">
-    <div class="glass-pill animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-4">
-      <div class="flex items-center justify-center gap-2">
-        <span class="text-xs font-bold uppercase tracking-widest text-emerald-300">Teamwork Victory!</span>
+  <div id="win-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 t-modal-veil">
+    <div class="glass-pill t-panel animate-pop rounded-3xl max-w-sm w-full p-6 text-center space-y-3">
+      <div class="t-crest t-crest-cozy">Domain Cleared</div>
+      <div class="flex justify-center">
         <span id="win-rank" class="rank-badge rank-S">S</span>
       </div>
-      <h2 id="win-title" class="text-2xl font-extrabold text-white">Biome Cleared!</h2>
-      <div class="py-2 px-3 bg-white/5 rounded-xl border border-white/10">
-        <div class="text-[11px] text-slate-400 uppercase">Final Score</div>
+      <h2 id="win-title" class="t-modal-heading">Biome Cleared!</h2>
+      <div class="t-divider"></div>
+      <div class="py-2.5 px-3 t-plaque space-y-1">
+        <div class="text-[11px] text-slate-400 uppercase tracking-widest">Final Score</div>
         <div id="win-score" class="text-2xl font-mono font-extrabold text-amber-300 tabular-nums">3,250</div>
         <div id="win-best" class="text-[11px] text-emerald-300 font-semibold">New Best!</div>
+        <div id="win-splits" class="text-[11px] text-sky-300 font-semibold">Harmony Peak 1.0x &middot; 0 Surges</div>
       </div>
-      <div class="grid grid-cols-3 gap-2 py-2 px-3 bg-white/5 rounded-xl border border-white/10">
+      <div class="grid grid-cols-3 gap-2 py-2.5 px-3 t-plaque">
         <div>
           <div class="text-[11px] text-slate-400 uppercase">Stars</div>
-          <div id="win-stars" class="text-base font-mono font-bold text-amber-300">12 / 16</div>
+          <div id="win-stars" class="text-base font-mono font-bold text-amber-300 tabular-nums">0 / 253</div>
         </div>
         <div>
-          <div class="text-[11px] text-slate-400 uppercase">Time Left</div>
-          <div id="win-time" class="text-base font-mono font-bold text-sky-300">0:42.0</div>
+          <div id="win-time-label" class="text-[11px] text-slate-400 uppercase">Time Left</div>
+          <div id="win-time" class="text-base font-mono font-bold text-sky-300 tabular-nums">0:00.0</div>
         </div>
         <div>
-          <div class="text-[11px] text-slate-400 uppercase">Hearts</div>
-          <div id="win-hearts" class="text-base font-mono font-bold text-rose-300">3 / 3</div>
+          <div id="win-hearts-label" class="text-[11px] text-slate-400 uppercase">Hearts</div>
+          <div id="win-hearts" class="text-base font-mono font-bold text-rose-300 tabular-nums">5 / 5</div>
         </div>
       </div>
       <div class="flex gap-2">
-        <button id="btn-win-title" class="py-2.5 px-3 rounded-xl font-bold text-xs bg-white/10 text-white border border-white/15 cursor-pointer">Title</button>
-        <button id="btn-replay" class="flex-1 py-2.5 rounded-xl font-bold text-xs bg-white/10 text-white border border-white/15 cursor-pointer">Replay</button>
-        <button id="btn-next-course" class="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-400 text-slate-950 cursor-pointer">Next Biome &rarr;</button>
+        <button id="btn-win-title" class="py-2.5 px-3 rounded-xl font-bold text-xs t-cta-ghost cursor-pointer" type="button">Title</button>
+        <button id="btn-replay" class="flex-1 py-2.5 rounded-xl font-bold text-xs t-cta-ghost cursor-pointer" type="button">Replay</button>
+        <button id="btn-next-course" class="t-cta-gold flex-1 py-2.5 rounded-xl font-extrabold text-xs cursor-pointer" type="button">&#10022; Next Chapter &rarr;</button>
       </div>
     </div>
   </div>
 
-  <!-- Interactive Animal Petting Prompt (appears when near any cute chibi animal!) -->
-  <div id="critter-prompt-wrap" class="pointer-events-none hidden absolute left-1/2 -translate-x-1/2 z-20" style="bottom:52px;">
-    <button id="btn-critter-interact" type="button" class="pointer-events-auto glass-pill rounded-full px-4 py-1.5 text-xs font-extrabold text-amber-300 cursor-pointer border border-white/25 whitespace-nowrap">
-      &#128062; Press T to Pet Animal
+  <!-- Interactive Animal Petting & Mechanism Prompt (Genshin Golden [T] Interact Pill) -->
+  <div id="critter-prompt-wrap" class="pointer-events-none hidden absolute left-1/2 -translate-x-1/2 z-20" style="bottom:56px; max-width:min(440px, calc(100vw - 24px));">
+    <button id="btn-critter-interact" type="button" class="pointer-events-auto cursor-pointer whitespace-nowrap">
+      <kbd class="t-kbd t-kbd-gold">T</kbd><span>Pet Companion</span>
     </button>
   </div>
 
-  <!-- Bottom Controls Hint (Desktop) -->
+  <!-- Bottom Controls Hint (Desktop Genshin Keycap Ribbon) -->
   <div id="controls-hint" class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20">
-    <div id="controls-hint-text" class="glass-pill rounded-full px-4 py-1.5 text-[11px] text-slate-200 flex items-center gap-3 whitespace-nowrap">
-      <span><b class="text-amber-300">WASD</b> Move</span>
-      <span><b class="text-amber-300">Space</b> 2x Jump</span>
-      <span><b class="text-pink-300">Tab</b> Swap</span>
-      <span><b class="text-sky-300">F</b> Dash/Anchor</span>
-      <span><b class="text-emerald-300">G</b> Rescue</span>
-      <span><b class="text-rose-300">T</b> Pet Animal</span>
-      <span><b class="text-amber-300">R</b> Restart</span>
+    <div id="controls-hint-text" class="rounded-full flex items-center whitespace-nowrap">
+      <span><kbd class="t-kbd">WASD</kbd> Move</span>
+      <span><kbd class="t-kbd">Space</kbd> 2x Jump</span>
+      <span><kbd class="t-kbd">Tab</kbd> Swap</span>
+      <span><kbd class="t-kbd">F</kbd> Skill</span>
+      <span><kbd class="t-kbd">G</kbd> Rescue</span>
+      <span><kbd class="t-kbd">H</kbd> Wave</span>
+      <span><kbd class="t-kbd">P</kbd> Ping</span>
+      <span><kbd class="t-kbd">T</kbd> Interact</span>
+      <span><kbd class="t-kbd">Q/E</kbd> Cam</span>
+      <span><kbd class="t-kbd">V</kbd> Peek</span>
     </div>
   </div>
 
-  <!-- Mobile Touch Controls -->
+  <!-- Mobile Touch Controls (Non-squashed 88x88 Genshin Radial Joystick + Obsidian-Gold Action Cluster) -->
   <div class="touch-zone absolute bottom-5 left-5 right-5 z-20 items-end justify-between pointer-events-none">
-    <div id="joy-base" class="pointer-events-auto relative w-28 h-28 rounded-full bg-slate-900/55 border-2 border-white/25 flex items-center justify-center" style="touch-action:none;">
-      <div id="joy-knob" class="w-11 h-11 rounded-full bg-white/85 shadow-md"></div>
+    <div id="joy-base" class="pointer-events-auto relative rounded-full flex items-center justify-center" style="touch-action:none;">
+      <div id="joy-knob" class="rounded-full"></div>
     </div>
-    <div class="pointer-events-auto flex items-center gap-2">
-      <button id="touch-swap" class="touch-btn" style="background:rgba(251,113,133,0.82);width:52px;height:52px;font-size:11px;">SWAP</button>
-      <button id="touch-action" class="touch-btn" style="background:rgba(56,189,248,0.82);color:#082f49;width:54px;height:54px;font-size:11px;">ACT</button>
-      <button id="touch-rescue" class="touch-btn" style="background:rgba(52,211,153,0.82);color:#022c22;width:54px;height:54px;font-size:11px;">PULL</button>
-      <button id="touch-dash" class="touch-btn" style="width:52px;height:52px;font-size:11px;">RUN</button>
-      <button id="touch-jump" class="touch-btn" style="width:66px;height:66px;background:rgba(245,158,11,0.88);color:#111827;">JUMP</button>
+    <div class="pointer-events-auto touch-cluster">
+      <div class="touch-row">
+        <button id="touch-swap" class="touch-btn touch-btn-swap" type="button">SWAP</button>
+        <button id="touch-action" class="touch-btn touch-btn-act" type="button">ACT</button>
+        <button id="touch-rescue" class="touch-btn touch-btn-pull" type="button">PULL</button>
+      </div>
+      <div class="touch-row">
+        <button id="touch-dash" class="touch-btn touch-btn-run" type="button">RUN</button>
+        <button id="touch-jump" class="touch-btn touch-btn-jump" type="button">JUMP</button>
+      </div>
     </div>
   </div>
 </div>

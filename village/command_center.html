@@ -1,0 +1,2544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skybound Village — Interactive Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>window.__CHIBI_EMBED_HOST__ = true;</script>
+  <!-- __EMBEDDED_GAME_STYLE__ -->
+<style>
+  :root {
+    --background: #0b1120;
+    --content: #0f172a;
+    --card: #111827;
+    --sidebar: #0f172a;
+    --border: #334155;
+    --card-border: #334155;
+    --foreground: #f1f5f9;
+    --muted-foreground: #94a3b8;
+    --placeholder: #64748b;
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+    --secondary: #1e293b;
+    --secondary-foreground: #f1f5f9;
+    --accent: #38bdf8;
+    --link: #60a5fa;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --error: #ef4444;
+    --chart-1: #3b82f6;
+    --chart-2: #8b5cf6;
+    --chart-3: #10b981;
+    --chart-4: #f59e0b;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --background: #f8fafc;
+      --content: #ffffff;
+      --card: #ffffff;
+      --sidebar: #f1f5f9;
+      --border: #cbd5e1;
+      --card-border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --placeholder: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --accent: #0284c7;
+      --link: #2563eb;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #7c3aed;
+      --chart-3: #059669;
+      --chart-4: #d97706;
+    }
+  }
+  body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+</style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4 min-w-0">
+
+    <!-- Top Command Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[var(--foreground)] m-0">Skybound Village Command Center</h1>
+          <span class="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--primary)]">Wave 3 Genshin AAA · chibi-skybound</span>
+          <span id="hdr-loop-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--success)]">
+            <span id="hdr-loop-dot" class="inline-block w-2 h-2 rounded-full bg-[var(--success)]"></span>
+            Autonomous Loop: RUNNING
+          </span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1 mb-0">
+          15 villagers · 4 autonomous pods · Real deliverables only · Auto-kill threshold at <span class="font-mono font-semibold text-[var(--error)]">-3 votes</span>
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-cloud-sync" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--background)] border border-[var(--success)] text-[var(--success)] cursor-pointer hover:opacity-90" title="Configure automatic Home PC -> Antigravity Agent sync via GitHub Issues">
+          Cloud Auto-Sync
+        </button>
+        <button id="btn-loop-toggle" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer hover:opacity-90">
+          Pause Loop
+        </button>
+        <button id="btn-step-tick" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer hover:opacity-90">
+          Step Handoff
+        </button>
+        <button id="btn-speed" type="button" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer hover:opacity-90">
+          Speed: 1x
+        </button>
+        <button id="btn-reset-state" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer hover:text-[var(--foreground)]">
+          Reset Baseline
+        </button>
+      </div>
+    </header>
+
+    <!-- Live KPI Strip -->
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-2.5 text-xs">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="text-[var(--muted-foreground)]">Active Projects</div>
+        <div id="kpi-active" class="text-xl font-bold font-mono text-[var(--success)] mt-0.5">9</div>
+        <div id="kpi-active-sub" class="text-[var(--muted-foreground)]">7 GO · 2 Conditional</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="text-[var(--muted-foreground)]">Killed Projects</div>
+        <div id="kpi-killed" class="text-xl font-bold font-mono text-[var(--error)] mt-0.5">6</div>
+        <div class="text-[var(--muted-foreground)]">1,482h bloat cut</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="text-[var(--muted-foreground)]">Co-op Benchmark</div>
+        <div class="text-xl font-bold font-mono text-[var(--primary)] mt-0.5">6.2 <span class="text-xs font-normal text-[var(--success)]">(+2.3)</span></div>
+        <div class="text-[var(--muted-foreground)]">UI 7.9 · GFX 7.6 · Target 7.7</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="text-[var(--muted-foreground)]">QA Gates (Wave 3)</div>
+        <div class="text-xl font-bold font-mono text-[var(--success)] mt-0.5">5/5 P0 <span class="text-xs font-normal text-[var(--muted-foreground)]">(6/7)</span></div>
+        <div class="text-[var(--muted-foreground)]">9/9 --strict · 0px² overlap</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 col-span-2 md:col-span-1">
+        <div class="text-[var(--muted-foreground)]">Autonomous Ticks</div>
+        <div id="kpi-ticks" class="text-xl font-bold font-mono text-[var(--foreground)] mt-0.5">1</div>
+        <div id="kpi-directives" class="text-[var(--muted-foreground)]">2 Mayor directives</div>
+      </div>
+    </section>
+
+    <!-- Primary Navigation Tabs -->
+    <nav class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 border-b border-[var(--border)] text-xs">
+      <button data-tab="overview" class="tab-btn px-3 py-2 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+        1. Village Map &amp; Mayor Chat
+      </button>
+      <button data-tab="projects" class="tab-btn px-3 py-2 rounded-lg font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+        2. Active vs. Killed Board
+      </button>
+      <button data-tab="qa" class="tab-btn px-3 py-2 rounded-lg font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+        3. QA Tickets &amp; Benchmarks
+      </button>
+      <button data-tab="pnl" class="tab-btn px-3 py-2 rounded-lg font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+        4. Audited P&amp;L &amp; Roster
+      </button>
+      <button data-tab="game" class="tab-btn px-3 py-2 rounded-lg font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--success)] cursor-pointer">
+        5. Play Latest Build
+      </button>
+    </nav>
+
+    <!-- TAB 1: LIVE VILLAGE MAP + MAYOR CHAT & AUTONOMOUS LOOP -->
+    <section id="tab-overview" class="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
+      <!-- Live Animated Village Map (7 cols) -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold m-0 text-[var(--foreground)]">Live Animated Village Map</h2>
+            <p class="text-xs text-[var(--muted-foreground)] m-0">Click any workshop to inspect villagers, files, and active tickets</p>
+          </div>
+          <span id="map-handoff-pill" class="px-2.5 py-1 rounded-full text-xs font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+            Active: Vex → Kael
+          </span>
+        </div>
+
+        <div class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] overflow-hidden">
+          <canvas id="full-village-canvas" class="block w-full cursor-pointer" style="height: 390px;"></canvas>
+        </div>
+
+        <!-- Selected Workshop Inspector -->
+        <div id="workshop-inspector" class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-2 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Mayor Chat & Autonomous Feed (5 cols) -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-col gap-3 min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold m-0 text-[var(--foreground)]">Mayor Chat &amp; Real Directive Bridge</h2>
+            <p class="text-xs text-[var(--muted-foreground)] m-0">Executes live game patches, Board governance &amp; VM QA; queues code tasks for AI pods</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <span id="mayor-bridge-pill" class="px-2 py-0.5 rounded font-mono text-xs bg-[var(--background)] border border-[var(--primary)] text-[var(--primary)]">
+              In-Tab Live + Copy Bridge
+            </span>
+            <span id="queue-badge" class="px-2 py-0.5 rounded font-mono text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--warning)]">
+              0 AI orders
+            </span>
+          </div>
+        </div>
+
+        <!-- Quick Executable & Queued Directive Chips -->
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button class="quick-dir px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--success)] hover:border-[var(--success)] cursor-pointer" data-pod="pod2_qa" data-text="Run static integrity QA gate">
+            Run Static QA Gate
+          </button>
+          <button class="quick-dir px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--primary)] hover:border-[var(--primary)] cursor-pointer" data-pod="pod1_builders" data-text="Switch to 3-point lit shader">
+            3-Pt Lit Live
+          </button>
+          <button class="quick-dir px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--warning)] hover:border-[var(--warning)] cursor-pointer" data-pod="pod1_builders" data-text="Trigger Harmonic Surge boost">
+            Surge Boost Live
+          </button>
+          <button class="quick-dir px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-pod="pod3_scouts" data-text="Build Sprint 02 70/30 tethered chapter restructure slice">
+            Queue 70/30 Slice
+          </button>
+        </div>
+
+        <!-- Chat & Autonomous Event Stream -->
+        <div id="chat-log" class="flex-1 min-h-[250px] max-h-[360px] overflow-y-auto space-y-2 pr-1 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Mayor Input Form -->
+        <form id="mayor-form" class="space-y-2 pt-2 border-t border-[var(--border)]">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <label for="target-pod" class="text-xs text-[var(--muted-foreground)] font-medium">Direct to:</label>
+              <select id="target-pod" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs font-medium">
+                <option value="all">@all — Entire Village</option>
+                <option value="pod1_builders">@builders — Pod 1 Forge &amp; Frame</option>
+                <option value="pod2_qa">@qa — Pod 2 Iron Gate QA</option>
+                <option value="pod3_scouts">@scouts — Pod 3 Compass Guild</option>
+                <option value="pod4_command">@command — Lantern Keep</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-send-gh-issue" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--success)] bg-[var(--background)] text-[var(--success)] cursor-pointer hover:opacity-90" title="Send queued Mayor directives &amp; card interactions straight to GitHub Issues for autonomous agent pickup">
+                Send to Agent
+              </button>
+              <button id="btn-copy-ai-orders" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer hover:border-[var(--primary)]" title="Copy queued AI coding directives &amp; Board changes to paste directly into Antigravity chat">
+                Copy AI Orders
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="mayor-input" type="text" placeholder='Try "switch to 3-point lit", "kill PROJ-008", "run static QA", "story: ...", or any Sprint 02 order...' class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-xs focus:outline-none focus:border-[var(--primary)]" />
+            <button type="submit" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer hover:opacity-90 shrink-0">
+              Send
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: ACTIVE VS KILLED PROJECTS BOARD -->
+    <section id="tab-projects" class="hidden space-y-3 min-w-0">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-filter="ALL" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">All (<span id="cnt-all">15</span>)</button>
+          <button data-filter="ACTIVE" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--success)] cursor-pointer">Active (<span id="cnt-active">9</span>)</button>
+          <button data-filter="GO" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">GO (<span id="cnt-go">7</span>)</button>
+          <button data-filter="CONDITIONAL" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--warning)] cursor-pointer">Conditional (<span id="cnt-cond">2</span>)</button>
+          <button data-filter="KILLED" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--error)] cursor-pointer">Killed (<span id="cnt-killed">6</span>)</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="proj-search" type="search" placeholder="Filter projects, files, metrics..." class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs w-48 sm:w-56" />
+          <button id="btn-export-ledger" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium cursor-pointer hover:opacity-90">
+            Copy Ledger JSON
+          </button>
+        </div>
+      </div>
+
+      <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- TAB 3: QA TICKETS & 2P CO-OP BENCHMARKS -->
+    <section id="tab-qa" class="hidden space-y-4 min-w-0">
+      <!-- Benchmark Pillar Comparison -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold m-0">2-Player Co-op Benchmark Pillars (Nora · 48 Verified Citations)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] m-0">Chibi Skybound Wave 3 Genshin AAA (6.2/10, up +2.3 from 3.9 — UI/UX 7.9 beats target!) vs Top-9 Avg (8.1) &amp; Target (7.7)</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full font-mono text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--success)]">Wave 3 Lift: +2.3 · UI Target Cleared!</span>
+        </div>
+        <div id="benchmark-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+      </div>
+
+      <!-- QA Gate Matrix + Bug Tickets -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold m-0">Iron Gate QA — Binary Gates &amp; Prioritized Bug Backlog</h2>
+            <p class="text-xs text-[var(--muted-foreground)] m-0">Verified via live headless Chromium Playwright (tests/qa_sprint01.py) + static_integrity.mjs --strict (9/9 PASS)</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full font-mono text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--success)]">Wave 3 Certified: 5/5 P0 PASS (6/7 Auto)</span>
+        </div>
+        <div id="qa-tickets-list" class="space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AUDITED P&L MODEL & 15-VILLAGER ROSTER -->
+    <section id="tab-pnl" class="hidden space-y-4 min-w-0">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold m-0">Audited Real-World Distribution P&amp;L (Owen · pnl_distribution_model.csv)</h2>
+          <p class="text-xs text-[var(--muted-foreground)] m-0">Real platform fees: Steam 30% + VAT/refunds (~58% net), itch.io 10% + Stripe 2.9%+$0.30, CrazyGames/Poki 50% rev-share, Mobile 15% + 2026 CPI</p>
+        </div>
+        <div class="w-full overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3">Channel</th>
+                <th class="py-2 pr-3">Base Volume</th>
+                <th class="py-2 pr-3">Gross</th>
+                <th class="py-2 pr-3">Platform Fee</th>
+                <th class="py-2 pr-3">Base Net</th>
+                <th class="py-2 pr-3">Net / Hr</th>
+                <th class="py-2">Verdict</th>
+              </tr>
+            </thead>
+            <tbody id="pnl-tbody" class="divide-y border-[var(--border)] font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h2 class="text-sm font-bold m-0">Skybound Village Roster (15 Autonomous Villagers across 4 Pods)</h2>
+        <div id="roster-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: PLAY LATEST GAME BUILD -->
+    <section id="tab-game" class="hidden space-y-3 min-w-0">
+      <!-- Build Toolbar -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="inline-flex items-center gap-1.5 font-bold text-sm text-[var(--foreground)]">
+            <span id="game-live-dot" class="inline-block w-2 h-2 rounded-full bg-[var(--success)]"></span>
+            Chibi Skybound Co-op — Live Build
+          </span>
+          <span id="live-sse-pill" class="px-2 py-0.5 rounded-full font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">Sync: Connecting...</span>
+          <span id="game-build-ts" class="font-mono text-[var(--muted-foreground)]">Build v1 · 5/5 P0 PASS</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-auto-apply" type="button" class="px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--success)] text-white cursor-pointer hover:opacity-90" title="Auto-apply real-time code edits while preserving your exact 3D position, stars &amp; hearts">
+            Auto-Apply: ON (Keep Run)
+          </button>
+          <button data-gview="live" class="gview-btn px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Live Build</button>
+          <button data-gview="diff" class="gview-btn px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Wave 1 vs 3 Diff</button>
+          <span class="text-[var(--border)]">|</span>
+          <button data-vp="desktop" class="vp-btn px-2 py-1.5 rounded-lg font-mono font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Desktop</button>
+          <button data-vp="mobile" class="vp-btn px-2 py-1.5 rounded-lg font-mono font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Mobile 390px</button>
+          <button id="btn-reload-game" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-semibold cursor-pointer hover:opacity-90">
+            Hot-Swap Now
+          </button>
+          <button id="btn-fullscreen-game" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-semibold cursor-pointer hover:opacity-90">
+            Fullscreen
+          </button>
+        </div>
+      </div>
+
+      <!-- Non-Blocking Live Update Banner (appears when a pod edits game.js / index.html) -->
+      <div id="live-update-banner" class="hidden bg-[var(--card)] border border-[var(--primary)] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded font-mono font-bold bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0">LIVE UPDATE</span>
+          <span id="live-update-msg" class="text-[var(--foreground)] font-medium truncate">Pod 1 shipped a new build!</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-apply-live-update" type="button" class="px-3 py-1 rounded-lg bg-[var(--success)] text-white font-semibold cursor-pointer hover:opacity-90">
+            Apply &amp; Keep Position
+          </button>
+          <button id="btn-dismiss-live-update" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">
+            Later
+          </button>
+        </div>
+      </div>
+
+      <!-- Sub-View A: Live Playable WebGL2 Build (works BOTH natively in standalone artifact & via Live SSE Preview) -->
+      <div id="game-sub-live" class="space-y-3">
+        <div id="game-stage-live" class="grid grid-cols-1 lg:grid-cols-12 gap-3 min-w-0">
+          <div class="lg:col-span-9 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col items-center gap-2 min-w-0">
+            <div id="game-iframe-shell" class="w-full rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--background)] transition-all relative" style="height: 600px;">
+              <div id="game-inline-mount" class="w-full h-full hidden"><!-- __EMBEDDED_GAME_HTML__ --></div>
+              <iframe id="game-live-iframe" title="Chibi Skybound Co-op — Latest Wave 3 Genshin AAA Build" class="w-full h-full border-0 hidden" allow="fullscreen; gamepad *; autoplay"></iframe>
+            </div>
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] px-1">
+              <span>Click inside the 3D stage to play with keyboard/gamepad · <b class="text-[var(--foreground)]">0-reload live patches</b> apply instantly at 60 FPS!</span>
+              <span id="game-iframe-url" class="font-mono text-[var(--foreground)]">Embedded WebGL2 Build</span>
+            </div>
+          </div>
+
+          <!-- Real-Time Pod Update Stream & Zero-Reload Hot-Patch Console -->
+          <div class="lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col gap-2.5 text-xs min-w-0">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-bold text-[var(--foreground)]">Real-Time Update Feed</span>
+              <span id="live-feed-count" class="font-mono text-[var(--muted-foreground)]">0 events</span>
+            </div>
+
+            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+              <div class="font-semibold text-[var(--foreground)]">Zero-Reload Live Patches</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-hp="lit" class="hp-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium cursor-pointer hover:border-[var(--primary)]">✦ Cel Lit</button>
+                <button data-hp="unlit" class="hp-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium cursor-pointer hover:border-[var(--primary)]">Unlit Ink</button>
+                <button data-hp="surge" class="hp-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--warning)] font-medium cursor-pointer hover:border-[var(--warning)]">Surge Boost</button>
+                <button data-hp="split" class="hp-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--success)] font-medium cursor-pointer hover:border-[var(--success)]">Toggle 2P</button>
+              </div>
+            </div>
+
+            <div id="live-update-log" class="flex-1 min-h-[220px] max-h-[430px] overflow-y-auto space-y-1.5 pr-0.5">
+              <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">
+                Wave 3 Genshin AAA WebGL2 build mounted in Tab 5 — test <span class="font-mono text-[var(--foreground)]">✦ Cel Lit</span>, <span class="font-mono text-[var(--foreground)]">Unlit Ink</span>, <span class="font-mono text-[var(--foreground)]">Surge Boost</span>, or <span class="font-mono text-[var(--foreground)]">Toggle 2P</span> live at 60 FPS!
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wave 3 Controls & Shipped Build Summary -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+            <h3 class="text-sm font-bold m-0 text-[var(--foreground)]">Controls (Keyboard · 2P Local · Dual Gamepad · Touch)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[var(--muted-foreground)]">
+              <div><b class="font-mono text-[var(--foreground)]">WASD / L-Stick</b> · Move</div>
+              <div><b class="font-mono text-[var(--foreground)]">Space / A</b> · Double Jump</div>
+              <div><b class="font-mono text-[var(--foreground)]">Q / E / R-Stick</b> · Pure Camera Orbit</div>
+              <div><b class="font-mono text-[var(--foreground)]">F / X / RT</b> · Dash (Hana) / Anchor (Ren)</div>
+              <div><b class="font-mono text-[var(--foreground)]">G / Y / LB</b> · Tether Rescue / Tug</div>
+              <div><b class="font-mono text-[var(--foreground)]">H / . (2P Ren)</b> · Wave / High-Five</div>
+              <div><b class="font-mono text-[var(--foreground)]">P / 1-4 / RB</b> · 3D Ping + SYNC 3-2-1</div>
+              <div><b class="font-mono text-[var(--foreground)]">L / Menu</b> · Toggle ✦ Cel Lit / Unlit</div>
+              <div><b class="font-mono text-[var(--foreground)]">T / , (2P Ren)</b> · Pet Animal / Interact</div>
+              <div><b class="font-mono text-[var(--foreground)]">Tab / C · Hold V</b> · Swap / PiP Peek</div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+            <h3 class="text-sm font-bold m-0 text-[var(--foreground)]">What's New in Wave 3 — Genshin AAA Overhaul (Verified Live)</h3>
+            <ul class="m-0 pl-4 space-y-1 text-[var(--muted-foreground)]">
+              <li><b class="text-[var(--foreground)]">AAA Teyvat UI/UX (7.9/10 — Target Cleared!):</b> Clear sunlit Title Screen, obsidian-champagne-gold Expedition Card, 2×2 elemental chapters, 1-row 452px drawer, 60px compact mobile top bar, exact <span class="font-mono">88×88</span> gold joystick &amp; <span class="font-mono">0 px²</span> overlaps.</li>
+              <li><b class="text-[var(--foreground)]">Genshin Cel-Lit Models:</b> Default <span class="font-mono">✦ Cel Lit</span> shader (exact <span class="font-mono">Unlit</span> preserved on <span class="font-mono">L</span>), warm SSS terminator blush, silky chestnut-gold hair angel-ring, warm espresso-plum ink outlines.</li>
+              <li><b class="text-[var(--foreground)]">Open-Sky Teyvat Vistas:</b> Replaced tall canyon walls with terraced Mondstadt meadows, Sumeru sandstone dunes, Early-Z billowing cumulus clouds, sunbeams, backlit pastel sakura &amp; glowing petals/motes (<span class="font-mono">NaN</span> bug fixed).</li>
+              <li><b class="text-[var(--foreground)]">Perf &amp; Co-op Stack:</b> FOV frustum culling (<span class="font-mono">-41%</span> desktop / <span class="font-mono">-50%</span> 2P / <span class="font-mono">-57%</span> mobile tris vs Wave 1), Hana &amp; Ren story beats, 3D Ping + SYNC 3-2-1, Dual Gamepad &amp; Harmony <span class="font-mono">S+</span> rank.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-View B: Wave 1 vs Wave 3 Visual Diff -->
+      <div id="game-sub-diff" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold m-0 text-[var(--foreground)]">Verified Playwright Screenshots — Wave 1 Baseline vs. Wave 3 Genshin AAA</h3>
+            <p class="text-[var(--muted-foreground)] m-0">Captured directly from headless Chromium WebGL2 by Pod 2 (Iron Gate)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-shot="desktop_gameplay.png" class="shot-btn px-2.5 py-1 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Desktop</button>
+            <button data-shot="2p_split.png" class="shot-btn px-2.5 py-1 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">2P Split</button>
+            <button data-shot="mobile_gameplay.png" class="shot-btn px-2.5 py-1 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Mobile 390px</button>
+            <button data-shot="desktop_title.png" class="shot-btn px-2.5 py-1 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Title Screen</button>
+          </div>
+        </div>
+
+        <div id="diff-images-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="rounded-lg border border-[var(--error)] bg-[var(--background)] p-2 space-y-1.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="font-bold text-[var(--error)]">BEFORE — Wave 1 Baseline (2/8 PASS)</span>
+              <span id="diff-caption-before" class="font-mono text-[var(--muted-foreground)]">Hot-pink strobe · canyon walls · 16,506 px² clash</span>
+            </div>
+            <img id="diff-img-before" alt="Wave 1 Baseline Screenshot" class="w-full rounded border border-[var(--border)] object-contain max-h-[440px]" />
+          </div>
+          <div class="rounded-lg border border-[var(--success)] bg-[var(--background)] p-2 space-y-1.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="font-bold text-[var(--success)]">AFTER — Wave 3 Genshin AAA (5/5 P0 PASS)</span>
+              <span id="diff-caption-after" class="font-mono text-[var(--muted-foreground)]">Genshin cel-lit · open cerulean sky · Teyvat HUD · 0 overlap</span>
+            </div>
+            <img id="diff-img-after" alt="Wave 3 Genshin AAA Screenshot" class="w-full rounded border border-[var(--border)] object-contain max-h-[440px]" />
+          </div>
+        </div>
+        <div id="diff-offline-note" class="hidden p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">
+          Full-resolution before/after screenshots load automatically when opened through the <b class="text-[var(--foreground)]">Skybound Village Command Center (Live Playable)</b> Preview card.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Kill Reason Modal -->
+  <div id="kill-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.55);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl max-w-md w-full p-4 space-y-3 text-xs shadow-xl">
+      <h3 class="text-sm font-bold m-0 text-[var(--error)]">Kill Project — Explicit Reason Required</h3>
+      <p id="kill-modal-name" class="text-[var(--muted-foreground)] m-0"></p>
+      <textarea id="kill-reason-input" rows="3" placeholder="Enter data-backed kill reason (e.g., negative ROI, scope bloat, fails benchmark)..." class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="btn-kill-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Cancel</button>
+        <button id="btn-kill-confirm" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--error)] text-white font-semibold cursor-pointer">Confirm Kill</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Home PC Cloud Auto-Sync Modal (GitHub Issues Bridge) -->
+  <div id="cloud-sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.55);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl max-w-md w-full p-4 space-y-3 text-xs shadow-xl">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold m-0 text-[var(--success)]">Home PC Auto-Sync → Antigravity Agents</h3>
+        <span id="cloud-sync-status" class="px-2 py-0.5 rounded font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">1-Click Mode</span>
+      </div>
+      <p class="text-[var(--muted-foreground)] m-0 leading-relaxed">
+        When opened from your Home PC via <b class="text-[var(--foreground)]">GitHub Pages</b>, every Mayor Chat directive and Project Card interaction (<b class="text-[var(--foreground)]">Upvote / Downvote / Kill / Revive</b>) syncs to <span class="font-mono text-[var(--foreground)]">sbang002/chibi-skybound</span> GitHub Issues. The VM daemon (<span class="font-mono">serve_preview.py</span>) polls every 25s to update <span class="font-mono">ledger.json</span>, run live patches/QA &amp; stage coding orders for Antigravity pods (which also wake automatically once <span class="font-mono">/schedule</span> offline OAuth is enabled).
+      </p>
+      <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+        <label for="gh-pat-input" class="font-semibold text-[var(--foreground)] block">Optional: Fine-Grained GitHub Token (Zero-Click Auto-Send)</label>
+        <p class="text-[var(--muted-foreground)] m-0">Scope ONLY to <span class="font-mono">sbang002/chibi-skybound</span> → <b class="text-[var(--foreground)]">Issues: Read &amp; Write</b>. Stored exclusively in your local browser <span class="font-mono">localStorage</span> — never committed.</p>
+        <input id="gh-pat-input" type="password" placeholder="github_pat_... (leave blank for 1-click GitHub Issue popups)" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-mono text-xs" />
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="text-[var(--link)] underline">Create scoped GitHub token ↗</a>
+          <span id="cloud-sync-msg" class="font-mono text-[var(--success)]"></span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-cloud-clear" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--error)] cursor-pointer">Disconnect Token</button>
+        <div class="flex items-center gap-2">
+          <button id="btn-cloud-close" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Close</button>
+          <button id="btn-cloud-save" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--success)] text-white font-semibold cursor-pointer">Save &amp; Enable</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const STORAGE_KEY = "skybound_village_command_v3";
+    const AUTO_KILL_THRESHOLD = -3;
+
+    const PODS = [
+      {
+        id: "pod1_builders",
+        name: "Forge & Frame",
+        role: "Core Builders (3)",
+        workshop: "Engine Forge",
+        rx: 0.18, ry: 0.24,
+        colorVar: "--chart-1",
+        ownership: "Own building, shipping, and improving chibi-skybound (game.js, index.html, shaders, audio, Unity parity).",
+        deliverables: ["tests/static_integrity.mjs", "aaa_ui_ux_spec.md", "Genshin Cel-Lit + Open-Sky", "AAA Teyvat UI/UX"],
+        villagers: [
+          { name: "Kael",  title: "Lead Engine & Gameplay", trait: "Shipped Genshin cel-lit shaders, open-sky vistas & FOV culling (-41% to -57% tris).", ox: -34, oy: 20 },
+          { name: "Mina",  title: "UI/UX & Feel Architect", trait: "Built AAA Teyvat UI/UX (7.9/10 — beats 7.8 target!) with 0 px² overlaps.", ox: 0, oy: 24 },
+          { name: "Sora",  title: "Audio, VFX & Unity Parity", trait: "Silky hair sheen, backlit pastel sakura crowns, Early-Z clouds & glowing motes.", ox: 34, oy: 20 },
+        ]
+      },
+      {
+        id: "pod2_qa",
+        name: "Iron Gate",
+        role: "QA & Skeptics (3)",
+        workshop: "QA Gauntlet",
+        rx: 0.82, ry: 0.24,
+        colorVar: "--error",
+        ownership: "Playwright live stress-testing, P0/P1/P2 bug tickets, binary PASS/FAIL QA gates, anti-hype & 9-game co-op benchmarks.",
+        deliverables: ["tests/qa_sprint01.py", "qa_wave3_genshin_verification.md", "bug_tickets.json (20 bugs)", "coop_benchmark_report.md (48 cites)"],
+        villagers: [
+          { name: "Vex",  title: "Ruthless QA Lead", trait: "Certified Wave 3: 5/5 P0 PASS, 9/9 --strict, 0 console errors & 0 px² HUD overlap.", ox: -34, oy: 20 },
+          { name: "Nora", title: "2P Co-op Benchmark Analyst", trait: "Scored Wave 3 lift 3.9->6.2/10 (UI/UX 7.9 clears S1–S3 target bar!).", ox: 0, oy: 24 },
+          { name: "Bram", title: "Architecture & Anti-Hype", trait: "Cut desktop/2P/mobile tris -41%/-50%/-57% via FOV culling & Early-Z sky.", ox: 34, oy: 20 },
+        ]
+      },
+      {
+        id: "pod3_scouts",
+        name: "Compass Guild",
+        role: "Opportunity Scouts (6)",
+        workshop: "Scout Observatory",
+        rx: 0.18, ry: 0.77,
+        colorVar: "--chart-3",
+        ownership: "Prototype high-ROI game upgrades (Genshin Visuals, Story, Synergy, 3D Ping/Gamepad, Splits) + audited platform-fee P&L math.",
+        deliverables: ["genshin_visual_spec.md (847 LOC)", "story_beats_module.js", "synergy_setpiece_module.js", "coop_ping_gamepad_module.js", "pnl_distribution_model.csv"],
+        villagers: [
+          { name: "Tala",  title: "Narrative & Lore Scout", trait: "Named duo Hana & Ren + 16 Memory Lanterns (8/8 tests PASS).", ox: -44, oy: 16 },
+          { name: "Rory",  title: "Depth & Set-Piece Scout", trait: "1x–3x Harmony Synergy Meter + Sector-6 Storm Seal.", ox: -22, oy: 26 },
+          { name: "Lina",  title: "Visuals & Shaders Scout", trait: "Authored 847-line Genshin GLSL spec & fixed NaN ambient-mote bug.", ox: 0, oy: 16 },
+          { name: "Devon", title: "Co-op Comms & Input", trait: "0.004ms/frame Dual Gamepad API + 3D Ping & 3-2-1 Sync.", ox: 22, oy: 26 },
+          { name: "Priya", title: "Replay & Mastery Scout", trait: "Sector split deltas, Cozy/Arcade PB isolation & Postcards.", ox: 44, oy: 16 },
+          { name: "Owen",  title: "Distribution & P&L Math", trait: "Audited Steam/itch/CrazyGames/Mobile P&L; killed Mobile IAP.", ox: 0, oy: 31 },
+        ]
+      },
+      {
+        id: "pod4_command",
+        name: "Lantern Keep",
+        role: "Command (3)",
+        workshop: "Command Hall",
+        rx: 0.82, ry: 0.77,
+        colorVar: "--warning",
+        ownership: "Coordinate Sprint priorities, enforce GO/CONDITIONAL/KILL ledger with hard numbers, sync Home PC Mayor directives & card votes.",
+        deliverables: ["roster.json", "CHARTER.md", "ledger.json", "serve_preview.py (GitHub Sync)"],
+        villagers: [
+          { name: "Ada",   title: "Chief Coordinator", trait: "Orchestrated Wave 3 DIR-L001/L002 Specs -> Parallel Build -> Iron Gate QA.", ox: -34, oy: 20 },
+          { name: "Cyrus", title: "Ledger & Kill-Switch Officer", trait: "Enforces -3 auto-kill rule & syncs Board card votes to village/ledger.json.", ox: 0, oy: 24 },
+          { name: "Juno",  title: "Mayor Liaison & Telemetry", trait: "Bridges Home PC GitHub Pages Mayor Chat & Card interactions onto the VM.", ox: 34, oy: 20 },
+        ]
+      }
+    ];
+
+    const BASELINE_PROJECTS = [
+      {
+        id: "PROJ-009", name: "AAA Genshin Impact Graphics, Open-Sky Vistas & Teyvat UI/UX (DIR-L001/L002)",
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod1_builders", effort: "18h", votes: 8,
+        numbers: "CERTIFIED Wave 3: 5/5 P0 Playwright PASS (9/9 --strict); UI/UX 6.8->7.9 (beats 7.8 target!), Graphics 5.8->7.6, Environment 5.2->6.8. Cel-lit default (Unlit preserved on L), silky hair sheen, pastel sakura, Early-Z cumulus sky, NaN mote fix & FOV culling (-41% to -57% tris).",
+        lift: "UI/UX -> 7.9 (Target Cleared); Graphics -> 7.6; Environment -> 6.8",
+        files: "index.html · game.js · genshin_visual_spec.md · aaa_ui_ux_spec.md", killReason: null
+      },
+      {
+        id: "PROJ-001", name: "P0/P1 QA Gate & Bug Sweep (HUD, KeyE/Enter, Netcode, Softlock)",
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod1_builders", effort: "14h", votes: 5,
+        numbers: "Fixes 6 P0 + 10 P1 tickets: 21,528 px² mobile HUD overlap, 16,506 px² desktop drawer overlap, KeyE jump-orbit clash, Enter 2P focus trap, Online crate rubber-banding, Sector 12 softlock, hot-pink spawn flash & 15/f DOM thrash.",
+        lift: "QA Gates 2/8 -> 8/8 PASS; UI/UX +2.0; Netcode +1.8",
+        files: "index.html · game.js · tests/qa_sprint01.py", killReason: null
+      },
+      {
+        id: "PROJ-002", name: "Red-String Story Arc, Named Duo (Hana & Ren) & Reactive Banter",
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod3_scouts", effort: "14h", votes: 4,
+        numbers: "15.3 KB gzip, 0 gameplay blocking; +18%–24% Ch1 completion lift, ROI 1.50; 8/8 Node self-tests PASS. Directly fixes #1 benchmark deficit (Story 1.5/10 vs 6.6/10 avg).",
+        lift: "Story_Narrative 1.5 -> 6.5+ (+5.0)",
+        files: "story_beats_module.js · focus_ab_story_depth.md", killReason: null
+      },
+      {
+        id: "PROJ-003", name: "3D Co-op Ping / 3-2-1 Sync Countdown & Dual HTML5 Gamepad API",
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod3_scouts", effort: "10h", votes: 5,
+        numbers: "0.00436 ms/frame zero-GC (10k-frame bench), 181B WebRTC ping packet, ~96% W3C gamepad coverage unlocking 62%–74% couch 2P audience, -35%–50% onboarding friction.",
+        lift: "Coop_Comm +2.2; UI_UX +1.8",
+        files: "coop_ping_gamepad_module.js · focus_cd_visuals_coop.md", killReason: null
+      },
+      {
+        id: "PROJ-004", name: "Stylized Biome Atmosphere Shaders, Desert Fix & Zero-GC Particles",
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod3_scouts", effort: "8h", votes: 3,
+        numbers: "0.0358 ms/frame ambient (0.0739 ms @ 512 particles), tones down blinding Desert sand, unifies world/prop fog curve, adds animated sky clouds & cached skyLoc.",
+        lift: "Graphics +1.8; Environment +1.5",
+        files: "visual_atmosphere_spec.js · focus_cd_visuals_coop.md", killReason: null
+      },
+      {
+        id: "PROJ-005", name: "Kinetic Synergy Combo Meter (1x–3x), Sector Splits & Isolated PBs",
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod3_scouts", effort: "28h", votes: 4,
+        numbers: "ROI 1.63; +22%–30% replay intent; unlocks Cozy mastery & S+ Harmony Rank; fixes BUG-016 where Cozy overwrote Arcade S-Ranks; 13/13 Node tests PASS.",
+        lift: "Gameplay_Feel +1.2; Depth_Replayability +1.8",
+        files: "synergy_setpiece_module.js · replay_mastery_module.js", killReason: null
+      },
+      {
+        id: "PROJ-006", name: "Free Web Launch (GitHub Pages + itch.io PWYW) & CrazyGames Portal",
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod3_scouts", effort: "66h", votes: 3,
+        numbers: "3.56 MB pure WebGL load moat (vs 25–60 MB Unity rivals). itch.io Base: $985.75 net ($61.61/hr). CrazyGames Base: 1.2M plays @ $5 RPM -> $2,500 net ($50/hr; Bull $26.7k).",
+        lift: "$3.5k–$35k Base-to-Bull web funnel + wishlist engine",
+        files: "pnl_distribution_model.csv · focus_ef_replayability_pnl.md", killReason: null
+      },
+      {
+        id: "PROJ-007", name: "70/30 Tethered Chapter Restructure & Sector-6 Storm Seal Set-Piece",
+        status: "ACTIVE", verdict: "CONDITIONAL", ownerPod: "pod3_scouts", effort: "28h", votes: 2,
+        numbers: "12h Ch1 vertical slice; -25%–32% mid-chapter drop-off & +3.4 Length_Pacing lift. Gate: unlock Sprint 02 after Sprint 01 P0 QA PASS; require >=85% Solo-Swap clear & <120ms WebRTC.",
+        lift: "Length_Pacing 3.4 -> 7.8; Gameplay_Feel +2.0",
+        files: "synergy_setpiece_module.js · coop_benchmark_report.md", killReason: null
+      },
+      {
+        id: "PROJ-008", name: "Steam Paid ($12.99) Unity Friend's Pass + Metered Cloudflare TURN",
+        status: "ACTIVE", verdict: "CONDITIONAL", ownerPod: "pod3_scouts", effort: "280h", votes: 1,
+        numbers: "Steam 30% cut + VAT/refunds = 58.1% net. Base 3,500 units -> $18,935 net ($67.63/hr); Bear $822 ($2.94/hr). Gate: commit 280h ONLY after Web clears >=7.5/10 QA & >=5k–7k wishlists.",
+        lift: "Base $18.9k / Bull $103.4k commercial upside",
+        files: "pnl_distribution_model.csv · unity_parity_audit.md", killReason: null
+      },
+      {
+        id: "KILL-001", name: "Expand 360-Puzzle Codex from 30 -> 60 Solo Mechanics",
+        status: "KILLED", verdict: "KILL", ownerPod: "pod3_scouts", effort: "145h", votes: -4,
+        numbers: "145 dev hrs, +3,000 LOC bloat on 8,476-line game.js, 2x QA matrix, projected -6% to -10% completion lift. Portal 2 hits 98% Steam #1 with ~6 combinatorial tools.",
+        lift: "Negative (-6% to -10% completion)",
+        files: "coop_benchmark_report.md · focus_ab_story_depth.md",
+        killReason: "29/30 mechanics are already solo switches; adding 30 more bloats LOC (+3,000) and hurts completion (-6% to -10%) vs deepening true 2P tethered co-op."
+      },
+      {
+        id: "KILL-002", name: "Mobile App Store F2P IAP Port & Cosmetics Microtransaction Shop",
+        status: "KILLED", verdict: "KILL", ownerPod: "pod3_scouts", effort: "580h", votes: -5,
+        numbers: "580 dev hrs; 2026 CPI ($2.24 iOS / $1.12 Android) vs $0.20 indie ARPU yields -$3,934 Base Net (-$6.78/hr) and -$1,492.60 Bear Net even at 15% Small Business fee.",
+        lift: "Negative (-$3,934 Base Net)",
+        files: "pnl_distribution_model.csv · focus_ef_replayability_pnl.md",
+        killReason: "Negative unit economics (-$3,934 Base Net / -$6.78/hr on 580h) + anti-cozy PC backlash; browser WebGL & Steam Remote Play cover mobile for $0."
+      },
+      {
+        id: "KILL-003", name: "Real-Time Cascaded Shadow Maps (CSM) + SSR in Raw WebGL2",
+        status: "KILLED", verdict: "KILL", ownerPod: "pod3_scouts", effort: "42h", votes: -4,
+        numbers: "+440–650 draw calls in 2P Split & +7.8–14.6 ms GPU time, tanking Intel UHD/mobile 2P Split to 24–38 FPS and breaking WebGL1 fallback.",
+        lift: "Severe FPS drop (24–38 FPS)",
+        files: "focus_cd_visuals_coop.md",
+        killReason: "Blows GPU frame budget (+7.8–14.6 ms) when 2P split already renders 1.58M tris; PROJ-004 atmosphere shaders achieve ~85% polish at <0.4 ms."
+      },
+      {
+        id: "KILL-004", name: "Full Branching Dialogue Trees, Multiple Endings & Voiced Cutscenes",
+        status: "KILLED", verdict: "KILL", ownerPod: "pod3_scouts", effort: "185h", votes: -4,
+        numbers: "185 dev hrs, +45–80 MB audio bloat (destroying 3.56 MB instant load & CrazyGames 20 MB cap), -12% to -18% 2P flow penalty, ROI 0.02.",
+        lift: "ROI 0.02; breaks 3.56 MB web moat",
+        files: "focus_ab_story_depth.md",
+        killReason: "185h sink + 45–80 MB audio bloat breaks instant-load browser distribution and stalls 2P co-op pacing; replaced by 15 KB banter (PROJ-002)."
+      },
+      {
+        id: "KILL-005", name: "Custom Level Editor + Self-Hosted coturn VPS & Leaderboard Backend",
+        status: "KILLED", verdict: "KILL", ownerPod: "pod3_scouts", effort: "410h", votes: -3,
+        numbers: "350h Level Editor (<2% creator attach, $2.70/hr ROI, parked in GDD.md) + 60h server + $360–$720/yr fixed coturn VPS burn.",
+        lift: "$2.70/hr ROI + fixed burn",
+        files: "focus_ef_replayability_pnl.md · focus_cd_visuals_coop.md",
+        killReason: "410h dev sink + recurring VPS burn before product-market fit; replaced by $0 Keepsake Postcard codes and free multi-STUN."
+      },
+      {
+        id: "KILL-006", name: "Parallel Unity Feature-Chasing During Sprint 01–02 Core Iteration",
+        status: "KILLED", verdict: "KILL", ownerPod: "pod1_builders", effort: "120h", votes: -3,
+        numbers: "ChibiSkyboundUnity has 4 P0 blockers (TrapFloor collider softlock, stripped shaders, sync File.Read WebGL crash, AudioClip.Create leak) & only 2/30 mechanics.",
+        lift: "-50% core velocity during redesign",
+        files: "unity_parity_audit.md · coop_benchmark_report.md",
+        killReason: "Maintaining two engines simultaneously during rapid gameplay redesign halves velocity; freeze Unity until WebGL core clears >=7.5/10 & Steam wishlist gate."
+      }
+    ];
+
+    const BENCHMARKS = [
+      { pillar: "UI / UX & Controls", cur: 7.9, bench: 8.2, target: 7.8, pri: "P0" },
+      { pillar: "Graphics", cur: 7.6, bench: 8.0, target: 7.5, pri: "P1" },
+      { pillar: "Co-op Comms & Netcode", cur: 7.1, bench: 8.4, target: 8.4, pri: "P0" },
+      { pillar: "Environment", cur: 6.8, bench: 8.4, target: 7.5, pri: "P1" },
+      { pillar: "Gameplay Feel", cur: 6.2, bench: 8.7, target: 8.2, pri: "P0" },
+      { pillar: "Story & Narrative", cur: 4.8, bench: 6.6, target: 7.2, pri: "P0" },
+      { pillar: "Depth & Replayability", cur: 4.8, bench: 8.1, target: 7.4, pri: "P1" },
+      { pillar: "Length & Pacing", cur: 3.9, bench: 8.2, target: 7.8, pri: "P0" },
+    ];
+
+    const QA_TICKETS = [
+      { id: "BUG-001", sev: "P0", cat: "ui", title: "Mobile 390×844 HUD Overlaps (31,306->0 px²), 60px Header & 88×88 Gold Joystick", status: "VERIFIED_FIXED" },
+      { id: "BUG-002", sev: "P0", cat: "controls", title: "KeyE Dual-Binding: Camera Orbit Right vs Wave Emote (Moved to H / .)", status: "VERIFIED_FIXED" },
+      { id: "BUG-003", sev: "P0", cat: "controls", title: "2P Local Enter (Ren Jump) Re-Clicking Focused HUD Menu Button", status: "VERIFIED_FIXED" },
+      { id: "BUG-004", sev: "P0", cat: "netcode", title: "Online 2P Checkpoint Resume Click MouseEvent Passing as fromRemote", status: "VERIFIED_FIXED" },
+      { id: "BUG-005", sev: "P0", cat: "netcode", title: "Online 2P Host Overwriting Guest Crates Every 40ms (Realm-Partitioned)", status: "VERIFIED_FIXED" },
+      { id: "BUG-006", sev: "P0", cat: "gameplay", title: "Arcade Mode Sector 11->12 Star-Quota Softlock (Bidirectional + Bonus Stars)", status: "VERIFIED_FIXED" },
+      { id: "BUG-007", sev: "P1", cat: "ui", title: "Desktop 1280×720 #hud-drawer vs #coop-banner Overlap (16,506->0 px² + 1-Row 452px Drawer)", status: "VERIFIED_FIXED" },
+      { id: "BUG-008", sev: "P1", cat: "arch", title: "FOV Culling + Early-Z Sky Cut Tris -41% 1P / -50% 2P (796k) / -57% Mobile (322k); VAO/LOD Next", status: "PARTIALLY_FIXED" },
+      { id: "BUG-009", sev: "P1", cat: "arch", title: "HUD DOM Thrashing Cut -93.3% (15–16/f -> 1/f; 0 Heart innerHTML Rebuilds)", status: "VERIFIED_FIXED" },
+      { id: "BUG-010", sev: "P1", cat: "graphics", title: "Hot-Pink Spawn Flash Eliminated + Genshin Cel-Lit Default (Exact Unlit on L)", status: "VERIFIED_FIXED" },
+      { id: "BUG-011", sev: "P1", cat: "graphics", title: "Open-Sky Teyvat Vistas, Silky Hair Sheen, Clean Pastel Sakura & Fixed NaN Motes", status: "VERIFIED_FIXED" },
+      { id: "BUG-012", sev: "P1", cat: "netcode", title: "jsDelivr Failover Verified Live, 0 Leaked Scripts, Ping/Win Wire Parity Fixed", status: "PARTIALLY_FIXED" },
+      { id: "BUG-014", sev: "P1", cat: "controls", title: "Dual HTML5 Gamepad API Integrated + 2P Ren Emote (Period) + Touch Fix", status: "PARTIALLY_FIXED" },
+      { id: "BUG-015", sev: "P1", cat: "story", title: "Hana & Ren Named Duo, Teyvat #story-pill Prologues, Sector Beats & Banter Live", status: "PARTIALLY_FIXED" },
+      { id: "BUG-016", sev: "P1", cat: "gameplay", title: "Isolated Cozy vs Arcade PBs (v3 Storage) + Harmony S+ Rank + Sector Splits", status: "VERIFIED_FIXED" },
+    ];
+
+    const PNL_ROWS = [
+      { ch: "Free Web (GH Pages + itch.io PWYW)", vol: "25,000 plays (250 tips)", gross: "$1,250", fee: "10% + Stripe", net: "$985.75", hr: "$61.61/hr", verdict: "GO" },
+      { ch: "Web Portal (CrazyGames Non-Excl.)", vol: "1.2M plays @ $5 RPM", gross: "$6,000", fee: "50% rev-share", net: "$2,500.00", hr: "$50.00/hr", verdict: "GO" },
+      { ch: "Steam Paid ($12.99) + Friend's Pass", vol: "3,500 units (Base)", gross: "$35,000", fee: "30% + VAT/Ref", net: "$18,935.00", hr: "$67.63/hr", verdict: "CONDITIONAL" },
+      { ch: "Mobile App Store F2P IAP", vol: "15,000 installs ($0.20 ARPU)", gross: "$3,000", fee: "15% + CPI", net: "-$3,934.00", hr: "-$6.78/hr", verdict: "KILL" },
+    ];
+
+    const AUTONOMOUS_EVENTS = [
+      { from: 0, to: 1, who: "Mina",  bubble: "AAA Teyvat UI: 7.9/10!",          chat: "DIR-L001 EXECUTED: Shipped obsidian-champagne-gold Teyvat UI, clear sunlit Title Screen, 1-row 452px drawer, 60px mobile header & 0 px² overlap (UI/UX 7.9 beats 7.8 target!)." },
+      { from: 0, to: 1, who: "Kael",  bubble: "Genshin Cel-Lit + Open Skies!",   chat: "DIR-L002 EXECUTED: Default Cel-Lit shader (Unlit preserved on L), silky hair sheen, pastel sakura crowns, Early-Z cumulus sky & FOV culling (-41% to -57% tris vs Wave 1)." },
+      { from: 1, to: 3, who: "Vex",   bubble: "Wave 3 CERTIFIED · 5/5 P0 PASS!", chat: "Iron Gate Wave 3 Playwright QA CERTIFIED: 5/5 P0 gates PASS (6/7 auto), 9/9 --strict PASS, 0 console/page errors, 0 px² HUD overlaps across all 5 states!" },
+      { from: 1, to: 3, who: "Nora",  bubble: "Score 3.9 -> 6.2/10 (+2.3 lift)!", chat: "Updated benchmark score to 6.2/10 (+2.3 total). UI/UX (7.9) & Graphics (7.6) now clear Sprint 01–03 targets! Next Sprint 02 focus: 70/30 tethered restructure & VAO/LOD." },
+      { from: 2, to: 0, who: "Lina",  bubble: "NaN mote fix: petals & sparkles!", chat: "Fixed pre-existing NaN bug in pushParticle — glowing sakura petals & golden sand motes now sparkle cleanly across Mondstadt & Sumeru realms." },
+      { from: 3, to: 0, who: "Juno",  bubble: "Home PC GH Pages + Cloud Sync!",   chat: "GitHub Pages live + Home PC Cloud Auto-Sync active: Mayor Chat & Card interactions (Upvote/Downvote/Kill/Revive) sync to the VM every 25s!" },
+      { from: 2, to: 3, who: "Owen",  bubble: "KILL Mobile F2P (-$3,934 Base)!",  chat: "Audited P&L CSV holds firm: Mobile F2P IAP KILLED (-$6.78/hr). itch.io PWYW ($61.61/hr) + CrazyGames ($50/hr) exploit our 3.56 MB moat." },
+      { from: 3, to: 0, who: "Cyrus", bubble: "9 Active (7 GO) · 6 KILLED!",      chat: "Lantern Keep synced PROJ-009 (SHIPPED_VERIFIED) to village/ledger.json. Ready for Home PC Mayor Chat & Project Card priority updates!" },
+    ];
+
+    // Load or initialize persisted state
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.projects)) return parsed;
+        }
+      } catch (e) {}
+      return {
+        projects: BASELINE_PROJECTS.map(p => ({ ...p })),
+        chat: [
+          { from: "Iron Gate (Vex)", pod: "pod2_qa", time: "Wave 3 PASS", status: "EXECUTED_PASS", text: "Wave 3 Genshin AAA QA CERTIFIED: 5/5 P0 Playwright gates PASS (6/7 auto), 9/9 --strict PASS, 0 console errors, 0 px² HUD overlaps, tris slashed -41% (1P) / -50% (2P) / -57% (Mobile)!" },
+          { from: "Forge & Frame (Mina & Kael)", pod: "pod1_builders", time: "DIR-L001/L002", status: "EXECUTED", text: "Shipped AAA Teyvat UI/UX (7.9/10 — target cleared!), Genshin Cel-Lit models (silky hair sheen, exact Unlit toggle on L), open-sky terraced vistas, Early-Z cumulus clouds, pastel sakura & fixed NaN ambient motes." },
+          { from: "Lantern Keep (Juno)", pod: "pod4_command", time: "Home PC Live", status: "EXECUTED", text: "Benchmark lifted 3.9 -> 6.2/10 (+2.3). Live on GitHub Pages with Cloud Auto-Sync for Mayor Chat & Project Card interactions (Upvote/Downvote/Kill/Revive)!" }
+        ],
+        ticks: 1,
+        mayorDirectives: 2,
+        queuedDirectives: []
+      };
+    }
+
+    let state = loadState();
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    let loopRunning = true;
+    let speedMul = 1;
+    let selectedPodIdx = 0;
+    let activeTab = "overview";
+    let projFilter = "ALL";
+    let projSearch = "";
+    let pendingKillId = null;
+
+    let eventIdx = 0;
+    let activeArc = { ...AUTONOMOUS_EVENTS[0], t: 0 };
+    let tGlobal = 0;
+
+    // Theme-synced canvas palette
+    let pal = {};
+    function readTheme() {
+      const cs = getComputedStyle(document.documentElement);
+      const g = (v, fb) => (cs.getPropertyValue(v) || "").trim() || fb;
+      const isLight = document.documentElement.classList.contains("light");
+      pal = {
+        bg: g("--background", isLight ? "#ffffff" : "#0b1120"),
+        card: g("--card", isLight ? "#f8fafc" : "#111827"),
+        border: g("--border", isLight ? "#cbd5e1" : "#334155"),
+        fg: g("--foreground", isLight ? "#0f172a" : "#f1f5f9"),
+        muted: g("--muted-foreground", isLight ? "#475569" : "#94a3b8"),
+        primary: g("--primary", "#3b82f6"),
+        podColors: [
+          g("--chart-1", "#3b82f6"),
+          g("--error", "#ef4444"),
+          g("--chart-3", "#10b981"),
+          g("--warning", "#f59e0b"),
+        ],
+        road: isLight ? "rgba(100,116,139,0.22)" : "rgba(148,163,184,0.18)",
+        square: isLight ? "rgba(59,130,246,0.08)" : "rgba(59,130,246,0.14)",
+      };
+    }
+
+    function podIndexById(id) {
+      const idx = PODS.findIndex(p => p.id === id);
+      return idx >= 0 ? idx : 3;
+    }
+
+    function dispatchArc(fromIdx, toIdx, who, bubble, chatText, fromLabel) {
+      activeArc = { from: fromIdx, to: toIdx, who, bubble, t: 0 };
+      document.getElementById("map-handoff-pill").textContent = "Handoff: " + who + " → " + PODS[toIdx].name;
+      if (chatText) {
+        state.chat.unshift({
+          from: fromLabel || (PODS[fromIdx].name + " (" + who + ")"),
+          pod: PODS[fromIdx].id,
+          time: "Tick #" + state.ticks,
+          text: chatText
+        });
+        if (state.chat.length > 40) state.chat.length = 40;
+        renderChat();
+      }
+      saveState();
+    }
+
+    function escapeHtml(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function stepAutonomousTick() {
+      state.ticks++;
+      eventIdx = (eventIdx + 1) % AUTONOMOUS_EVENTS.length;
+      const ev = AUTONOMOUS_EVENTS[eventIdx];
+      dispatchArc(ev.from, ev.to, ev.who, ev.bubble, ev.chat);
+      updateKpis();
+    }
+
+    // ---- RENDER KPIs ----
+    function updateKpis() {
+      const active = state.projects.filter(p => p.status === "ACTIVE");
+      const go = active.filter(p => p.verdict === "GO");
+      const cond = active.filter(p => p.verdict === "CONDITIONAL");
+      const killed = state.projects.filter(p => p.status === "KILLED");
+
+      document.getElementById("kpi-active").textContent = active.length;
+      document.getElementById("kpi-active-sub").textContent = go.length + " GO · " + cond.length + " Conditional";
+      document.getElementById("kpi-killed").textContent = killed.length;
+      document.getElementById("kpi-ticks").textContent = state.ticks;
+      document.getElementById("kpi-directives").textContent = state.mayorDirectives + " Mayor directives";
+      const qLen = (state.queuedDirectives || []).length;
+      document.getElementById("queue-badge").textContent = qLen + " AI order" + (qLen === 1 ? "" : "s");
+      const copyBtn = document.getElementById("btn-copy-ai-orders");
+      if (copyBtn) {
+        copyBtn.textContent = qLen > 0 ? ("Copy AI Orders (" + qLen + ")") : "Copy AI Orders";
+        copyBtn.className = qLen > 0
+          ? "px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer hover:opacity-90"
+          : "px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer hover:border-[var(--primary)]";
+      }
+
+      document.getElementById("cnt-all").textContent = state.projects.length;
+      document.getElementById("cnt-active").textContent = active.length;
+      document.getElementById("cnt-go").textContent = go.length;
+      document.getElementById("cnt-cond").textContent = cond.length;
+      document.getElementById("cnt-killed").textContent = killed.length;
+    }
+
+    // ---- RENDER WORKSHOP INSPECTOR ----
+    function renderInspector() {
+      const pod = PODS[selectedPodIdx];
+      const el = document.getElementById("workshop-inspector");
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-[var(--foreground)]">${pod.workshop} — ${pod.name}</span>
+            <span class="text-[var(--muted-foreground)]"> · ${pod.role}</span>
+          </div>
+          <span class="font-mono text-[var(--muted-foreground)]">${pod.deliverables.length} verified artifacts</span>
+        </div>
+        <p class="text-[var(--muted-foreground)] m-0">${pod.ownership}</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+          ${pod.villagers.map(v => `
+            <div class="p-2 rounded border border-[var(--border)] bg-[var(--card)]">
+              <div class="font-semibold text-[var(--foreground)]">${v.name} <span class="font-normal text-[var(--muted-foreground)]">· ${v.title}</span></div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">${v.trait}</div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          ${pod.deliverables.map(d => `<span class="px-2 py-0.5 rounded font-mono bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">${d}</span>`).join("")}
+        </div>
+      `;
+    }
+
+    // ---- RENDER CHAT ----
+    function renderChat() {
+      const el = document.getElementById("chat-log");
+      el.innerHTML = state.chat.map(m => {
+        const isMayor = m.pod === "mayor";
+        const isExec = m.status === "APPLIED_LIVE" || m.status === "EXECUTED" || m.status === "EXECUTED_PASS";
+        const isFail = m.status === "EXECUTED_FAIL" || m.status === "ERROR";
+        const isQueued = m.status === "QUEUED_FOR_AI_PODS";
+        const borderCls = isMayor ? "border-[var(--primary)]"
+          : isExec ? "border-[var(--success)]"
+          : isFail ? "border-[var(--error)]"
+          : isQueued ? "border-[var(--warning)]"
+          : "border-[var(--border)]";
+        const badgeCol = isMayor ? "text-[var(--primary)]"
+          : isExec ? "text-[var(--success)]"
+          : isFail ? "text-[var(--error)]"
+          : isQueued ? "text-[var(--warning)]"
+          : "text-[var(--foreground)]";
+        return `
+          <div class="p-2.5 rounded-lg border ${borderCls} bg-[var(--background)] space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold ${badgeCol}">${escapeHtml(m.from)}</span>
+              <span class="font-mono text-[var(--muted-foreground)]">${escapeHtml(m.time)}</span>
+            </div>
+            <div class="text-[var(--foreground)] leading-relaxed break-words">${escapeHtml(m.text)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ---- RENDER PROJECTS BOARD ----
+    function renderProjects() {
+      const grid = document.getElementById("projects-grid");
+      const q = projSearch.trim().toLowerCase();
+      const filtered = state.projects.filter(p => {
+        if (projFilter === "ACTIVE" && p.status !== "ACTIVE") return false;
+        if (projFilter === "GO" && !(p.status === "ACTIVE" && p.verdict === "GO")) return false;
+        if (projFilter === "CONDITIONAL" && !(p.status === "ACTIVE" && p.verdict === "CONDITIONAL")) return false;
+        if (projFilter === "KILLED" && p.status !== "KILLED") return false;
+        if (q) {
+          const hay = (p.id + " " + p.name + " " + p.numbers + " " + p.files + " " + (p.killReason || "")).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center text-xs text-[var(--muted-foreground)]">No projects match this filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const isKilled = p.status === "KILLED";
+        const verdictStyle = isKilled
+          ? "text-[var(--error)] border-[var(--error)]"
+          : p.verdict === "GO"
+            ? "text-[var(--success)] border-[var(--success)]"
+            : "text-[var(--warning)] border-[var(--warning)]";
+        const pod = PODS[podIndexById(p.ownerPod)];
+        const votesToKill = p.votes - AUTO_KILL_THRESHOLD;
+        return `
+          <article class="bg-[var(--card)] border ${isKilled ? "border-[var(--error)]" : "border-[var(--border)]"} rounded-xl p-3.5 flex flex-col justify-between gap-2.5 text-xs">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-mono font-bold text-[var(--muted-foreground)]">${p.id}</span>
+                    <span class="px-1.5 py-0.5 rounded border ${verdictStyle} font-mono font-bold">${isKilled ? "KILLED" : p.verdict}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${pod.name}</span>
+                    <span class="font-mono text-[var(--muted-foreground)]">${p.effort}</span>
+                  </div>
+                  <h3 class="text-sm font-bold text-[var(--foreground)] mt-1 mb-0">${p.name}</h3>
+                </div>
+                <div class="shrink-0 text-right font-mono">
+                  <div class="text-sm font-bold ${p.votes < 0 ? "text-[var(--error)]" : "text-[var(--success)]"}">${p.votes >= 0 ? "+" + p.votes : p.votes}</div>
+                  <div class="text-[var(--muted-foreground)]">${isKilled ? "killed" : (votesToKill + " to kill")}</div>
+                </div>
+              </div>
+
+              <p class="text-[var(--foreground)] m-0 leading-relaxed">${p.numbers}</p>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[var(--muted-foreground)]">
+                <span><b class="text-[var(--foreground)]">Lift:</b> ${p.lift}</span>
+                <span class="font-mono">${p.files}</span>
+              </div>
+
+              ${isKilled ? `
+                <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--error)] text-[var(--foreground)]">
+                  <span class="font-bold text-[var(--error)]">Kill Reason:</span> ${escapeHtml(p.killReason || "Killed by Mayor.")}
+                </div>
+              ` : ""}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+              <div class="flex items-center gap-1.5">
+                <button data-act="up" data-id="${p.id}" class="proj-act px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-semibold cursor-pointer hover:border-[var(--success)]">
+                  Upvote (+1)
+                </button>
+                <button data-act="down" data-id="${p.id}" class="proj-act px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-semibold cursor-pointer hover:border-[var(--error)]">
+                  Downvote (-1)
+                </button>
+              </div>
+              <div>
+                ${isKilled
+                  ? `<button data-act="revive" data-id="${p.id}" class="proj-act px-2.5 py-1 rounded bg-[var(--success)] text-white font-semibold cursor-pointer hover:opacity-90">Revive Project</button>`
+                  : `<button data-act="kill" data-id="${p.id}" class="proj-act px-2.5 py-1 rounded border border-[var(--error)] text-[var(--error)] bg-[var(--background)] font-semibold cursor-pointer hover:opacity-90">Kill</button>`
+                }
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    const GITHUB_REPO = "sbang002/chibi-skybound";
+    const GH_PAT_KEY = "skybound_gh_pat_v1";
+    let sameOriginGameAvailable = false;
+
+    function getGhToken() {
+      try { return (localStorage.getItem(GH_PAT_KEY) || "").trim(); } catch (e) { return ""; }
+    }
+
+    async function postGitHubDispatch(title, body, labels) {
+      const tok = getGhToken();
+      if (!tok) return null;
+      try {
+        const resp = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/issues", {
+          method: "POST",
+          headers: {
+            "Accept": "application/vnd.github+json",
+            "Authorization": "Bearer " + tok,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ title, body, labels })
+        });
+        if (!resp.ok) {
+          return { ok: false, status: resp.status };
+        }
+        const issue = await resp.json();
+        return { ok: true, number: issue.number, url: issue.html_url };
+      } catch (e) {
+        return { ok: false, error: String(e) };
+      }
+    }
+
+    function syncLedgerToDisk() {
+      if (!gameLiveAvailable) return;
+      const payload = {
+        projects: state.projects.map(p => ({
+          id: p.id, status: p.status, verdict: p.verdict, votes: p.votes, killReason: p.killReason
+        }))
+      };
+      fetch("/api/ledger-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    }
+
+    function recordBoardInteraction(p, action, prevStatus, prevVotes) {
+      const ev = {
+        action,
+        projectId: p.id,
+        projectName: p.name,
+        ownerPod: p.ownerPod,
+        prevStatus,
+        newStatus: p.status,
+        prevVotes,
+        newVotes: p.votes,
+        verdict: p.verdict,
+        killReason: p.killReason || null,
+        ts: new Date().toISOString()
+      };
+      const summaryLine = "Card " + action.toUpperCase() + " on " + p.id + " (" + p.name + "): " + prevStatus + "(" + prevVotes + ") -> " + p.status + "(" + p.votes + ") [" + p.verdict + "]" + (p.killReason ? (" | reason: " + p.killReason) : "");
+
+      if (gameLiveAvailable) {
+        fetch("/api/board-event", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(ev)
+        }).catch(() => {});
+        syncLedgerToDisk();
+        pushLiveFeedEntry("village", "Card Synced -> VM Disk", summaryLine);
+        return;
+      }
+
+      if (getGhToken()) {
+        const title = "[Card " + action.toUpperCase() + "] " + p.id + " (" + p.status + ", votes=" + p.votes + ")";
+        const body = "### Automated Board Card Interaction\n" + summaryLine + "\n\n```json\n" + JSON.stringify(ev, null, 2) + "\n```\n\nReprioritize `village/ledger.json` and dispatch village pods accordingly.";
+        postGitHubDispatch(title, body, ["mayor-dispatch", "card-interaction"]).then(res => {
+          if (res && res.ok) {
+            state.chat.unshift({
+              from: "Cloud Sync (Lantern Keep)",
+              pod: "pod4_command",
+              time: "SYNCED #" + res.number,
+              status: "EXECUTED",
+              text: "Auto-sent card interaction to Agent (GitHub Issue #" + res.number + "): " + summaryLine
+            });
+            if (state.chat.length > 45) state.chat.length = 45;
+            saveState();
+            renderChat();
+          } else {
+            state.queuedDirectives.push({ id: "CARD-" + Date.now().toString().slice(-4), pod: p.ownerPod, text: summaryLine });
+            saveState();
+            updateKpis();
+          }
+        });
+        return;
+      }
+
+      state.queuedDirectives.push({ id: "CARD-" + Date.now().toString().slice(-4), pod: p.ownerPod, text: summaryLine });
+    }
+
+    function handleProjectAction(id, act) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      const prevStatus = p.status;
+      const prevVotes = p.votes;
+      let resolvedAct = act;
+
+      if (act === "up") {
+        p.votes++;
+        resolvedAct = "upvote";
+        if (p.status === "KILLED" && p.votes >= 0) {
+          p.status = "ACTIVE";
+          p.verdict = "CONDITIONAL";
+          p.killReason = null;
+          resolvedAct = "revive_via_upvote";
+          dispatchArc(3, podIndexById(p.ownerPod), "Ada", "Revived " + p.id + "!", "Mayor upvoted " + p.id + " back to >=0 — revived to CONDITIONAL and reassigned to " + PODS[podIndexById(p.ownerPod)].name + ".", "Lantern Keep (Ada)");
+        } else {
+          dispatchArc(3, podIndexById(p.ownerPod), "Cyrus", "Upvoted " + p.id + " (" + (p.votes >= 0 ? "+" : "") + p.votes + ")", null);
+        }
+      } else if (act === "down") {
+        p.votes--;
+        resolvedAct = "downvote";
+        if (p.status === "ACTIVE" && p.votes <= AUTO_KILL_THRESHOLD) {
+          p.status = "KILLED";
+          p.verdict = "KILL";
+          p.killReason = "Auto-killed at Mayor downvote threshold (" + p.votes + " <= " + AUTO_KILL_THRESHOLD + ").";
+          resolvedAct = "auto_kill";
+          dispatchArc(3, podIndexById(p.ownerPod), "Cyrus", "AUTO-KILL " + p.id + " (-3)!", "AUTO-KILL TRIGGERED: " + p.id + " (" + p.name + ") hit " + p.votes + " votes (threshold -3). Moved to Killed Ledger.", "Lantern Keep (Cyrus)");
+        } else {
+          dispatchArc(3, podIndexById(p.ownerPod), "Cyrus", "Downvoted " + p.id + " (" + p.votes + ")", null);
+        }
+      } else if (act === "kill") {
+        pendingKillId = id;
+        document.getElementById("kill-modal-name").textContent = p.id + " — " + p.name;
+        document.getElementById("kill-reason-input").value = "";
+        document.getElementById("kill-modal").classList.remove("hidden");
+        return;
+      } else if (act === "revive") {
+        p.status = "ACTIVE";
+        p.verdict = "CONDITIONAL";
+        p.votes = Math.max(0, p.votes);
+        p.killReason = null;
+        resolvedAct = "revive";
+        dispatchArc(3, podIndexById(p.ownerPod), "Ada", "Mayor revived " + p.id + "!", "Mayor revived " + p.id + " (" + p.name + ") to CONDITIONAL (votes reset to " + p.votes + "). Re-queued for evaluation.", "Lantern Keep (Ada)");
+      }
+      recordBoardInteraction(p, resolvedAct, prevStatus, prevVotes);
+      saveState();
+      updateKpis();
+      renderProjects();
+    }
+
+    // ---- RENDER BENCHMARKS, QA, P&L & ROSTER ----
+    function renderStaticTelemetry() {
+      document.getElementById("benchmark-bars").innerHTML = BENCHMARKS.map(b => `
+        <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--foreground)]">${b.pillar}</span>
+            <span class="font-mono"><b class="text-[var(--error)]">${b.cur.toFixed(1)}</b> / Bench ${b.bench.toFixed(1)} / Target <b class="text-[var(--success)]">${b.target.toFixed(1)}</b></span>
+          </div>
+          <div class="relative h-2.5 rounded-full bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+            <div class="absolute inset-y-0 left-0 bg-[var(--chart-3)] opacity-25" style="width:${b.target * 10}%"></div>
+            <div class="absolute inset-y-0 left-0 bg-[var(--primary)]" style="width:${b.cur * 10}%"></div>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("qa-tickets-list").innerHTML = QA_TICKETS.map(t => {
+        const sevCol = t.sev === "P0" ? "text-[var(--error)] border-[var(--error)]" : "text-[var(--warning)] border-[var(--warning)]";
+        return `
+          <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <span class="px-1.5 py-0.5 rounded border ${sevCol} font-mono font-bold">${t.sev}</span>
+              <span class="font-mono font-semibold text-[var(--muted-foreground)]">${t.id}</span>
+              <span class="text-[var(--foreground)] font-medium">${t.title}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded font-mono bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">${t.status}</span>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("pnl-tbody").innerHTML = PNL_ROWS.map(r => {
+        const vCol = r.verdict === "GO" ? "text-[var(--success)]" : r.verdict === "KILL" ? "text-[var(--error)]" : "text-[var(--warning)]";
+        return `
+          <tr>
+            <td class="py-2 pr-3 font-sans font-semibold text-[var(--foreground)]">${r.ch}</td>
+            <td class="py-2 pr-3 text-[var(--muted-foreground)]">${r.vol}</td>
+            <td class="py-2 pr-3">${r.gross}</td>
+            <td class="py-2 pr-3 text-[var(--muted-foreground)]">${r.fee}</td>
+            <td class="py-2 pr-3 font-bold ${r.net.startsWith("-") ? "text-[var(--error)]" : "text-[var(--success)]"}">${r.net}</td>
+            <td class="py-2 pr-3">${r.hr}</td>
+            <td class="py-2 font-bold ${vCol}">${r.verdict}</td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("roster-grid").innerHTML = PODS.map(pod => `
+        <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm text-[var(--foreground)]">${pod.name} <span class="font-normal text-xs text-[var(--muted-foreground)]">(${pod.workshop})</span></span>
+            <span class="font-mono text-[var(--primary)]">${pod.role}</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] m-0">${pod.ownership}</p>
+          <div class="space-y-1">
+            ${pod.villagers.map(v => `<div><b class="text-[var(--foreground)]">${v.name}</b> <span class="text-[var(--muted-foreground)]">(${v.title}) — ${v.trait}</span></div>`).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // ---- ANIMATED VILLAGE MAP CANVAS ----
+    const canvas = document.getElementById("full-village-canvas");
+    const ctx = canvas.getContext("2d");
+    let CW = 700, CH = 390, dpr = 2;
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10) return;
+      CW = Math.round(rect.width);
+      CH = 390;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(CW * dpr);
+      canvas.height = Math.round(CH * dpr);
+    }
+
+    function getPodBox(p) {
+      const bw = Math.min(182, CW * 0.34);
+      const bh = 96;
+      const px = p.rx * CW;
+      const py = p.ry * CH;
+      const x = Math.max(10, Math.min(CW - bw - 10, px - bw / 2));
+      const y = Math.max(10, Math.min(CH - bh - 10, py - bh / 2));
+      return { x, y, w: bw, h: bh, cx: x + bw / 2, cy: y + bh / 2 };
+    }
+
+    function drawMap() {
+      if (CW < 10) return;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, CW, CH);
+
+      const cx = CW * 0.5, cy = CH * 0.51;
+      const boxes = PODS.map(getPodBox);
+
+      // Cobblestone pathways to Town Square
+      ctx.strokeStyle = pal.road;
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      boxes.forEach(b => {
+        ctx.beginPath();
+        ctx.moveTo(b.cx, b.cy);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+      });
+
+      // Town Square plaza
+      ctx.fillStyle = pal.square;
+      ctx.strokeStyle = pal.border;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const pulse = (Math.sin(tGlobal * 2.4) + 1) * 0.5;
+      ctx.save();
+      ctx.strokeStyle = pal.primary;
+      ctx.globalAlpha = 0.22 + pulse * 0.35;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 50 + pulse * 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = pal.fg;
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TOWN SQUARE", cx, cy - 2);
+      ctx.fillStyle = pal.muted;
+      ctx.font = "500 12px system-ui, sans-serif";
+      ctx.fillText("Handoff Hub", cx, cy + 14);
+
+      // Workshops
+      PODS.forEach((pod, idx) => {
+        const b = boxes[idx];
+        const col = pal.podColors[idx];
+        const isSel = idx === selectedPodIdx;
+
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.w, b.h, 12);
+        ctx.fillStyle = pal.card;
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = isSel ? 2.6 : 1.5;
+        ctx.stroke();
+
+        // Top accent roof
+        ctx.beginPath();
+        ctx.roundRect(b.x + 1, b.y + 1, b.w - 2, 6, [11, 11, 0, 0]);
+        ctx.fillStyle = col;
+        ctx.fill();
+
+        ctx.fillStyle = pal.fg;
+        ctx.font = "700 12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(pod.workshop + " · " + pod.name, b.cx, b.y + 24, b.w - 12);
+
+        ctx.fillStyle = pal.muted;
+        ctx.font = "500 12px system-ui, sans-serif";
+        ctx.fillText(pod.role, b.cx, b.y + 40, b.w - 12);
+      });
+
+      // Animated Handoff Arc
+      const fb = boxes[activeArc.from];
+      const tb = boxes[activeArc.to];
+      const arcCol = pal.podColors[activeArc.from];
+      const ctrlX = cx;
+      const ctrlY = cy - 36;
+
+      ctx.save();
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -tGlobal * 32;
+      ctx.strokeStyle = arcCol;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(fb.cx, fb.cy);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, tb.cx, tb.cy);
+      ctx.stroke();
+      ctx.restore();
+
+      const u = Math.min(1, activeArc.t);
+      const inv = 1 - u;
+      const mx = inv * inv * fb.cx + 2 * inv * u * ctrlX + u * u * tb.cx;
+      const my = inv * inv * fb.cy + 2 * inv * u * ctrlY + u * u * tb.cy;
+
+      // 15 Villagers
+      PODS.forEach((pod, pIdx) => {
+        const b = boxes[pIdx];
+        const col = pal.podColors[pIdx];
+        pod.villagers.forEach((v, vIdx) => {
+          const isCourier = v.name === activeArc.who;
+          const sx = CW < 500 ? 0.65 : 1;
+          const vx = isCourier ? mx : (b.cx + v.ox * sx + Math.sin(tGlobal * 2.1 + vIdx * 1.4 + pIdx) * 4);
+          const vy = isCourier ? my : (b.cy + v.oy + Math.cos(tGlobal * 2.4 + vIdx * 1.9) * 3);
+
+          ctx.beginPath();
+          ctx.arc(vx, vy, isCourier ? 8 : 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+          ctx.strokeStyle = pal.bg;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          ctx.fillStyle = pal.fg;
+          ctx.font = "600 12px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(v.name, vx, vy + (isCourier ? 20 : 17));
+        });
+      });
+
+      // Comic Speech Bubble above active courier
+      ctx.save();
+      ctx.font = "600 12px system-ui, sans-serif";
+      const txt = activeArc.who + ": " + activeArc.bubble;
+      const tw = ctx.measureText(txt).width;
+      const bw = Math.min(CW - 20, tw + 22);
+      const bh = 28;
+      const bx = Math.max(10, Math.min(CW - bw - 10, mx - bw / 2));
+      const by = Math.max(8, my - 44);
+
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 9);
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+      ctx.strokeStyle = arcCol;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Speech tail
+      ctx.beginPath();
+      ctx.moveTo(Math.max(bx + 12, Math.min(bx + bw - 12, mx - 5)), by + bh);
+      ctx.lineTo(Math.max(bx + 12, Math.min(bx + bw - 12, mx)), by + bh + 7);
+      ctx.lineTo(Math.max(bx + 12, Math.min(bx + bw - 12, mx + 5)), by + bh);
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = pal.fg;
+      ctx.textAlign = "center";
+      ctx.fillText(txt, bx + bw / 2, by + 18, bw - 12);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      PODS.forEach((p, idx) => {
+        const b = getPodBox(p);
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+          selectedPodIdx = idx;
+          renderInspector();
+        }
+      });
+    });
+
+    // ---- TAB 5: LATEST GAME BUILD & REAL-TIME SYNC LOGIC ----
+    let gameLiveAvailable = false;
+    let gameLiveChecked = false;
+    let gameIframeLoaded = false;
+    let gameSubView = "live";
+    let gameViewport = "desktop";
+    let currentDiffShot = "desktop_gameplay.png";
+    let autoApplyUpdates = true;
+    let liveBuildVersion = 1;
+    let liveFeedEntries = [];
+    let pendingBuildUpdate = null;
+    let sseConnected = false;
+    let sseSource = null;
+    let liveSplitState = false;
+    let captureReqSeq = 0;
+    const captureResolvers = new Map();
+
+    const DIFF_CAPTIONS = {
+      "desktop_gameplay.png": ["Hot-pink strobe · canyon walls · 16,506 px² clash", "Genshin cel-lit · open cerulean sky · Teyvat HUD · 0 overlap"],
+      "2p_split.png": ["16,506 px² drawer clash · white blown-out sand", "0 px² overlap · Mondstadt sakura + Sumeru dunes · sky vistas"],
+      "mobile_gameplay.png": ["31,306 px² overlap · squashed 48×112 joy", "0 px² overlap · 60px top bar · 88×88 gold joy · silky cel hair"],
+      "desktop_title.png": ["Muddy blur · HUD bleed · Girl/Boy unnamed", "Clear sunlit valley · Teyvat gold card · 2×2 elemental chapters"]
+    };
+
+    window.addEventListener("message", (ev) => {
+      const d = ev && ev.data;
+      if (!d || typeof d !== "object") return;
+      if (d.type === "chibi_state_captured" && captureResolvers.has(d.reqId)) {
+        const fn = captureResolvers.get(d.reqId);
+        captureResolvers.delete(d.reqId);
+        fn(d.snap || null);
+      }
+    });
+
+    function pushLiveFeedEntry(kind, title, detail, tsStr) {
+      liveFeedEntries.unshift({ kind, title, detail, ts: tsStr || new Date().toTimeString().slice(0, 8) });
+      if (liveFeedEntries.length > 25) liveFeedEntries.length = 25;
+      const cntEl = document.getElementById("live-feed-count");
+      const logEl = document.getElementById("live-update-log");
+      if (cntEl) cntEl.textContent = liveFeedEntries.length + " event" + (liveFeedEntries.length === 1 ? "" : "s");
+      if (logEl) {
+        logEl.innerHTML = liveFeedEntries.map(e => {
+          const tagCls = e.kind === "code" ? "text-[var(--primary)]" : (e.kind === "patch" ? "text-[var(--success)]" : "text-[var(--warning)]");
+          return `
+            <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)] space-y-0.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold ${tagCls} truncate">${e.title}</span>
+                <span class="font-mono text-[var(--muted-foreground)] shrink-0">${e.ts}</span>
+              </div>
+              <div class="text-[var(--muted-foreground)] leading-snug">${e.detail}</div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function sendHotPatchToIframe(patch, version) {
+      const iframe = document.getElementById("game-live-iframe");
+      if (!iframe || !iframe.contentWindow) return;
+      try {
+        if (iframe.contentWindow.__chibiHotSwap) {
+          iframe.contentWindow.__chibiHotSwap.applyHotPatch(patch);
+          return;
+        }
+        iframe.contentWindow.postMessage({ type: "chibi_hot_patch", patch, version }, "*");
+      } catch (e) {}
+    }
+
+    function captureIframeState(buildTag) {
+      return new Promise((resolve) => {
+        const iframe = document.getElementById("game-live-iframe");
+        if (!iframe || !iframe.contentWindow || !gameIframeLoaded) {
+          resolve(null);
+          return;
+        }
+        try {
+          if (iframe.contentWindow.__chibiHotSwap) {
+            resolve(iframe.contentWindow.__chibiHotSwap.captureState(buildTag));
+            return;
+          }
+        } catch (e) {}
+        const reqId = ++captureReqSeq;
+        const timer = setTimeout(() => {
+          captureResolvers.delete(reqId);
+          resolve(null);
+        }, 400);
+        captureResolvers.set(reqId, (snap) => {
+          clearTimeout(timer);
+          resolve(snap);
+        });
+        try {
+          iframe.contentWindow.postMessage({ type: "chibi_capture_state", reqId, buildTag }, "*");
+        } catch (e) {
+          clearTimeout(timer);
+          captureResolvers.delete(reqId);
+          resolve(null);
+        }
+      });
+    }
+
+    const pendingStandalonePatches = [];
+    const pendingIframePatches = [];
+    const seenDirectiveResults = new Set();
+    const pendingHttpDirectives = new Map();
+
+    function flushPendingIframePatches(attempt = 0) {
+      if (!pendingIframePatches.length) return;
+      const iframe = document.getElementById("game-live-iframe");
+      if (!iframe || !iframe.contentWindow) return;
+      try {
+        if (iframe.contentWindow.__chibiHotSwap && iframe.contentWindow.__chibiHotSwap.applyHotPatch) {
+          while (pendingIframePatches.length) {
+            iframe.contentWindow.__chibiHotSwap.applyHotPatch(pendingIframePatches.shift());
+          }
+          return;
+        }
+      } catch (e) {}
+      if (attempt < 15) setTimeout(() => flushPendingIframePatches(attempt + 1), 250);
+    }
+
+    function mountGameIframe(forceBust = false, buildTag = "v1") {
+      const iframe = document.getElementById("game-live-iframe");
+      const urlEl = document.getElementById("game-iframe-url");
+      const src = "../index.html?v=" + encodeURIComponent(buildTag) + (forceBust ? ("-" + Date.now()) : "");
+      iframe.onload = () => flushPendingIframePatches(0);
+      iframe.src = src;
+      if (urlEl) urlEl.textContent = src;
+      gameIframeLoaded = true;
+    }
+
+    async function hotReloadPreserveRun(buildTag) {
+      const tag = buildTag || ("v" + liveBuildVersion);
+      if (gameIframeLoaded) {
+        await captureIframeState(tag);
+      }
+      document.getElementById("live-update-banner").classList.add("hidden");
+      pendingBuildUpdate = null;
+      mountGameIframe(true, tag);
+      const tsEl = document.getElementById("game-build-ts");
+      if (tsEl) tsEl.textContent = "Build " + tag + " · Live Synced";
+    }
+
+    let lastAppliedBuildVer = 0;
+    let lastAppliedPatchVer = 0;
+    let statusPollTimer = null;
+
+    function handleIncomingBuildUpdate(d) {
+      const ver = Number(d.version || 0);
+      if (ver <= lastAppliedBuildVer) return;
+      lastAppliedBuildVer = ver;
+      liveBuildVersion = ver;
+      const tag = "v" + liveBuildVersion;
+      pushLiveFeedEntry("code", "Code Update · " + (d.file || "build"), d.summary || ("Updated " + d.file), d.ts);
+      dispatchArc(0, 1, "Kael", "Live build " + tag + " pushed!", d.summary || ("Pod 1 pushed live build " + tag), "Forge & Frame (Kael)");
+      if (autoApplyUpdates && gameIframeLoaded) {
+        hotReloadPreserveRun(tag);
+      } else {
+        pendingBuildUpdate = d;
+        document.getElementById("live-update-msg").textContent = (d.summary || ("New build " + tag + " ready")) + " — apply without losing your spot!";
+        document.getElementById("live-update-banner").classList.remove("hidden");
+      }
+    }
+
+    function handleIncomingHotPatch(d) {
+      const ver = Number(d.version || 0);
+      if (ver <= lastAppliedPatchVer) return;
+      lastAppliedPatchVer = ver;
+      pushLiveFeedEntry("patch", "0-Reload Patch · " + (d.author || "Pod"), d.summary || "Applied live at 60 FPS", d.ts);
+      sendHotPatchActive(d.patch || {}, ver);
+      dispatchArc(0, 3, "Sora", "0-reload patch applied!", (d.author || "Village") + " live-patched running game: " + (d.summary || "Live tune"), "Forge & Frame (Sora)");
+    }
+
+    function applyLedgerProjectSync(proj) {
+      if (!proj || !proj.id) return;
+      let p = state.projects.find(x => x.id.toUpperCase() === String(proj.id).toUpperCase());
+      if (!p) {
+        p = {
+          id: proj.id,
+          name: proj.name || proj.id,
+          status: proj.status || "ACTIVE",
+          verdict: proj.verdict || "GO",
+          ownerPod: proj.ownerPod || "pod1_builders",
+          effort: proj.effortHours ? (proj.effortHours + "h") : (proj.effort || "12h"),
+          votes: typeof proj.votes === "number" ? proj.votes : 1,
+          numbers: proj.hardNumbers || proj.numbers || "",
+          lift: proj.expectedLift || proj.lift || "",
+          files: Array.isArray(proj.artifacts) ? proj.artifacts.join(" · ") : (proj.files || ""),
+          killReason: proj.killReason || null
+        };
+        state.projects.unshift(p);
+      } else {
+        p.status = proj.status || p.status;
+        p.verdict = proj.verdict || p.verdict;
+        if (typeof proj.votes === "number") p.votes = proj.votes;
+        p.killReason = proj.killReason !== undefined ? proj.killReason : p.killReason;
+      }
+      saveState();
+      updateKpis();
+      renderProjects();
+    }
+
+    function applyDirectiveResult(d) {
+      if (!d || !d.id || !d.status) return;
+      const key = d.id + ":" + d.status;
+      if (seenDirectiveResults.has(key)) return;
+      seenDirectiveResults.add(key);
+
+      const podIdx = podIndexById(d.pod || "pod4_command");
+      const who = d.who || PODS[podIdx].villagers[0].name;
+      const fromLabel = PODS[podIdx].name + " (" + who + ")";
+      const summary = d.summary || d.result || ("Directive " + d.id + " -> " + d.status);
+
+      state.chat.unshift({
+        from: fromLabel,
+        pod: PODS[podIdx].id,
+        time: d.status,
+        status: d.status,
+        text: summary
+      });
+      if (state.chat.length > 45) state.chat.length = 45;
+
+      if (d.status === "QUEUED_FOR_AI_PODS") {
+        const orig = pendingHttpDirectives.get(d.id);
+        const already = state.queuedDirectives.some(q => q.id === d.id);
+        if (!already) {
+          state.queuedDirectives.push({
+            id: d.id,
+            pod: (orig && orig.pod) || d.pod || "all",
+            text: (orig && orig.text) || d.text || summary
+          });
+        }
+      }
+
+      const bubble = d.status === "APPLIED_LIVE" ? ("LIVE: " + d.id + " applied!")
+        : d.status === "EXECUTED_PASS" ? (d.id + " QA PASS!")
+        : d.status === "EXECUTED_FAIL" ? (d.id + " QA FAIL!")
+        : d.status === "EXECUTED" ? (d.id + " executed!")
+        : d.status === "RUNNING" ? ("Running " + d.id + "...")
+        : (d.id + " saved for AI pods");
+      dispatchArc(3, podIdx, who, bubble, null);
+      pushLiveFeedEntry(d.status === "APPLIED_LIVE" ? "patch" : "village", fromLabel + " · " + d.status, summary, d.ts);
+      saveState();
+      updateKpis();
+      renderChat();
+    }
+
+    async function pollBuildStatusOnce(isInitial = false) {
+      try {
+        const resp = await fetch("/api/build-status?t=" + Date.now(), { cache: "no-store" });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const curBuild = Number(data.buildVersion || 1);
+        const curPatch = data.livePatch ? Number(data.livePatch.version || 1) : 1;
+        if (isInitial || lastAppliedBuildVer === 0) {
+          lastAppliedBuildVer = curBuild;
+          liveBuildVersion = curBuild;
+          lastAppliedPatchVer = curPatch;
+          const tsEl = document.getElementById("game-build-ts");
+          if (tsEl) tsEl.textContent = "Build v" + liveBuildVersion + " · 5/5 P0 PASS";
+          if (Array.isArray(data.directives)) {
+            data.directives.forEach(dr => {
+              if (dr && dr.id && dr.status) seenDirectiveResults.add(dr.id + ":" + dr.status);
+            });
+          }
+          return;
+        }
+        if (curPatch > lastAppliedPatchVer && data.livePatch) {
+          handleIncomingHotPatch(data.livePatch);
+        }
+        if (curBuild > lastAppliedBuildVer) {
+          const latestBuildEv = (data.events || []).find(e => e.event === "build_update") || { version: curBuild, file: "game.js", summary: "Live build v" + curBuild + " detected" };
+          handleIncomingBuildUpdate({ ...latestBuildEv, version: curBuild });
+        }
+        if (Array.isArray(data.directives)) {
+          data.directives.forEach(dr => {
+            if (dr && dr.id && dr.status && dr.status !== "RECEIVED") {
+              applyDirectiveResult({
+                id: dr.id,
+                pod: dr.pod,
+                status: dr.status,
+                summary: dr.result || ("[" + dr.id + "] " + dr.status + ": " + dr.text),
+                text: dr.text
+              });
+            }
+          });
+        }
+      } catch (e) {}
+    }
+
+    function connectLiveStream() {
+      if (!gameLiveAvailable) return;
+      if (!statusPollTimer) {
+        pollBuildStatusOnce(true);
+        statusPollTimer = setInterval(() => pollBuildStatusOnce(false), 1200);
+      }
+      if (sseSource || typeof EventSource === "undefined") return;
+      const pill = document.getElementById("live-sse-pill");
+      sseSource = new EventSource("/api/live-stream");
+
+      sseSource.addEventListener("hello", (ev) => {
+        sseConnected = true;
+        try {
+          const data = JSON.parse(ev.data);
+          liveBuildVersion = data.buildVersion || 1;
+          if (lastAppliedBuildVer === 0) lastAppliedBuildVer = liveBuildVersion;
+          if (lastAppliedPatchVer === 0 && data.livePatch) lastAppliedPatchVer = Number(data.livePatch.version || 1);
+          if (Array.isArray(data.directives)) {
+            data.directives.forEach(dr => {
+              if (dr && dr.id && dr.status) seenDirectiveResults.add(dr.id + ":" + dr.status);
+            });
+          }
+          const tsEl = document.getElementById("game-build-ts");
+          if (tsEl) tsEl.textContent = "Build v" + liveBuildVersion + " · 5/5 P0 PASS";
+          if (pill) {
+            pill.textContent = "Sync: LIVE (SSE)";
+            pill.className = "px-2 py-0.5 rounded-full font-mono bg-[var(--background)] border border-[var(--success)] text-[var(--success)]";
+          }
+          if (Array.isArray(data.events) && data.events.length && liveFeedEntries.length === 0) {
+            data.events.slice(0, 6).reverse().forEach(e => {
+              pushLiveFeedEntry(e.event === "build_update" ? "code" : (e.event === "hot_patch" ? "patch" : "village"), e.source || e.author || e.event, e.summary || e.text || "", e.ts);
+            });
+          }
+        } catch (e) {}
+      });
+
+      sseSource.addEventListener("build_update", (ev) => {
+        try { handleIncomingBuildUpdate(JSON.parse(ev.data)); } catch (e) {}
+      });
+
+      sseSource.addEventListener("hot_patch", (ev) => {
+        try { handleIncomingHotPatch(JSON.parse(ev.data)); } catch (e) {}
+      });
+
+      sseSource.addEventListener("directive_result", (ev) => {
+        try { applyDirectiveResult(JSON.parse(ev.data)); } catch (e) {}
+      });
+
+      sseSource.addEventListener("ledger_sync", (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          if (d && d.project) applyLedgerProjectSync(d.project);
+        } catch (e) {}
+      });
+
+      sseSource.addEventListener("village_event", (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          pushLiveFeedEntry("village", d.source || "Village", d.summary || ("Updated " + d.file), d.ts);
+        } catch (e) {}
+      });
+
+      sseSource.onerror = () => {
+        sseConnected = false;
+        if (pill) {
+          pill.textContent = "Sync: LIVE (Poll)";
+          pill.className = "px-2 py-0.5 rounded-full font-mono bg-[var(--background)] border border-[var(--success)] text-[var(--success)]";
+        }
+      };
+    }
+
+    function sendHotPatchActive(patch, version) {
+      if (sameOriginGameAvailable) {
+        if (gameIframeLoaded) {
+          sendHotPatchToIframe(patch, version);
+        } else {
+          pendingIframePatches.push(patch);
+        }
+      } else if (window.__chibiHotSwap && window.__chibiHotSwap.applyHotPatch) {
+        window.__chibiHotSwap.applyHotPatch(patch);
+      } else {
+        pendingStandalonePatches.push(patch);
+      }
+    }
+
+    function updateDiffImages() {
+      const cap = DIFF_CAPTIONS[currentDiffShot] || ["Wave 1 Baseline", "Wave 2 Certified"];
+      document.getElementById("diff-caption-before").textContent = cap[0];
+      document.getElementById("diff-caption-after").textContent = cap[1];
+      const grid = document.getElementById("diff-images-grid");
+      const note = document.getElementById("diff-offline-note");
+      const embDiff = window.__EMBEDDED_DIFF_SHOTS__ && window.__EMBEDDED_DIFF_SHOTS__[currentDiffShot];
+      if (sameOriginGameAvailable) {
+        grid.classList.remove("hidden");
+        note.classList.add("hidden");
+        document.getElementById("diff-img-before").src = "./pods/pod2_qa/screenshots_wave1/" + currentDiffShot + "?v=w1";
+        document.getElementById("diff-img-after").src = "./pods/pod2_qa/screenshots_wave2/" + currentDiffShot + "?v=w3";
+      } else if (embDiff) {
+        grid.classList.remove("hidden");
+        note.classList.add("hidden");
+        document.getElementById("diff-img-before").src = embDiff.before;
+        document.getElementById("diff-img-after").src = embDiff.after;
+      } else {
+        grid.classList.add("hidden");
+        note.classList.remove("hidden");
+      }
+    }
+
+    let lastSeenGitSha = null;
+    let ghCommitPollTimer = null;
+    async function pollGitHubLatestCommit(isInitial = false) {
+      try {
+        const resp = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/commits/main", {
+          headers: { "Accept": "application/vnd.github+json" },
+          cache: "no-store"
+        });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const sha = data && data.sha ? String(data.sha).slice(0, 7) : null;
+        if (!sha) return;
+        if (isInitial || !lastSeenGitSha) {
+          lastSeenGitSha = sha;
+          const tsEl = document.getElementById("game-build-ts");
+          if (tsEl) tsEl.textContent = "GitHub Live · #" + sha;
+          return;
+        }
+        if (sha !== lastSeenGitSha) {
+          lastSeenGitSha = sha;
+          liveBuildVersion++;
+          const msg = (data.commit && data.commit.message ? data.commit.message.split("\n")[0] : ("New commit #" + sha));
+          handleIncomingBuildUpdate({ version: liveBuildVersion, file: "GitHub Pages #" + sha, summary: "Agents shipped: " + msg });
+        }
+      } catch (e) {}
+    }
+
+    function updateCloudSyncUi() {
+      const hasTok = !!getGhToken();
+      const btn = document.getElementById("btn-cloud-sync");
+      const status = document.getElementById("cloud-sync-status");
+      const bridgePill = document.getElementById("mayor-bridge-pill");
+      if (btn) {
+        btn.textContent = gameLiveAvailable ? "VM Bridge ON" : (hasTok ? "Cloud Auto-Sync: ON" : "Cloud Auto-Sync");
+      }
+      if (status) {
+        status.textContent = gameLiveAvailable ? "Local VM Bridge" : (hasTok ? "Auto-Sync ACTIVE" : "1-Click Mode");
+        status.className = (gameLiveAvailable || hasTok)
+          ? "px-2 py-0.5 rounded font-mono bg-[var(--background)] border border-[var(--success)] text-[var(--success)]"
+          : "px-2 py-0.5 rounded font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]";
+      }
+      if (bridgePill) {
+        if (gameLiveAvailable) {
+          bridgePill.textContent = "Live VM Bridge (HTTP)";
+          bridgePill.className = "px-2 py-0.5 rounded font-mono text-xs bg-[var(--background)] border border-[var(--success)] text-[var(--success)]";
+        } else if (hasTok) {
+          bridgePill.textContent = "Cloud Auto-Sync (GitHub)";
+          bridgePill.className = "px-2 py-0.5 rounded font-mono text-xs bg-[var(--background)] border border-[var(--success)] text-[var(--success)]";
+        } else if (sameOriginGameAvailable) {
+          bridgePill.textContent = "GitHub Pages Live + Sync";
+          bridgePill.className = "px-2 py-0.5 rounded font-mono text-xs bg-[var(--background)] border border-[var(--primary)] text-[var(--primary)]";
+        } else {
+          bridgePill.textContent = "In-Tab Live + Copy Bridge";
+          bridgePill.className = "px-2 py-0.5 rounded font-mono text-xs bg-[var(--background)] border border-[var(--primary)] text-[var(--primary)]";
+        }
+      }
+    }
+
+    async function checkLiveBridgeOnBoot() {
+      if (gameLiveChecked) return gameLiveAvailable;
+      gameLiveChecked = true;
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        try {
+          const resp = await fetch("/api/build-status?t=" + Date.now(), { cache: "no-store" });
+          gameLiveAvailable = resp.ok;
+        } catch (e) {
+          gameLiveAvailable = false;
+        }
+        if (gameLiveAvailable) {
+          sameOriginGameAvailable = true;
+        } else {
+          try {
+            const gResp = await fetch("../index.html", { method: "HEAD", cache: "no-store" });
+            sameOriginGameAvailable = gResp.ok;
+          } catch (e) {
+            sameOriginGameAvailable = false;
+          }
+        }
+      }
+      if (sameOriginGameAvailable) {
+        try {
+          const lResp = await fetch("./ledger.json?t=" + Date.now(), { cache: "no-store" });
+          if (lResp.ok) {
+            const diskLedger = await lResp.json();
+            if (diskLedger && Array.isArray(diskLedger.projects)) {
+              diskLedger.projects.forEach(applyLedgerProjectSync);
+            }
+          }
+        } catch (e) {}
+      }
+      if (gameLiveAvailable) {
+        connectLiveStream();
+      } else if (sameOriginGameAvailable && !ghCommitPollTimer) {
+        pollGitHubLatestCommit(true);
+        ghCommitPollTimer = setInterval(() => pollGitHubLatestCommit(false), 30000);
+      }
+      updateCloudSyncUi();
+      return gameLiveAvailable;
+    }
+
+    async function initLatestGameTab() {
+      await checkLiveBridgeOnBoot();
+      const inlineMount = document.getElementById("game-inline-mount");
+      const iframeEl = document.getElementById("game-live-iframe");
+      const pill = document.getElementById("live-sse-pill");
+      const urlEl = document.getElementById("game-iframe-url");
+      if (sameOriginGameAvailable) {
+        if (inlineMount) inlineMount.classList.add("hidden");
+        if (iframeEl) iframeEl.classList.remove("hidden");
+        if (!gameIframeLoaded) mountGameIframe(false, "v" + liveBuildVersion);
+        if (gameLiveAvailable) {
+          connectLiveStream();
+        } else if (pill) {
+          pill.textContent = "Sync: GitHub Pages Live";
+          pill.className = "px-2 py-0.5 rounded-full font-mono bg-[var(--background)] border border-[var(--success)] text-[var(--success)]";
+        }
+      } else {
+        if (iframeEl) iframeEl.classList.add("hidden");
+        if (inlineMount) inlineMount.classList.remove("hidden");
+        if (pill) {
+          pill.textContent = "Embedded WebGL2: PLAYABLE";
+          pill.className = "px-2 py-0.5 rounded-full font-mono bg-[var(--background)] border border-[var(--success)] text-[var(--success)]";
+        }
+        if (urlEl) urlEl.textContent = "Native In-Tab WebGL2 (Zero-Network Bundle)";
+        if (typeof window.__bootEmbeddedChibiGame === "function") {
+          await window.__bootEmbeddedChibiGame();
+        }
+        if (window.__chibiHotSwap && window.__chibiHotSwap.applyHotPatch) {
+          while (pendingStandalonePatches.length) {
+            window.__chibiHotSwap.applyHotPatch(pendingStandalonePatches.shift());
+          }
+        }
+        if (window.__chibiHotSwap && window.__chibiHotSwap.syncLayout) {
+          setTimeout(() => window.__chibiHotSwap.syncLayout(), 60);
+        }
+      }
+      updateDiffImages();
+    }
+
+    function selectTab(tabName) {
+      const valid = ["overview", "projects", "qa", "pnl", "game"];
+      activeTab = valid.includes(tabName) ? tabName : "overview";
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const on = b.dataset.tab === activeTab;
+        const accent = b.dataset.tab === "game" && !on ? "text-[var(--success)]" : (on ? "text-[var(--primary-foreground)]" : "text-[var(--foreground)]");
+        b.className = "tab-btn px-3 py-2 rounded-lg font-semibold cursor-pointer " + (on ? "bg-[var(--primary)] " : "bg-[var(--card)] border border-[var(--border)] ") + accent;
+      });
+      valid.forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== activeTab);
+      });
+      if (activeTab === "overview") { resizeCanvas(); drawMap(); }
+      if (activeTab === "game") { initLatestGameTab(); }
+    }
+
+    // ---- EVENT WIRING ----
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => selectTab(btn.dataset.tab));
+    });
+
+    document.getElementById("btn-auto-apply").addEventListener("click", (e) => {
+      autoApplyUpdates = !autoApplyUpdates;
+      e.target.textContent = autoApplyUpdates ? "Auto-Apply: ON (Keep Run)" : "Auto-Apply: Notify Only";
+      e.target.className = "px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer hover:opacity-90 " + (autoApplyUpdates ? "bg-[var(--success)] text-white" : "bg-[var(--background)] border border-[var(--warning)] text-[var(--warning)]");
+    });
+
+    document.getElementById("btn-apply-live-update").addEventListener("click", () => {
+      hotReloadPreserveRun("v" + liveBuildVersion);
+    });
+
+    document.getElementById("btn-dismiss-live-update").addEventListener("click", () => {
+      document.getElementById("live-update-banner").classList.add("hidden");
+    });
+
+    document.querySelectorAll(".hp-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.hp;
+        let payload = null;
+        if (mode === "lit") {
+          payload = { author: "Mayor + Sora", summary: "Switched to 3-Point Lit shader live", patch: { shadingMode: "lit", toast: "✨ Live Patch: 3-Point Lit Shader Enabled!" } };
+        } else if (mode === "unlit") {
+          payload = { author: "Mayor + Sora", summary: "Switched to Unlit Cel-Ink albedo live", patch: { shadingMode: "unlit", showOutline: true, toast: "🎨 Live Patch: Crisp Unlit Cel-Ink Enabled!" } };
+        } else if (mode === "surge") {
+          payload = { author: "Mayor + Rory", summary: "Triggered Harmonic Surge boost live", patch: { triggerSurge: true, storyAnnouncement: { speaker: "girl", text: "Whoa! Feel that golden wind down the Red String—the Village just supercharged us!" }, toast: "⚡ Live Patch: Harmonic Surge Boost!" } };
+        } else if (mode === "split") {
+          liveSplitState = !liveSplitState;
+          payload = { author: "Mayor + Kael", summary: liveSplitState ? "Enabled 2P Local Split-Screen live" : "Switched to Solo Swap live", patch: { coop2P: liveSplitState, toast: liveSplitState ? "🎮 Live Patch: 2P Local Split-Screen Active!" : "🎮 Live Patch: Solo Swap Mode Active!" } };
+        }
+        if (!payload) return;
+        if (gameLiveAvailable) {
+          fetch("/api/live-patch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          }).catch(() => sendHotPatchActive(payload.patch, liveBuildVersion));
+        } else {
+          sendHotPatchActive(payload.patch, liveBuildVersion);
+          pushLiveFeedEntry("patch", "0-Reload Patch · " + payload.author, payload.summary);
+        }
+      });
+    });
+
+    document.querySelectorAll(".gview-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        gameSubView = btn.dataset.gview;
+        document.querySelectorAll(".gview-btn").forEach(b => {
+          const on = b.dataset.gview === gameSubView;
+          b.className = "gview-btn px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer " + (on ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]");
+        });
+        document.getElementById("game-sub-live").classList.toggle("hidden", gameSubView !== "live");
+        document.getElementById("game-sub-diff").classList.toggle("hidden", gameSubView !== "diff");
+        if (gameSubView === "diff") updateDiffImages();
+      });
+    });
+
+    document.querySelectorAll(".vp-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        gameViewport = btn.dataset.vp;
+        document.querySelectorAll(".vp-btn").forEach(b => {
+          const on = b.dataset.vp === gameViewport;
+          b.className = "vp-btn px-2 py-1.5 rounded-lg font-mono font-semibold cursor-pointer " + (on ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]");
+        });
+        const shell = document.getElementById("game-iframe-shell");
+        if (gameViewport === "mobile") {
+          shell.style.width = "390px";
+          shell.style.maxWidth = "100%";
+          shell.style.height = "720px";
+        } else {
+          shell.style.width = "100%";
+          shell.style.maxWidth = "100%";
+          shell.style.height = "600px";
+        }
+        if (window.__chibiHotSwap && window.__chibiHotSwap.syncLayout) {
+          setTimeout(() => window.__chibiHotSwap.syncLayout(), 80);
+        }
+      });
+    });
+
+    document.querySelectorAll(".shot-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentDiffShot = btn.dataset.shot;
+        document.querySelectorAll(".shot-btn").forEach(b => {
+          const on = b.dataset.shot === currentDiffShot;
+          b.className = "shot-btn px-2.5 py-1 rounded-lg font-semibold cursor-pointer " + (on ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]");
+        });
+        updateDiffImages();
+      });
+    });
+
+    document.getElementById("btn-reload-game").addEventListener("click", () => {
+      if (sameOriginGameAvailable) {
+        hotReloadPreserveRun("v" + liveBuildVersion);
+      } else if (window.__chibiHotSwap && window.__chibiHotSwap.applyHotPatch) {
+        window.__chibiHotSwap.applyHotPatch({ toast: "⚡ Native Embedded Build is Already Latest!" });
+      }
+    });
+
+    document.getElementById("btn-fullscreen-game").addEventListener("click", () => {
+      const target = sameOriginGameAvailable
+        ? document.getElementById("game-live-iframe")
+        : document.getElementById("game-wrap");
+      if (target && target.requestFullscreen) {
+        target.requestFullscreen().catch(() => {});
+      }
+    });
+
+    document.querySelectorAll(".proj-filter").forEach(btn => {
+      btn.addEventListener("click", () => {
+        projFilter = btn.dataset.filter;
+        document.querySelectorAll(".proj-filter").forEach(b => {
+          const on = b.dataset.filter === projFilter;
+          b.classList.toggle("bg-[var(--primary)]", on);
+          b.classList.toggle("text-[var(--primary-foreground)]", on);
+          b.classList.toggle("bg-[var(--background)]", !on);
+          b.classList.toggle("border", !on);
+        });
+        renderProjects();
+      });
+    });
+
+    document.getElementById("proj-search").addEventListener("input", (e) => {
+      projSearch = e.target.value;
+      renderProjects();
+    });
+
+    document.getElementById("projects-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest(".proj-act");
+      if (!btn) return;
+      handleProjectAction(btn.dataset.id, btn.dataset.act);
+    });
+
+    document.getElementById("btn-kill-cancel").addEventListener("click", () => {
+      pendingKillId = null;
+      document.getElementById("kill-modal").classList.add("hidden");
+    });
+
+    document.getElementById("btn-kill-confirm").addEventListener("click", () => {
+      const p = state.projects.find(x => x.id === pendingKillId);
+      if (p) {
+        const prevStatus = p.status;
+        const prevVotes = p.votes;
+        const reason = document.getElementById("kill-reason-input").value.trim() || "Manually killed by Mayor directive.";
+        p.status = "KILLED";
+        p.verdict = "KILL";
+        p.killReason = reason;
+        p.votes = Math.min(p.votes, AUTO_KILL_THRESHOLD);
+        dispatchArc(3, podIndexById(p.ownerPod), "Cyrus", "KILLED " + p.id + "!", "Mayor killed " + p.id + " (" + p.name + "). Reason: " + reason, "Lantern Keep (Cyrus)");
+        recordBoardInteraction(p, "kill", prevStatus, prevVotes);
+        saveState();
+        updateKpis();
+        renderProjects();
+      }
+      pendingKillId = null;
+      document.getElementById("kill-modal").classList.add("hidden");
+    });
+
+    function parseLiveGamePatch(text) {
+      const low = text.toLowerCase();
+      const patch = {};
+      const notes = [];
+      if (/\b(3-?pt|3-?point|lit|cel|genshin)\b/.test(low) && !low.includes("unlit")) {
+        patch.shadingMode = "lit";
+        notes.push("Genshin Cel-Lit shader enabled");
+      } else if (low.includes("unlit")) {
+        patch.shadingMode = "unlit";
+        notes.push("Unlit albedo enabled");
+      }
+      if (low.includes("outline off") || low.includes("hide outline") || low.includes("no outline")) {
+        patch.showOutline = false;
+        notes.push("ink outlines hidden");
+      } else if (low.includes("outline on") || low.includes("show outline")) {
+        patch.showOutline = true;
+        notes.push("ink outlines enabled");
+      }
+      if (low.includes("arcade") && (low.includes("mode") || low.includes("switch"))) {
+        patch.gameMode = "arcade";
+        notes.push("Arcade Mode active");
+      } else if (low.includes("cozy") && (low.includes("mode") || low.includes("switch"))) {
+        patch.gameMode = "cozy";
+        notes.push("Cozy Co-op Mode active");
+      }
+      if (low.includes("2p") || low.includes("split")) {
+        patch.coop2P = true;
+        notes.push("2P Local Split-Screen enabled");
+      } else if (low.includes("solo")) {
+        patch.coop2P = false;
+        notes.push("Solo Swap mode enabled");
+      }
+      if (low.includes("surge") || low.includes("boost") || low.includes("supercharge")) {
+        patch.triggerSurge = true;
+        notes.push("Harmonic Surge 3.0x triggered");
+      }
+      const mStory = text.match(/(?:story|announce|say)\s*:\s*(.+)$/i);
+      if (mStory) {
+        const line = mStory[1].trim();
+        patch.storyAnnouncement = { speaker: "girl", text: line };
+        notes.push('story beat "' + line + '" displayed');
+      }
+      return notes.length ? { patch, notes } : null;
+    }
+
+    function autoSyncChatDirectiveToCloud(localId, podId, text) {
+      if (!getGhToken()) return false;
+      const podLabel = podId === "all" ? "@all" : ("@" + PODS[podIndexById(podId)].name);
+      const title = "[Mayor " + localId + " " + podLabel + "] " + text.slice(0, 72);
+      const body = "### Automated Mayor Chat Directive\n- **ID:** `" + localId + "`\n- **Target Pod:** `" + podId + "` (" + podLabel + ")\n- **Directive:** " + text + "\n\nDispatch real village subagents in `/home/antigravity/sbang002/chibi-skybound`, run QA verification, rebuild Command Center, and push live to GitHub Pages.";
+      postGitHubDispatch(title, body, ["mayor-dispatch"]).then(res => {
+        if (res && res.ok) {
+          applyDirectiveResult({
+            id: localId + "-GH",
+            pod: podId === "all" ? "pod4_command" : podId,
+            who: "Juno",
+            status: "EXECUTED",
+            summary: "[" + localId + "] Auto-sent to Agent via GitHub Issue #" + res.number + "! The VM bridge polls every 25s to execute live/ledger/QA orders & stage coding directives for Antigravity pods."
+          });
+        } else {
+          state.queuedDirectives.push({ id: localId, pod: podId, text });
+          applyDirectiveResult({
+            id: localId + "-ERR",
+            pod: "pod4_command",
+            who: "Juno",
+            status: "ERROR",
+            summary: "[" + localId + "] Cloud Auto-Sync token rejected (HTTP " + (res ? res.status : "err") + "). Re-check your token in Cloud Auto-Sync or click 'Send to Agent'."
+          });
+        }
+      });
+      return true;
+    }
+
+    function executeLocalMayorDirective(podId, text) {
+      const localId = "DIR-L" + String(state.mayorDirectives).padStart(3, "0");
+      const low = text.toLowerCase();
+
+      // 1. Live Game Hot-Patch (works natively inside Tab 5 on Home PC & offline!)
+      const parsed = parseLiveGamePatch(text);
+      if (parsed) {
+        const summary = "Mayor Live Directive: " + parsed.notes.join(", ");
+        parsed.patch.toast = "📯 " + summary;
+        const alreadyBooted = sameOriginGameAvailable ? gameIframeLoaded : !!(window.__chibiHotSwap && window.__chibiHotSwap.applyHotPatch);
+        sendHotPatchActive(parsed.patch, liveBuildVersion);
+        pushLiveFeedEntry("patch", "Mayor Chat Live Patch", summary);
+        applyDirectiveResult({
+          id: localId,
+          pod: "pod1_builders",
+          who: "Sora",
+          status: "APPLIED_LIVE",
+          summary: alreadyBooted
+            ? ("[" + localId + "] EXECUTED LIVE in Tab 5: " + summary + ".")
+            : ("[" + localId + "] STAGED FOR TAB 5: " + summary + " — open Tab 5 ('Play Latest Build') to see it live immediately!")
+        });
+        return;
+      }
+
+      // 2. Real Board Governance (Kill / Revive / Upvote / Downvote)
+      const mGov = text.match(/\b(kill|revive|upvote|downvote)\s+((?:PROJ|KILL)-\d+)\b/i);
+      if (mGov) {
+        const act = mGov[1].toLowerCase();
+        const pid = mGov[2].toUpperCase();
+        const p = state.projects.find(x => x.id.toUpperCase() === pid);
+        if (p) {
+          const prevStatus = p.status;
+          const prevVotes = p.votes;
+          if (act === "kill") {
+            p.status = "KILLED";
+            p.verdict = "KILL";
+            p.killReason = "Mayor chat directive [" + localId + "]: " + text;
+            p.votes = Math.min(p.votes, AUTO_KILL_THRESHOLD);
+          } else if (act === "revive") {
+            p.status = "ACTIVE";
+            p.verdict = "CONDITIONAL";
+            p.killReason = null;
+            p.votes = Math.max(0, p.votes);
+          } else if (act === "upvote") {
+            p.votes++;
+            if (p.status === "KILLED" && p.votes >= 0) {
+              p.status = "ACTIVE";
+              p.verdict = "CONDITIONAL";
+              p.killReason = null;
+            }
+          } else if (act === "downvote") {
+            p.votes--;
+            if (p.status === "ACTIVE" && p.votes <= AUTO_KILL_THRESHOLD) {
+              p.status = "KILLED";
+              p.verdict = "KILL";
+              p.killReason = "Auto-killed at " + p.votes + " votes via Mayor chat [" + localId + "]";
+            }
+          }
+          recordBoardInteraction(p, act, prevStatus, prevVotes);
+          saveState();
+          updateKpis();
+          renderProjects();
+          applyDirectiveResult({
+            id: localId,
+            pod: "pod4_command",
+            who: "Cyrus",
+            status: "EXECUTED",
+            summary: "[" + localId + "] Updated Active vs. Killed Board: " + pid + " -> " + p.status + " (" + p.verdict + ", votes=" + p.votes + ")." + (getGhToken() ? " Synced to Agent via GitHub!" : " Click 'Send to Agent' or 'Copy AI Orders' to dispatch.")
+          });
+          return;
+        }
+      }
+
+      // 3. Multi-File AI Coding / QA Directive -> Auto-sync via GitHub Cloud if configured, else queue honestly!
+      if (autoSyncChatDirectiveToCloud(localId, podId, text)) {
+        return;
+      }
+
+      if (["run qa", "run test", "static", "integrity", "verify build", "check gate", "playwright", "rebuild", "bundle"].some(w => low.includes(w))) {
+        state.queuedDirectives.push({ id: localId, pod: podId, text });
+        applyDirectiveResult({
+          id: localId,
+          pod: "pod2_qa",
+          who: "Vex",
+          status: "QUEUED_FOR_AI_PODS",
+          summary: "[" + localId + "] Queued VM QA command. Enable 'Cloud Auto-Sync' (or click 'Send to Agent' / 'Copy AI Orders') to trigger Antigravity's QA runner!"
+        });
+        return;
+      }
+
+      state.queuedDirectives.push({ id: localId, pod: podId, text });
+      applyDirectiveResult({
+        id: localId,
+        pod: podId === "all" ? "pod4_command" : podId,
+        who: "Juno",
+        status: "QUEUED_FOR_AI_PODS",
+        summary: "[" + localId + "] Queued for real AI coding pods (not simulated). Click 'Send to Agent' (1-click GitHub Issue), enable 'Cloud Auto-Sync' for zero-click sending, or click 'Copy AI Orders'!"
+      });
+    }
+
+    function submitMayorDirective(podId, text) {
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      state.mayorDirectives++;
+      const podLabel = podId === "all" ? "@all" : ("@" + PODS[podIndexById(podId)].name);
+      state.chat.unshift({
+        from: "Mayor → " + podLabel,
+        pod: "mayor",
+        time: "Just now",
+        text: clean
+      });
+      if (state.chat.length > 45) state.chat.length = 45;
+      const tIdx = podId === "all" ? 0 : podIndexById(podId);
+      dispatchArc(3, tIdx, "Juno", "Routing Mayor order...", null);
+      saveState();
+      updateKpis();
+      renderChat();
+
+      if (gameLiveAvailable) {
+        fetch("/api/mayor-directive", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pod: podId, text: clean })
+        })
+          .then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
+          .then(res => {
+            if (res && res.entry && res.entry.id) {
+              pendingHttpDirectives.set(res.entry.id, res.entry);
+            }
+          })
+          .catch(() => executeLocalMayorDirective(podId, clean));
+      } else {
+        executeLocalMayorDirective(podId, clean);
+      }
+    }
+
+    function copyTextFallback(str) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(str).catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = str;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta);
+        });
+      }
+      const ta = document.createElement("textarea");
+      ta.value = str;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      return Promise.resolve();
+    }
+
+    function buildMayorDispatchText() {
+      const orders = state.queuedDirectives || [];
+      const baseById = Object.fromEntries(BASELINE_PROJECTS.map(p => [p.id, p]));
+      const boardDiffs = state.projects.filter(p => {
+        const b = baseById[p.id];
+        return b && (b.status !== p.status || b.verdict !== p.verdict || b.votes !== p.votes);
+      });
+      const lines = ["Mayor Dispatch from Skybound Village Command Center:"];
+      if (orders.length) {
+        lines.push("", "Queued Pod Directives & Card Interactions:");
+        orders.forEach(o => {
+          const pName = o.pod === "all" ? "@all" : ("@" + PODS[podIndexById(o.pod)].name);
+          lines.push("- [" + (o.id || "DIR") + " " + pName + "] " + o.text);
+        });
+      }
+      if (boardDiffs.length) {
+        lines.push("", "Active vs. Killed Board Governance Changes:");
+        boardDiffs.forEach(p => {
+          lines.push("- " + p.id + " (" + p.name + "): status=" + p.status + ", verdict=" + p.verdict + ", votes=" + p.votes + (p.killReason ? (" | reason: " + p.killReason) : ""));
+        });
+      }
+      if (!orders.length && !boardDiffs.length) {
+        lines.push("- Check village/mayor_directives.json, village/board_events.json, and village/ledger.json, and execute the top priority updates.");
+      }
+      lines.push("", "Dispatch real subagents to implement these changes in /home/antigravity/sbang002/chibi-skybound, verify with tests/static_integrity.mjs --strict & Playwright QA, rebuild Command Center, and push live to GitHub Pages.");
+      return lines.join("\n");
+    }
+
+    document.getElementById("btn-copy-ai-orders").addEventListener("click", (e) => {
+      copyTextFallback(buildMayorDispatchText());
+      const btn = e.currentTarget;
+      const oldTxt = btn.textContent;
+      btn.textContent = "Copied Dispatch!";
+      setTimeout(() => { btn.textContent = oldTxt; }, 1600);
+    });
+
+    document.getElementById("btn-send-gh-issue").addEventListener("click", async (e) => {
+      const body = buildMayorDispatchText();
+      const title = "[Mayor Dispatch] " + (state.queuedDirectives.length ? state.queuedDirectives[0].text.slice(0, 68) : "Priority & Board Update");
+      if (getGhToken()) {
+        const btn = e.currentTarget;
+        btn.textContent = "Sending...";
+        const res = await postGitHubDispatch(title, body, ["mayor-dispatch"]);
+        if (res && res.ok) {
+          state.queuedDirectives = [];
+          saveState();
+          updateKpis();
+          state.chat.unshift({
+            from: "Cloud Sync (Lantern Keep)",
+            pod: "pod4_command",
+            time: "SENT #" + res.number,
+            status: "EXECUTED",
+            text: "Dispatched queued orders to Agent via GitHub Issue #" + res.number + "!"
+          });
+          renderChat();
+          btn.textContent = "Sent #" + res.number + "!";
+          setTimeout(() => { btn.textContent = "Send to Agent"; }, 2200);
+          return;
+        }
+        btn.textContent = "Send to Agent";
+      }
+      const url = "https://github.com/" + GITHUB_REPO + "/issues/new?labels=mayor-dispatch&title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
+      window.open(url, "_blank", "noopener");
+    });
+
+    // Cloud Auto-Sync Modal wiring
+    document.getElementById("btn-cloud-sync").addEventListener("click", () => {
+      document.getElementById("gh-pat-input").value = getGhToken();
+      document.getElementById("cloud-sync-msg").textContent = "";
+      updateCloudSyncUi();
+      document.getElementById("cloud-sync-modal").classList.remove("hidden");
+    });
+    document.getElementById("btn-cloud-close").addEventListener("click", () => {
+      document.getElementById("cloud-sync-modal").classList.add("hidden");
+    });
+    document.getElementById("btn-cloud-save").addEventListener("click", () => {
+      const tok = document.getElementById("gh-pat-input").value.trim();
+      try {
+        if (tok) localStorage.setItem(GH_PAT_KEY, tok);
+        else localStorage.removeItem(GH_PAT_KEY);
+      } catch (e) {}
+      updateCloudSyncUi();
+      document.getElementById("cloud-sync-msg").textContent = tok ? "Auto-Sync enabled!" : "Switched to 1-Click Mode";
+      setTimeout(() => document.getElementById("cloud-sync-modal").classList.add("hidden"), 700);
+    });
+    document.getElementById("btn-cloud-clear").addEventListener("click", () => {
+      try { localStorage.removeItem(GH_PAT_KEY); } catch (e) {}
+      document.getElementById("gh-pat-input").value = "";
+      updateCloudSyncUi();
+      document.getElementById("cloud-sync-msg").textContent = "Token cleared";
+    });
+
+    document.getElementById("mayor-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("mayor-input");
+      const pod = document.getElementById("target-pod").value;
+      submitMayorDirective(pod, inp.value);
+      inp.value = "";
+    });
+
+    document.querySelectorAll(".quick-dir").forEach(btn => {
+      btn.addEventListener("click", () => {
+        submitMayorDirective(btn.dataset.pod, btn.dataset.text);
+      });
+    });
+
+    document.getElementById("btn-loop-toggle").addEventListener("click", (e) => {
+      loopRunning = !loopRunning;
+      e.target.textContent = loopRunning ? "Pause Loop" : "Resume Loop";
+      const badge = document.getElementById("hdr-loop-badge");
+      badge.innerHTML = `<span class="inline-block w-2 h-2 rounded-full ${loopRunning ? "bg-[var(--success)]" : "bg-[var(--warning)]"}"></span> Autonomous Loop: ${loopRunning ? "RUNNING" : "PAUSED"}`;
+    });
+
+    document.getElementById("btn-step-tick").addEventListener("click", stepAutonomousTick);
+    document.getElementById("btn-speed").addEventListener("click", (e) => {
+      speedMul = speedMul === 1 ? 2 : 1;
+      e.target.textContent = "Speed: " + speedMul + "x";
+    });
+
+    document.getElementById("btn-reset-state").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      pendingStandalonePatches.length = 0;
+      state = loadState();
+      updateKpis();
+      renderChat();
+      renderProjects();
+    });
+
+    document.getElementById("btn-export-ledger").addEventListener("click", (e) => {
+      const json = JSON.stringify({ sprint: "Sprint 01", projects: state.projects }, null, 2);
+      copyTextFallback(json);
+      e.target.textContent = "Copied!";
+      setTimeout(() => { e.target.textContent = "Copy Ledger JSON"; }, 1400);
+    });
+
+    let lastTs = performance.now();
+    function raf(now) {
+      if (activeTab === "game") {
+        lastTs = now;
+        setTimeout(() => requestAnimationFrame(raf), 1000);
+        return;
+      }
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (loopRunning) {
+        tGlobal += dt * speedMul;
+        activeArc.t += dt * 0.22 * speedMul;
+        if (activeArc.t >= 1.15) stepAutonomousTick();
+      }
+      if (activeTab === "overview") drawMap();
+      requestAnimationFrame(raf);
+    }
+
+    window.addEventListener("resize", () => { resizeCanvas(); drawMap(); });
+    window.addEventListener("themechange", () => { readTheme(); drawMap(); });
+
+    readTheme();
+    resizeCanvas();
+    updateKpis();
+    renderInspector();
+    renderChat();
+    renderProjects();
+    renderStaticTelemetry();
+    checkLiveBridgeOnBoot();
+    const initHash = (window.location.hash || "").replace("#", "");
+    if (initHash) selectTab(initHash);
+    requestAnimationFrame(raf);
+  })();
+  </script>
+  <!-- __EMBEDDED_GAME_BUNDLE__ -->
+</body>
+</html>

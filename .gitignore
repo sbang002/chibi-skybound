@@ -1,0 +1,9 @@
+# Python / runtime caches
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+
+# Ephemeral VM sync state & scratch screenshot staging
+village/github_sync_state.json
+village/pods/pod2_qa/screenshots_genshin/

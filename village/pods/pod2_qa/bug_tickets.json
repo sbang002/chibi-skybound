@@ -1,0 +1,339 @@
+[
+  {
+    "id": "BUG-001",
+    "severity": "P0",
+    "category": "ui",
+    "title": "Mobile 390x844 HUD Catastrophic Overlaps: #coop-banner Buries Top HUD & Menu Button, Virtual Joystick Crushed to 48x112px, Critter Prompt Buried Under Touch Buttons",
+    "evidence": "index.html:249-288, index.html:324 (hardcoded top:54px), index.html:432 (hardcoded bottom:52px), index.html:452-463; Live Playwright Mobile 390x844 (village/pods/pod2_qa/screenshots/mobile_gameplay.png & qa_results.json): #hud-top wraps to height 102px (bottom:114px) overlapping #coop-banner (top:54px) by 358.8x60px (21,528 px^2), completely hiding the Menu button, star counter, and timer; #joy-base (intended 112x112px circle) is crushed horizontally to 48x112px because .touch-zone flex row fits 5 right-side buttons totaling 310px without flex-shrink:0; #critter-prompt-wrap (top:764..792) overlaps .touch-zone (top:712..824) by 349.2x28px (9,778 px^2) and prompts 'Press T' on touchscreen.",
+    "repro_steps": [
+      "Open index.html on a 390x844 portrait mobile viewport with touch enabled (pointer: coarse).",
+      "Click 'Start 12-Sector Expedition ->'.",
+      "Observe top HUD overlapping the #coop-banner objective box, the squashed vertical #joy-base thumbstick, and #critter-prompt-wrap trapped behind SWAP/ACT/PULL/RUN/JUMP."
+    ],
+    "impact": "Mobile portrait gameplay is effectively unplayable: players cannot tap the Settings/Menu button, cannot read vitals/stars/timer, cannot use the deformed 48px-wide thumbstick reliably, and cannot tap contextual interact prompts.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Replace hardcoded top:54px on #coop-banner with a unified vertical flex HUD container (or responsive @media (max-width: 768px) layout with compact collapsible top bar). Add flex-shrink:0 to #joy-base, arrange mobile action buttons in an ergonomic 2-row arc/cluster at bottom-right so total width fits <350px, lift #critter-prompt-wrap above .touch-zone (e.g. bottom:148px on coarse pointers), and render touch-friendly 'Tap to Pet/Interact' copy instead of 'Press T'.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (index.html:139-163, 184-194, 516-531; game.js:3348-3360, 9823-9828). Live Playwright Mobile 390x844 (qa_results.json & screenshots_wave2/mobile_gameplay.png): 0 HUD overlaps (0 px^2 vs 31,306 px^2 in Wave 1), 0 clipped elements, doc_overflow_x=false; #hud-top (bottom:78px) sits 8px above #coop-banner (top:86px) via ResizeObserver syncHudLayout(); #joy-base is a perfect 88x88px circle (flex-shrink:0, vs 48x112px squashed in Wave 1); .touch-cluster arranges SWAP/ACT/PULL above RUN/JUMP; #critter-prompt-wrap (bottom:696px) clears .touch-zone (top:720px) by 24px and renders touch-friendly '🦊 Tap to Pet Forest Fox (Nimble Speed +10s Time)'."
+  },
+  {
+    "id": "BUG-002",
+    "severity": "P0",
+    "category": "controls",
+    "title": "KeyE Dual-Binding Collision: Holding E to Orbit Camera Right Triggers Wave Emote and Involuntary Jump",
+    "evidence": "game.js:4507-4508 (keydown 'KeyE' calls triggerEmote), game.js:3399 (triggerEmote sets ch.vy = 5.4; ch.grounded = false), game.js:6670-6671 (keys['KeyE'] orbits camYaw -= dt * 2.1), GDD.md:32 ('Q/E or Drag camera'), index.html:185 ('E: Wave'); Live Playwright (qa_results.json): holding KeyE immediately fires toast 'Boy waved & cheered! (Hold V to Peek Partner)' while rotating camera.",
+    "repro_steps": [
+      "Start any chapter on Desktop.",
+      "Stand near a platform edge and hold E to rotate the camera right (paired with Q to rotate left).",
+      "Observe character involuntarily jumping (vy=5.4), playing cheer SFX, spawning particles, and firing the wave toast while the camera spins."
+    ],
+    "impact": "Basic camera control causes involuntary jumps near cliffs/hazards (potentially causing falls/heart loss in Arcade Mode) and fires unintended emotes; conversely pressing E to wave jerks camera yaw.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Decouple emote and camera orbit bindings (e.g. move Emote/Wave to KeyH or KeyX or digit 1, keep Q/E strictly for camera orbit, and update index.html:185 and controls-hint accordingly). Also avoid forcing an upward jump impulse on a cosmetic wave unless explicitly triggered.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (game.js:5461-5465; index.html:238, 507, 510; GDD.md:36-37). Wave/High-Five moved to KeyH (Hana/Solo) and Period (Ren 2P); KeyE is strictly camera orbit right. Static integrity: '[PASS] [KEYBINDINGS] Zero active-gameplay keybinding collisions across 37 bound key codes'. Live Playwright (qa_results.json & Wave 2 probe): key_e_conflict=false, holding KeyE causes zero toast change and zero jump/emote, while pressing KeyH fires '🎀 Hana waved & cheered! (H: Wave · P / 1-4: 3D Ping · V: Peek)'."
+  },
+  {
+    "id": "BUG-003",
+    "severity": "P0",
+    "category": "controls",
+    "title": "2P Local Boy Jump (Enter) Re-Activates Last-Focused HUD Button (Re-Opens Menu / Toggles Mode Mid-Gameplay)",
+    "evidence": "game.js:4473 omits 'Enter' from e.preventDefault() list (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab']); game.js:4495-4498 binds 'Enter' to Boy Jump in 2P Local; Live Playwright Phase 2 (village/pods/pod2_qa/screenshots/2p_split.png & qa_results.json): after clicking Menu -> 2P Co-op -> Menu (closing drawer), pressing Enter to jump as Boy triggers a synthetic browser click on focused #btn-hud-drawer, reopening #hud-drawer right over gameplay.",
+    "repro_steps": [
+      "Start a game on Desktop.",
+      "Click 'Menu', click 'Solo Swap' to switch to '2P Co-op', then click 'Menu' again to close the drawer (leaving DOM focus on #btn-hud-drawer).",
+      "Press Enter to jump as Boy (Player 2).",
+      "Observe the Settings Menu Drawer popping back open on every jump (or if #btn-coop/#btn-reset/#btn-title was last clicked, toggling modes or restarting the chapter mid-jump)."
+    ],
+    "impact": "Breaks 2P Local Co-op immediately after toggling mode via the HUD drawer; every Player 2 jump repeatedly pops the menu open or triggers destructive buttons (Restart/Title) unless the player manually clicks the canvas.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Add 'Enter' to the e.preventDefault() array in game.js:4473 whenever gameStarted && !courseWon && !courseLost and activeElement is not INPUT/TEXTAREA, and call e.currentTarget.blur() (or canvas.focus()) in all HUD button click handlers.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (game.js:5377-5380 global click blur on button elements, game.js:5402 e.preventDefault() on Enter during active gameplay when !modalOpen). Live Playwright Phase 2 (qa_results.json & screenshots_wave2/2p_split.png): drawer_closed_before_enter=true, enter_jump_retriggered_focused_menu_bug=false, 0 HUD overlaps during 2P split gameplay."
+  },
+  {
+    "id": "BUG-004",
+    "severity": "P0",
+    "category": "netcode",
+    "title": "Online 2P 'Resume Sector Checkpoint' Button Passes MouseEvent as Truthy fromRemote, Breaking Epoch Sync and Re-Introducing 0-Heart Lose Loop",
+    "evidence": "game.js:4614 (cpBtnEl.addEventListener('click', retryFromCheckpoint)) directly passes DOM PointerEvent/MouseEvent as the first parameter to retryFromCheckpoint(fromRemote = false) (game.js:3430). Inside retryFromCheckpoint, 'if (!fromRemote) netRunEpoch++' (game.js:3435) and 'if (!fromRemote && netRole) sendNetEvent({ t: \"ctrl\", action: \"resume\", ... })' (game.js:3448-3450) are both skipped because MouseEvent is truthy.",
+    "repro_steps": [
+      "Connect two peers in Online 2P (Arcade Mode) and lose all 5 hearts so #lose-overlay appears on both peers.",
+      "Click the 'Resume Sector X (-45s)' button (#btn-lose-checkpoint) instead of pressing Enter.",
+      "Observe netRunEpoch is NOT incremented and no 'resume' RPC is sent; remote peer stays on #lose-overlay and their next 25Hz state packet (lost:true, same epoch) immediately forces the clicker back into #lose-overlay at game.js:8251."
+    ],
+    "impact": "Clicking the primary checkpoint-resume CTA in Online 2P completely breaks co-op recovery and traps players in the exact 0-heart zombie lose loop.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Wrap the listener as cpBtnEl.addEventListener('click', () => retryFromCheckpoint(false)); and enforce strict boolean check (fromRemote === true) inside retryFromCheckpoint.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (game.js:5586 wraps listener as cpBtnEl.addEventListener('click', () => retryFromCheckpoint(false)); game.js:4216 enforces strict boolean check 'const isRemote = fromRemote === true;' so netRunEpoch++ at game.js:4221 and sendNetEvent({ t: 'ctrl', action: 'resume', epoch: netRunEpoch, tm }) at game.js:4237 always fire on local clicks)."
+  },
+  {
+    "id": "BUG-005",
+    "severity": "P0",
+    "category": "netcode",
+    "title": "Online 2P Host Overwrites Guest's Rune Crates Every 40ms, Rubber-Banding Boy's Crate Puzzles Back to Spawn",
+    "evidence": "game.js:8433 broadcasts the entire crates[] array at 25Hz from both peers, but game.js:8292-8300 executes 'if (msg.crates && netRole === \"guest\")' to lerp ALL crates toward Host's positions while Host never accepts Guest's crate positions. Because Host (Girl) is 280m away in Girl's realm during Sectors 1-11, Host's Boy-realm crates never move and continuously overwrite Guest's moved crates every 40ms (* 0.45 lerp).",
+    "repro_steps": [
+      "Start an Online 2P session (Host=Girl, Guest=Boy).",
+      "Have Guest (Boy) reach any crate_plate, dual_crates, or crate_bridge_gap sector (guaranteed in every chapter since all 30 mechanics appear per level).",
+      "Push a Heavy Rune Crate as Boy.",
+      "Observe the crate violently snapping/rubber-banding back to its starting coordinate on every Host 25Hz packet, preventing Boy from holding the pressure plate."
+    ],
+    "impact": "Progress-blocking P0 desync in Online 2P: Boy cannot reliably solve crate puzzles in Sectors 1-11, permanently stalling both players.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Assign per-crate realm authority (Host authoritative for Girl-realm crates x < -40; Guest authoritative for Boy-realm crates x > 40; last-pusher timestamp or Host authority only when reunited in Sector 12) and only lerp crates owned by the remote peer.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (game.js:9644-9656): partitioned realm crate authority implemented — Host owns Hana's realm (baseX < -40) and Sector 12 (|baseX| <= 40), Guest owns Ren's realm (baseX > 40), and each peer enforces 'const remoteOwns = netRole === \"guest\" ? (cr.baseX <= 40) : (cr.baseX > 40); if (!remoteOwns) return;' before lerping."
+  },
+  {
+    "id": "BUG-006",
+    "severity": "P0",
+    "category": "gameplay",
+    "title": "Irrecoverable Arcade Mode Softlock After Entering One-Way Sector 11->12 Grand Convergence Portals Below Star Quota",
+    "evidence": "game.js:2777-2786 marks both Sector 11->12 portals oneWay:true; game.js:5156-5158 permanently overwrites ch.spawn to Sector 12 on cross-realm warp; game.js:3022 sets starQuota = Math.floor(stars.length * 0.60) (151 required of 253 total stars per live qa_results.json); game.js:6821-6827 blocks Arcade Mode Summit victory unless starsCollected >= starQuota. Sector 12 contains only 11 normal stars + 1 bonus shrine (3 stars) = 14 stars total.",
+    "repro_steps": [
+      "Play any chapter in Arcade Mode (Star Quota = 151).",
+      "Advance through Sectors 1-11 collecting fewer than 137 stars.",
+      "Enter the Grand Convergence Portals at the end of Sector 11 into Sector 12.",
+      "Collect all stars in Sector 12 and step on both Summit Goal Pads.",
+      "Observe 'Summit Locked! Collect X more stars to unlock!' with no return portal and ch.spawn locked in Sector 12."
+    ],
+    "impact": "After 20+ minutes of gameplay, Arcade players who missed star side-paths are permanently softlocked at the final room and forced to restart the entire chapter from scratch.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Either gate the Sector 11 Grand Convergence Portals with a clear warning/two-way return portal, provide a Sector 12 Star-Challenge fallback, or compute starQuota per-act / cap required stars so Sector 12 is always completable.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2: Sector 11 <-> 12 Grand Convergence Portals are now bidirectional (oneWay:false with return backMsg at game.js:2978-2989 and return warp + spawn reset at game.js:6243-6263); Sector 12 bonus Resonance Star clusters added (game.js:2953-2964, totalStars now 271); Sector 12 Resonance Crystals award +3 stars (game.js:7923); starQuota reduced from 60% to 55% (149/271 at game.js:3225); locked Summit toast explicitly instructs returning via the Gold Portal (game.js:7958)."
+  },
+  {
+    "id": "BUG-007",
+    "severity": "P1",
+    "category": "ui",
+    "title": "Desktop 1280x720 Settings Drawer (#hud-drawer) Overlaps #coop-banner by 16,506 px^2",
+    "evidence": "index.html:291 (#hud-drawer max-width:min(460px,92vw) anchored top-right inside #hud-top), index.html:324 (#coop-banner top:54px, width:min(700px,92vw)); Live Playwright Desktop 1280x720 (village/pods/pod2_qa/screenshots/2p_split.png & qa_results.json): #hud-drawer (left:808, top:58, right:1268, bottom:208) directly overlaps #coop-banner (left:290, top:54, right:990, bottom:148.69) by 182x90.69px (16,505.58 px^2; container overlap 17,233.58 px^2), obscuring chapter buttons 1 & 2 and the Girl button.",
+    "repro_steps": [
+      "Start gameplay on Desktop 1280x720.",
+      "Press Esc or click 'Menu' (#btn-hud-drawer).",
+      "Observe #coop-banner and active toasts sitting directly on top of the left third of #hud-drawer."
+    ],
+    "impact": "Chapter selection and character switch buttons inside the settings drawer are visually occluded and collide with objective hints/toasts whenever the drawer is opened.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Raise #hud-drawer z-index above #coop-banner (e.g. z-30) AND either hide/dim #coop-banner while #hud-drawer is open or narrow #coop-banner max-width / convert the settings drawer into a clean centered pause popover.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (index.html:115-116 #hud-drawer z-index:35 + #game-wrap.drawer-open #coop-banner { display:none !important; }; game.js:5354-5360 setDrawerOpen). Live Playwright Desktop 1280x720 (qa_results.json, Wave 2 probe & screenshots_wave2/desktop_drawer_open.png): drawer_overlap_count=0 (0 px^2 vs 16,505.58 px^2 in Wave 1), all drawer buttons completely unobstructed."
+  },
+  {
+    "id": "BUG-008",
+    "severity": "P1",
+    "category": "architecture",
+    "title": "Severe WebGL2 Geometry & CPU Allocation Bloat: 731K-1.58M Triangles/Frame, Zero Instancing/VAOs, Uncached Uniform Lookups, and Monolithic 8,477-Line File",
+    "evidence": "Live Playwright WebGL telemetry (qa_results.json): Desktop 1-viewport = 731,604 tris/frame, 296 draw calls/frame, 1,080 bindBuffer/frame, 6 getUniformLocation/frame, 0.7 FPS on SwiftShader; 2P Split = 1,582,614 tris/frame, 566 draw calls/frame, 2,040 bindBuffer/frame, 12 getUniformLocation/frame, 0.4 FPS; Mobile = 752,590 tris/frame, 257 draw calls/frame, 924 bindBuffer/frame, 2.0 FPS. Code evidence: assets/meta.json (Girl 65,273 tris, Boy 60,316 tris x 2 outline passes = 251k tris), assets/world/world_meta.json (10k-12k tris per sculpted tree/animal/obstacle x 2 outline passes, zero LOD/instancing), game.js:7027-7035 (uncached skyProg attrib/uniform lookups every viewport every frame), game.js:524-606 + 8002 (~180+ Float32Array + ~264 array allocations/frame for bone skinning), game.js:45-64 (new Float32Array(16) per mat4TRS draw call), game.js total = 8,477 lines in a single async IIFE.",
+    "repro_steps": [
+      "Run tests/qa_sprint01.py against index.html.",
+      "Inspect desktop.perf, split_2p.perf, and mobile.perf in village/pods/pod2_qa/qa_results.json."
+    ],
+    "impact": "Completely saturates integrated GPUs, mobile GPUs, and software renderers (1.56M triangles/frame in 2P split), causes continuous GC pressure, and makes the 8,477-line monolith brittle and unmaintainable.",
+    "status": "PARTIALLY_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "1) Decimate sculpted world props/critters/obstacles to 1.5k-3k tris with distance LOD and disable outline pass beyond 35m; 2) Cache skyProg locations once at init and adopt WebGL2 VAOs + instanced drawing for repeated props/platforms/particles; 3) Pre-allocate scratch Float32Array matrices for mat4TRS and computeSkinMatrices; 4) Modularize game.js into ES modules (renderer, physics, levelgen, puzzles, netcode, hud, audio).",
+    "wave2_evidence": "PARTIALLY_FIXED in Wave 2. FIXED: (a) skyLoc cached at init (game.js:161-171) -> live getUniformLocation/getAttribLocation per frame dropped from 6/1 (1P) & 12/2 (2P) to 0/0 across ALL viewports; (b) zero-GC scratch matrix & pose buffers added (_mProj/_mView/_mTRS/_bonesBufGirl/_bonesBufBoy/_poseA/_poseB, game.js:73-105, 640-730); (c) outline pass distance-culled (>34m props, >38m critters/bumpers, game.js:8772-8808), cutting tris/frame by ~25.5% (1P: 731,604->541,772; 2P: 1,582,614->1,181,774; Mobile: 752,590->551,454) and cutting 1P SwiftShader mean_ms 51.3% (1,344->655ms) and 2P 35.9% (2,458->1,575ms). STILL OPEN: (1) Zero mesh decimation/geometry LOD — still 541K-1.18M tris/frame (causing Gate 6 2P Split perf.frames=1 < 2 FAIL on SwiftShader); (2) Zero WebGL2 VAOs (0 createVertexArray) and zero instancing (0 drawElementsInstanced; still 972-1,980 bindBuffer/frame); (3) game.js GREW from 8,477 to 9,849 LOC (+1,372 lines) in a single monolithic IIFE."
+  },
+  {
+    "id": "BUG-009",
+    "severity": "P1",
+    "category": "architecture",
+    "title": "Per-Frame HUD DOM Thrashing: updateHud() Executes 15 Unconditional DOM Mutations & Rebuilds #hud-hearts via innerHTML Every Single Frame",
+    "evidence": "game.js:6874 calls updateHud() unconditionally inside updatePhysics(dt) every RAF tick; game.js:4228,4237 assigns heartsEl.innerHTML every frame; game.js:4242-4462 rewrites textContent/className on 10+ nodes and runs linear .find() scans over gates/platforms/fans/portals every frame. Live MutationObserver (qa_results.json): 30-32 HUD mutations across 2 frames = 15-16 DOM mutations/frame (~900 mutations/sec at 60 FPS), with 100% of frames triggering #hud-hearts childList innerHTML rebuilds.",
+    "repro_steps": [
+      "Attach a MutationObserver to #hud-top during gameplay (automated in tests/qa_sprint01.py).",
+      "Stand completely still for 1 second with no state changes.",
+      "Observe ~15 mutations per frame and full #hud-hearts DOM subtree destruction/recreation on every frame."
+    ],
+    "impact": "Causes unnecessary main-thread style recalculations, DOM GC churn, and input jitter on mobile and low-end laptops.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Add a prevHudState cache inside updateHud() so innerHTML, textContent, and className are written ONLY when a value actually changes (and throttle timer text updates to 10Hz). Avoid innerHTML in hot paths; toggle CSS classes on 5 pre-created heart spans instead.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (game.js:3319-3347 cached DOM handles + prevHud dirty-check cache across updateHud() at game.js:5056-5339 + throttled prompt scan). Live MutationObserver telemetry (qa_results.json): Desktop 1P dropped from 15.0 mutations/frame (30 in 2 frames, 2 #hud-hearts innerHTML resets) to 1.0 mutation/frame (2 in 2 frames, timer ticks only, 0 innerHTML resets — 93.3% drop); 2P Split 15.0->1.0/frame (0 resets — 93.3% drop); Mobile 16.0->1.0/frame (0 resets — 93.8% drop)."
+  },
+  {
+    "id": "BUG-010",
+    "severity": "P1",
+    "category": "graphics",
+    "title": "Characters Spawn Flashing Solid Hot Pink (hurtFlash) on Level Start & Loading Overlay Dismisses Before WebP Character Textures Finish Loading",
+    "evidence": "game.js:4141 zeros invulnTimer, then game.js:4152-4153 calls respawnChar(chars.girl/boy, false) which sets ch.invulnTimer = Math.max(ch.invulnTimer, 1.85) (game.js:3341). game.js:7644 triggers hurtFlash whenever invulnTimer > 0, replacing character textures with flat pink [1.0, 0.56, 0.62] (game.js:6914-6916). Visually confirmed in desktop_gameplay.png, 2p_split.png, and mobile_gameplay.png (both characters appear as flat pink silhouettes!). Separately, loadChibiStatic (game.js:452-465) never awaits img.onload before resolving.",
+    "repro_steps": [
+      "Click 'Start 12-Sector Expedition ->' on Title Screen.",
+      "Immediately observe Girl (and Boy in 2P Split or after Tab swap) strobing solid flat pink for 1.85s of sim time as though damaged."
+    ],
+    "impact": "Horrible first visual impression — the hero sculpted chibi characters look broken/untextured hot-pink silhouettes on spawn and every chapter switch, confusing players into thinking they immediately took damage.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Pass a grantInvuln/showHurtFlash flag (or separate spawnGraceTimer vs damageFlashTimer) so initial level load never triggers red/pink hurtFlash. Await img.decode()/onload inside loadChibiStatic Promise.all before hiding #loading-overlay.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2: separated ch.hurtFlashTimer (game.js:4035, 4109, 4246, 8825) so spawn/respawn invulnTimer never flashes pink (only damageTeam sets hurtFlashTimer=0.85); loadChibiStatic (game.js:560-585) now awaits img.onload + img.decode() before resolving. Visually verified across screenshots_wave2/desktop_gameplay.png, 2p_split.png, mobile_gameplay.png, and desktop_ping_story.png: both Hana and Ren render with crisp full WebP textures immediately on spawn with zero hot-pink strobing."
+  },
+  {
+    "id": "BUG-011",
+    "severity": "P1",
+    "category": "graphics",
+    "title": "World Geometry Clipping, Floating Desert Ruins, Blown-Out Overexposed Desert Sand, Canopy Outline Stippling, and Missing crumble_ledge Prefab",
+    "evidence": "1) game.js:2223-2228 (addWindingCornerBend) places 1.95x/1.75x landmarks at y0+1.2 / y0+0.8 inside sideWalls cliff buttress (z0-8.8, sz:5.2), clipping cherry trees in half (desktop_gameplay.png, mobile_gameplay.png) and floating desert ruin columns in mid-air (2p_split.png right pane); 2) worldProg (game.js:275-279) outputs base*(amb+cel)+rim > 1.35 on sand_island tops ([0.99,0.89,0.62]), clipping Desert ground to blinding white (2p_split.png); 3) prefab 'crumble_ledge' is used 5x (game.js:2384,2563,2564,2590,2591) but missing from PREFABS, silently falling back to grass_island (game.js:7140) across all biomes; 4) propProg inverted-hull extrusion (game.js:7595, uOutline=0.0052) creates noisy black blotches inside sculpted cherry blossom canopies (desktop_gameplay.png).",
+    "repro_steps": [
+      "Start Chapter 1 (Forest <-> Desert) in 2P Split mode.",
+      "Inspect the cliff directly behind Girl (tree trunk sliced into brown cliff wall) and the right pane (floating desert ruin pillar and washed-out neon-white sand floor).",
+      "Inspect game.js:2384 vs PREFABS keys (lines 685-1560) for missing 'crumble_ledge'."
+    ],
+    "impact": "Undercuts visual polish and depth perception; washed-out white sand hides golden rings/stars, floating/clipped architecture breaks immersion, and Arctic/Desert/Ocean crumbling ledges render as misplaced grass islands.",
+    "status": "PARTIALLY_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Seat addWindingCornerBend props cleanly on cliff top surfaces or offset outside sideWalls AABBs; apply ACES/Reinhard tonemapping or normalize amb+cel <= 1.0 in worldProg; add a dedicated cracked-stone crumble_ledge mesh to PREFABS; smooth/average vertex normals or disable interior canopy outlines on sculpted tree foliage.",
+    "wave2_evidence": "PARTIALLY_FIXED in Wave 2 (3 of 4 sub-defects fixed). VERIFIED FIXED: (1) addWindingCornerBend (game.js:2412-2448) grounds cliff-crown and terrace props cleanly — confirmed visually in screenshots_wave2/desktop_gameplay.png (cherry tree no longer sliced into cliff) and 2p_split.png (desert arch ruin firmly seated on terrace); (2) worldProg linear ACES Filmic highlight rolloff (game.js:298-334) fixes Desert white blowout to warm golden-ochre sandstone (confirmed in 2p_split.png & desktop_ping_story.png PiP); (3) dedicated cracked-stone PREFABS.crumble_ledge added (game.js:1699-1712; static_integrity.mjs PASS on all 93 prefabs). STILL OPEN: (4) foliage outline extrusion softened (0.0052->0.0028 at game.js:8772) but close-up cherry blossom canopies in desktop_gameplay.png and desktop_ping_story.png still show visible black stippled blotches inside pink blossom clusters."
+  },
+  {
+    "id": "BUG-012",
+    "severity": "P1",
+    "category": "netcode",
+    "title": "Online 2P Fragility: Single External CDN SPOF (unpkg.com), Duplicate Script Tag Leak on Retry, Unsynced GameMode/Win/SyncPads, and Stale HUD on Disconnect",
+    "evidence": "game.js:8088-8097 dynamically loads https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js with no fallback CDN, local vendor copy, SRI hash, or timeout; failed loads leave dead <script> tags in <head> (Live Playwright Phase 4 confirmed duplicate_peerjs_scripts_leaked: 2 on 2 retries). game.js:8414-8436 never syncs gameMode (Arcade Guest can send msg.lost=true killing a Cozy Host at game.js:8251), courseWon, syncPads timers, or Forest/Ocean critter blessings. game.js:8103-8114 (disconnectOnline) fails to call syncCharButtons(), leaving controls-hint stuck on Online role labels. game.js:8454 ignores clipboard writeText promise rejection on HTTP origins. No RTT/ping indicator or TURN relay fallback.",
+    "repro_steps": [
+      "Block https://unpkg.com/** (or go offline), open Online 2P modal, click 'Host Room' twice.",
+      "Inspect document.querySelectorAll('script[src*=\"peerjs\"]').length === 2 and confirm Online 2P cannot initialize.",
+      "Inspect game.js:8103-8114 and game.js:8414-8436 for missing sync fields and cleanup."
+    ],
+    "impact": "Online 2P fails completely when unpkg.com is unreachable or corporate/mobile NATs need TURN, leaks script tags on retry, and desyncs Cozy/Arcade rules and victory states between partners.",
+    "status": "PARTIALLY_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Bundle peerjs.min.js locally under vendor/ (with CDN fallback), remove failed <script> elements in onerror, sync gameMode/win/syncPads/critters in ctrl & state packets, call syncCharButtons() in disconnectOnline(), handle clipboard promise errors with a fallback copy input, and surface a live RTT ping pill.",
+    "wave2_evidence": "PARTIALLY_FIXED in Wave 2. VERIFIED FIXED: (1) Secondary CDN fallback (unpkg -> jsdelivr, game.js:9375-9398) eliminates single-CDN SPOF — live Phase 4A with unpkg blocked loaded PeerJS from jsdelivr and opened room code ('Waiting for Partner (Ren) to join with code WBY5...', single_cdn_spof=false); (2) Failed/timed-out <script> tags removed via s.remove() (game.js:9354-9368) -> live Phase 4B with BOTH CDNs blocked verified duplicate_peerjs_scripts_leaked=0 on retry; (3) Synced gameMode (ctrl.init/mode + state.gm + gameMode!=='cozy' guard on msg.lost), courseWon (t:'win' + state.won), disconnectOnline()->syncCharButtons(), clipboard promise rejection fallback, and multi-STUN ICE config. STILL OPEN: No local vendor/peerjs.min.js bundle (still fails if offline/all CDNs blocked, no SRI), no syncPads timer sync, no critter blessing sync, no TURN relay, no RTT ping pill; plus minor Wave 2 wire mismatches (t:'win' sender game.js:4007 omits stars/tm/ce read at 9503-9505; t:'ping' sender game.js:3642 sends charKey without eid while receiver 9566-9570 reads msg.eid & msg.sender)."
+  },
+  {
+    "id": "BUG-013",
+    "severity": "P1",
+    "category": "depth",
+    "title": "Anti-Hype & Core Loop Mismatch: '360-Puzzle Codex' Is a 12x30 Cartesian Matrix of 29 Solo Widgets, 92% of Game Disables Core Tether Mechanics, and GDD.md Contradicts Live Build",
+    "evidence": "game.js:1812-1831 multiplies 12 TERRAIN_SPECS x 30 MECHANIC_SPECS to claim 360 puzzles, but placeInteractivePuzzle (game.js:1873-2078) stamps self-contained widgets onto flat 12x12 arenas decoupled from terrain; 29/30 mechanics are solo proximity/touch/wait buttons (e.g. target_crystals breaks on 1.55m walk-up at game.js:5913 without Dash/Anchor/Jump; role_pad fills by idle standing at game.js:6216; sync_stomp infinitely refreshes while parked in Solo Swap at game.js:5608-5610). Sectors 1-11 (92% of course) separate Girl (-140) and Boy (+140) by 280m, disabling Beam-Slice Crystals & Charged Tether Bumper Stun (game.js:6773,6803). Chapter 4 promises 'Converge -> Sunlit Sky' (index.html:228) but sets endBiome:'desert' (game.js:3089). Shuffle 360 wraps mod 30 over a 29-item pool (game.js:2123,3101) duplicating Deal #1/#30. GDD.md:14-29 still claims 3 hearts, 16 stars, 1:35-1:50 timer, and single-biome courses.",
+    "repro_steps": [
+      "Compare GDD.md against index.html and game.js:1759-2130, 3046-3105, 5608, 5913, 6216, 6773, 6803.",
+      "Play Sector 1-11 and observe Red String fading out 6m from fingertip with no beam-slice or bumper-stun until Sector 12.",
+      "Click 'Shuffle 360' 29 times to verify Deal #30 duplicates Deal #1; inspect Chapter 4 endBiome."
+    ],
+    "impact": "Over-promises content depth ('360 puzzles', '30 unique mechanics', 'Sunlit Sky' biome) while delivering repetitive solo switch-flipping across 11 overly long sectors (~20-30 min) where the signature Red-String Tether mechanic is mostly cosmetic.",
+    "status": "PARTIALLY_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Re-center the core loop around genuine two-player interdependence (asymmetric cross-realm clues, timed relay synergies, true role-ability requirements on target_crystals/role_pad, and earlier/recurring shared-world tether arenas). Trim bloated 12-sector padding into tighter handcrafted acts, implement a true Sky convergence biome for Ch4, fix Shuffle permutation math, and bring GDD.md in sync with the live design.",
+    "wave2_evidence": "PARTIALLY_FIXED in Wave 2. VERIFIED FIXED: GDD.md fully rewritten to match live build (static_integrity.mjs --strict: '[PASS] [GDD_DRIFT]'); Harmony Synergy Combo (1.0x-3.0x) & Harmonic Surge + 3D Co-op Ping beacons (1-4 + 3-2-1 Sync Countdown) added. STILL OPEN: Core structural deficits remain — (1) '360-Puzzle Codex' is still 12x30 flat-arena solo micro-widgets (target_crystals, role_pad, sync_stomp enforcement unchanged); (2) Sectors 1-11 (92% of runtime) still isolate Hana/Ren 280m apart with Beam-Slice & Bumper-Stun disabled until Sector 12; (3) Chapter 4 still claims 'Converge -> Sunlit Sky' (index.html:281) while setting endBiome:'desert' (game.js:3292); (4) Shuffle 360 still wraps puzzleSeed%30 over 29-item singlePool (game.js:2309-2315, 3303-3304), duplicating Deal #1/#30; (5) New Wave 2 bug: KeyP/Middle-Click/Gamepad RB pass null instead of undefined to triggerPing(ch, calloutId='SMART') (game.js:5466, 5500, 5761), bypassing SMART context logic and always pinging LOOK_HERE (confirmed live)."
+  },
+  {
+    "id": "BUG-014",
+    "severity": "P1",
+    "category": "controls",
+    "title": "Zero Gamepad Support for Local 2P Co-op, Incomplete Controls Hint Bar, and Sticky Mobile RUN Button + Missing Mobile Interact/Emote/PiP Controls",
+    "evidence": "Zero occurrences of navigator.getGamepads in game.js; index.html:440-448 & game.js:4186-4192 omit Q/E camera, E wave, V Partner Peek, L/O/M, and Esc Menu; index.html:452-463 lacks touch buttons for T (Interact/Pet), E (Emote), and V (Partner Peek); game.js:4581-4582 binds touch-dash pointerdown/pointerup without pointercancel or pointerleave.",
+    "repro_steps": [
+      "Connect one or two USB/Bluetooth gamepads and press buttons/sticks — zero response.",
+      "Start Desktop Solo/2P and check bottom #controls-hint — no mention of V (PiP), Q/E (Camera), or Esc (Menu).",
+      "On mobile touch, press RUN (#touch-dash) and slide finger off button — touchDash remains stuck true."
+    ],
+    "impact": "Local 2P co-op is cramped on one keyboard (P2 uses Arrows + Enter + / + ' + ,), players fail to discover key controls like V-Peek and Esc-Menu, and mobile players can get stuck sprinting or miss interact/peek actions.",
+    "status": "PARTIALLY_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Add Web Gamepad API polling (P1/P2 sticks, Jump, Dash/Anchor, Rescue, Interact, Camera, PiP), add pointercancel/pointerleave cleanup to #touch-dash, add a compact mobile Interact/Peek button, and add a clean Controls Legend inside the Menu/Pause drawer.",
+    "wave2_evidence": "PARTIALLY_FIXED in Wave 2. VERIFIED FIXED: (1) Full Dual HTML5 Gamepad API polling implemented (pollGamepads, game.js:5649-5765, zero-GC typed arrays, Pad 0 Active/Hana + Pad 1 Ren, sticks/D-pad/A/B/X/Y/LB/RB/LT/RT/Select/Start/L3); (2) #touch-dash now cleans up on pointercancel & pointerleave (game.js:5545-5549); (3) Desktop #controls-hint now lists H Wave, P/1-4 Ping, T Interact, Q/E Cam, V Peek (index.html:500-513); (4) Mobile #btn-critter-interact renders tappable 'Tap to Pet' button. STILL OPEN: Mobile .touch-zone (index.html:516-531) still has no touch buttons for Wave (H), 3D Ping (P), or Partner Peek (V), and #hud-drawer still lacks a Controls Legend mentioning Esc/L/O/M."
+  },
+  {
+    "id": "BUG-015",
+    "severity": "P1",
+    "category": "story",
+    "title": "No Story Arc, Character Names, or Narrative Progression Across 20+ Minute 'Unseen Realms' Reunion Journey",
+    "evidence": "index.html:174-178 pitches two unseen realms bound by a magical Red String until reuniting at the Summit; game.js:2214,3140,3470,3709 explicitly reference 'It Takes Two', yet characters are unnamed ('Girl'/'Boy'), there is zero intro premise, zero chapter lore/dialogue across 12 sectors, and Sector 12 reunion consists solely of a single 2.6s toast (game.js:6737) and a generic score card (index.html:397-429).",
+    "repro_steps": [
+      "Launch the game and inspect Title Screen, Chapter 1-4 starts, Sanctuary Milestones, and Sector 12 Reunion code (game.js:6731-6738, 6827-6855)."
+    ],
+    "impact": "A 20-30 minute reunion journey feels like an endless procedural obstacle course with zero emotional stakes, character charm, or narrative payoff at the Convergence Summit.",
+    "status": "PARTIALLY_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Give Girl & Boy memorable names and distinct personalities, add brief non-blocking story banners/dialog bubbles at Chapter Start, Sanctuary Milestones (Sectors 3/6/9), Grand Convergence Reunion (Sector 12), and Summit Epilogue — lightweight text+portrait beats that respect pacing without blocking co-op flow.",
+    "wave2_evidence": "PARTIALLY_FIXED in Wave 2 (major narrative foundation shipped, minor UI polish regressions remain). VERIFIED FIXED: Named duo Hana (Spark Mover) & Ren (Heavy Anchor) integrated across Title, HUD buttons, toasts, 2P controls, and GDD; non-blocking #story-pill implemented with chapter prologues, 5 sector milestone beats (S1/4/6/9/12), Summit epilogues across all 4 chapters (game.js:3675-3720), and 7 reactive banter pools (3721-3750); verified live with 0 px^2 HUD overlap on Desktop & Mobile. STILL OPEN (Wave 2 polish defects): (1) game.js:3776-3781 assigns 9 undefined CSS utility classes (bg-amber-500/30, text-amber-200, border-amber-300/30, bg-pink-500/30, etc.) to #story-speaker — verified live (computed bg rgba(0,0,0,0), bare sharp white 1px rectangle border in all gameplay screenshots); (2) MECHANIC_SPECS hints in #coop-hint (game.js:1969-1998) still say 'Girl:' and 'Boy:' directly above #story-pill."
+  },
+  {
+    "id": "BUG-016",
+    "severity": "P1",
+    "category": "gameplay",
+    "title": "Cozy Mode Exploits & Corrupts Arcade Scoring/Rank Persistence (Free 30:00 Time Bonus + 5/5 Hearts + S-Rank Written to Shared localStorage)",
+    "evidence": "game.js:5288-5289 leaves timeLeft frozen at full timeLimit (1800s) and game.js:3471-3475 keeps hearts at 5 during Cozy Mode. On victory, game.js:6834-6854 computes score = ... + Math.round(timeLeft * 6) (+10,800 pts) + hearts * 500 (+2,500 pts), evaluates S-Rank using timeRatio = 1.0 & hearts = 5, displays 'Time Left: 30:00.0' and 'Hearts: 5 / 5' on #win-overlay, and writes directly into shared RECORDS_KEY ('chibi_skybound_records_v2') via saveRecord (game.js:6841).",
+    "repro_steps": [
+      "Play Chapter 1 in default Cozy Co-op mode, take unlimited falls and 40 minutes, collect 80% stars, and step on the Summit Goal Pads.",
+      "Observe #win-overlay displaying 'Time Left: 30:00.0', 'Hearts: 5 / 5', and awarding an S-Rank badge that overwrites Arcade Mode records on the Title Screen."
+    ],
+    "impact": "Completely invalidates Arcade Mode S-Rank mastery badges and high scores, and displays nonsensical '30:00.0 Time Left' / '5 / 5 Hearts' telemetry on Cozy Mode completion.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Store Cozy and Arcade records separately (or mark Cozy clears with a leaf/Cozy badge without writing Arcade Rank S), and show Cozy Elapsed Time + Falls/Friends stats instead of frozen 'Time Left: 30:00.0' on #win-overlay.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2: RECORDS_KEY migrated to 'chibi_skybound_records_v3' with isolated { arcade:{}, cozy:{}, splits:{} } buckets (game.js:3313, 3857-3896); refreshTitleBadges() renders only the active mode's bucket (3914-3927); Cozy scoring removes frozen timeLeft/hearts bonuses (3942-3947); #win-overlay displays 'Cozy Time' (cozyElapsed) and 'Harmony Peak' instead of frozen '30:00.0' / '5 / 5' (3969-3978)."
+  },
+  {
+    "id": "BUG-017",
+    "severity": "P2",
+    "category": "gameplay",
+    "title": "Unlimited High-Five Star & Score Farming (KeyE) in Sector 12 + HUD Star Count Exceeds Denominator",
+    "evidence": "game.js:3401-3411 awards starsCollected += 2 on every High-Five emote (cooldown 1.1s) with no per-run cap or one-time flag. Additionally, bonus shrines (+3 x 7 = +21 at game.js:6364) and Desert Fennecs (+1 at game.js:3931) increment starsCollected without adding to totalStars, allowing HUD to display impossible fractions like '278 / 253'.",
+    "repro_steps": [
+      "Reunite Girl and Boy within 2.9m in Sector 12.",
+      "Press E every 1.1 seconds.",
+      "Observe +2 stars (+240 score) awarded indefinitely on every press, pushing starsCollected past totalStars (253)."
+    ],
+    "impact": "Trivializes star quota and score leaderboard integrity in Sector 12 and produces confusing star denominators in HUD.",
+    "status": "PARTIALLY_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Make the Reunion High-Five +2 Star bonus a one-time celebration reward (tracked via highFiveRewarded boolean reset in loadLevel), and either display bonus stars separately (+X bonus) or include fixed bonus shrine stars in totalStars.",
+    "wave2_evidence": "PARTIALLY_FIXED in Wave 2. VERIFIED FIXED: Reunion High-Five +2 star bonus is now strictly one-time per chapter via highFiveBonusAwarded (game.js:3419, 4180-4195, reset at 4789), eliminating infinite farming. STILL OPEN: Bonus stars from High-Five (+2), bonus shrines (+3 each), Desert Fennecs (+1), and Sector 12 Resonance Crystals (+3 at game.js:7923) still increment starsCollected without adjusting totalStars=stars.length (game.js:4951), so HUD can still exceed the denominator (e.g. >271 / 271)."
+  },
+  {
+    "id": "BUG-018",
+    "severity": "P2",
+    "category": "gameplay",
+    "title": "Solo-Swap Elastic Tether Pulls Trailing Character Involuntarily Forward Toward Hazards When Swapped To",
+    "evidence": "game.js:6746 sets lead = (!coop2P && !netRole) ? chars[activeChar] : ...; game.js:6758-6760 pulls lead along dzDir * sign whenever tetherDist > 38.0. If Girl is 45m ahead (-Z) and player presses Tab to catch up as Boy, lead becomes chars.boy and the tether yanks Boy forward (-Z) every frame even while standing still, potentially dragging him off his platform edge.",
+    "repro_steps": [
+      "In Solo Swap, advance Girl ~42m ahead of Boy (beyond stretchLim 38m).",
+      "Press Tab to switch to Boy while Boy stands near a forward cliff edge.",
+      "Observe Boy being pulled involuntarily forward (-Z) off his ledge by the elastic tether."
+    ],
+    "impact": "Punishes players for doing the exact thing the warning toast asks ('Advance your partner in the other realm!') by dragging the lagging character into traps.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Only apply elastic pull-back when the active character is the LEADING character moving further away from their partner (dot(velocity, awayDir) > 0), never dragging a lagging character forward.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (game.js:7870-7892): separate-realm elastic pull computes leadingChar = chars.girl.z < chars.boy.z ? chars.girl : chars.boy and gates pull via canPullLead = sameW || coop2P || !!netRole || (lead === chars[activeChar]), so swapping to the trailing character in Solo Swap never drags them involuntarily forward; displacement is also now framerate-independent (dt60)."
+  },
+  {
+    "id": "BUG-019",
+    "severity": "P2",
+    "category": "ui",
+    "title": "Gameplay HUD Renders Blurred Behind Title Screen & Static HTML Placeholders Drift From Runtime Reality",
+    "evidence": "village/pods/pod2_qa/screenshots/desktop_title.png visibly shows #hud-top, #coop-banner, and #controls-hint glowing blurry behind #title-overlay; index.html:262-263 hardcodes '0 / 99 (59 req)' while actual chapters contain 253 stars (151 req); game.js:1759 retains stale comment '108-TYPE INTERACTIVE CO-OP PUZZLE CODEX (12 TERRAINS x 9 MECHANICS)'.",
+    "repro_steps": [
+      "Load index.html and inspect the blurred top and bottom edges of the viewport behind #title-overlay.",
+      "Inspect index.html:262-263 and game.js:1759."
+    ],
+    "impact": "Clutters the title screen backdrop visually and leaves misleading placeholder/documentation artifacts.",
+    "status": "VERIFIED_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Hide #hud-top, #coop-banner, and #controls-hint while !gameStarted (toggle hidden class in showTitleScreen/startGameRun), and sync static placeholders/comments.",
+    "wave2_evidence": "VERIFIED_FIXED in Wave 2 (index.html:117-119, 210 .on-title hides #hud-top, #coop-banner, #controls-hint with opacity:0 & pointer-events:none; toggled in game.js:4976, 5025, 9433; stale 108-TYPE comment updated to 360-TYPE at game.js:1948). Live Playwright & visual inspection of screenshots_wave2/desktop_title.png confirm all 3 HUD elements at opacity=0 with a clean blurred forest backdrop. (Tiny nit: static HTML fallback text at index.html:315/435/473 says '0 / 253' while runtime chapter star count grew to '0 / 271' after BUG-006 Sector 12 clusters — overwritten at boot before display.)"
+  },
+  {
+    "id": "BUG-020",
+    "severity": "P2",
+    "category": "audio",
+    "title": "Procedural Web Audio Lacks Master Gain/Compressor Bus, Polyphony Limiting, Volume Sliders, and Rich Biome Musicality",
+    "evidence": "game.js:1576-1591 routes every OscillatorNode -> GainNode directly to ctx.destination with zero DynamicsCompressorNode, no master volume control (only binary M mute), and no voice cap; game.js:1660-1675 plays a lone bare sine/triangle oscillator note every ~0.8s without chord accompaniment, rhythm, or smooth biome crossfade.",
+    "repro_steps": [
+      "Inspect game.js:1565-1675.",
+      "Trigger overlapping chime, particle, and fan SFX simultaneously and note lack of volume controls or limiter."
+    ],
+    "impact": "Simultaneous SFX stacks can clip harsh digital oscillators; background music feels sparse/toy-like over a 20+ minute run.",
+    "status": "PARTIALLY_FIXED",
+    "owner_pod": "pod1_builders",
+    "suggested_fix": "Insert a master GainNode + DynamicsCompressorNode bus, expose Music & SFX volume sliders in the Menu Drawer, cap concurrent SFX voices, and layer warm filtered pad chords + subtle percussion/arpeggio motifs per biome.",
+    "wave2_evidence": "PARTIALLY_FIXED in Wave 2. VERIFIED FIXED: DynamicsCompressorNode (-16dB threshold, 6:1 ratio) + audioMaster GainNode (0.9) + osc.onended node disconnect cleanup added (game.js:1728-1770), plus new Ping/Surge/Story SFX (1824-1832). STILL OPEN: Zero concurrent voice/polyphony cap, zero Music/SFX volume sliders in #hud-drawer (still binary M mute only), and updateBiomeMusic() (game.js:1849-1864) remains a single bare sine/triangle note every ~0.8s with no chords or percussion."
+  }
+]

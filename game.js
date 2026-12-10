@@ -1,4 +1,4 @@
-(async function() {
+async function __bootChibiSkybound() {
   const canvas = document.getElementById("glcanvas");
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" })
           || canvas.getContext("webgl", { antialias: true, alpha: false });
@@ -15,34 +15,35 @@
   const texInternalFmt = isWebGL2 ? gl.SRGB8_ALPHA8 : gl.RGBA;
 
   // =========================================================================
-  // 1. MATRIX MATH
+  // 1. MATRIX MATH (ZERO-GC SCRATCH-BUFFER FRIENDLY)
   // =========================================================================
-  function mat4Perspective(fovy, aspect, near, far) {
+  function mat4Perspective(fovy, aspect, near, far, out) {
+    const o = out || new Float32Array(16);
     const f = 1.0 / Math.tan(fovy / 2), nf = 1 / (near - far);
-    return new Float32Array([
-      f / aspect, 0, 0, 0,
-      0, f, 0, 0,
-      0, 0, (far + near) * nf, -1,
-      0, 0, 2 * far * near * nf, 0
-    ]);
+    o[0] = f / aspect; o[1] = 0; o[2] = 0; o[3] = 0;
+    o[4] = 0; o[5] = f; o[6] = 0; o[7] = 0;
+    o[8] = 0; o[9] = 0; o[10] = (far + near) * nf; o[11] = -1;
+    o[12] = 0; o[13] = 0; o[14] = 2 * far * near * nf; o[15] = 0;
+    return o;
   }
-  function mat4LookAt(eye, center, up) {
+  function mat4LookAt(eye, center, up, out) {
+    const o = out || new Float32Array(16);
     let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
     let zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
     let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
     let xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xy /= xl; xz /= xl;
     let yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
-    return new Float32Array([
-      xx, yx, zx, 0,
-      xy, yy, zy, 0,
-      xz, yz, zz, 0,
-      -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
-      -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
-      -(zx*eye[0]+zy*eye[1]+zz*eye[2]),
-      1
-    ]);
+    o[0] = xx; o[1] = yx; o[2] = zx; o[3] = 0;
+    o[4] = xy; o[5] = yy; o[6] = zy; o[7] = 0;
+    o[8] = xz; o[9] = yz; o[10] = zz; o[11] = 0;
+    o[12] = -(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+    o[13] = -(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+    o[14] = -(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+    o[15] = 1;
+    return o;
   }
-  function mat4TRS(tx, ty, tz, yaw, pitch, roll, sx, sy, sz) {
+  function mat4TRS(tx, ty, tz, yaw, pitch, roll, sx, sy, sz, out) {
+    const o = out || new Float32Array(16);
     const cy = Math.cos(yaw), syw = Math.sin(yaw);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const cr = Math.cos(roll), sr = Math.sin(roll);
@@ -55,12 +56,11 @@
     const r20 = -syw * cr + cy * sp * sr;
     const r21 = syw * sr + cy * sp * cr;
     const r22 = cy * cp;
-    return new Float32Array([
-      r00 * sx, r10 * sx, r20 * sx, 0,
-      r01 * sy, r11 * sy, r21 * sy, 0,
-      r02 * sz, r12 * sz, r22 * sz, 0,
-      tx, ty, tz, 1
-    ]);
+    o[0] = r00 * sx; o[1] = r10 * sx; o[2] = r20 * sx; o[3] = 0;
+    o[4] = r01 * sy; o[5] = r11 * sy; o[6] = r21 * sy; o[7] = 0;
+    o[8] = r02 * sz; o[9] = r12 * sz; o[10] = r22 * sz; o[11] = 0;
+    o[12] = tx;      o[13] = ty;      o[14] = tz;      o[15] = 1;
+    return o;
   }
   function mat4Mul(a, b, out) {
     out = out || new Float32Array(16);
@@ -73,20 +73,29 @@
     }
     return out;
   }
-  function mat4FromTRSQuat(t, q, s) {
+  function mat4FromTRSQuat(t, q, s, out) {
+    const o = out || new Float32Array(16);
     const x = q[0], y = q[1], z = q[2], w = q[3];
     const x2 = x + x, y2 = y + y, z2 = z + z;
     const xx = x * x2, xy = x * y2, xz = x * z2;
     const yy = y * y2, yz = y * z2, zz = z * z2;
     const wx = w * x2, wy = w * y2, wz = w * z2;
     const sx = s[0], sy = s[1], sz = s[2];
-    return new Float32Array([
-      (1 - (yy + zz)) * sx, (xy + wz) * sx,       (xz - wy) * sx,       0,
-      (xy - wz) * sy,       (1 - (xx + zz)) * sy, (yz + wx) * sy,       0,
-      (xz + wy) * sz,       (yz - wx) * sz,       (1 - (xx + yy)) * sz, 0,
-      t[0],                 t[1],                 t[2],                 1
-    ]);
+    o[0] = (1 - (yy + zz)) * sx; o[1] = (xy + wz) * sx;       o[2] = (xz - wy) * sx;       o[3] = 0;
+    o[4] = (xy - wz) * sy;       o[5] = (1 - (xx + zz)) * sy; o[6] = (yz + wx) * sy;       o[7] = 0;
+    o[8] = (xz + wy) * sz;       o[9] = (yz - wx) * sz;       o[10] = (1 - (xx + yy)) * sz; o[11] = 0;
+    o[12] = t[0];                o[13] = t[1];                o[14] = t[2];                o[15] = 1;
+    return o;
   }
+  // Pre-allocated frame scratch buffers (0 per-frame TypedArray churn!)
+  const _mProj = new Float32Array(16);
+  const _mView = new Float32Array(16);
+  const _mTRS = new Float32Array(16);
+  const _mSkinLocal = new Float32Array(16);
+  const _bonesBufGirl = new Float32Array(44 * 16);
+  const _bonesBufBoy  = new Float32Array(44 * 16);
+  const _modelBufGirl = new Float32Array(16);
+  const _modelBufBoy  = new Float32Array(16);
 
   // =========================================================================
   // 2. SHADERS: BIOME SKY DOME + 44-BONE CHIBI RENDERER + BIOME WORLD SHADER
@@ -107,38 +116,115 @@
     return p;
   }
 
-  // --- A. Biome Sky Backdrop Shader ---
+  // --- A. Genshin Teyvat Sky Dome Shader (3-Octave FBM Cumulus, Solar Mie Halo, Aurora & Horizon Glow) ---
   const skyProg = createProgram(
     `attribute vec2 aPos;
      varying vec2 vUv;
-     void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.9999, 1.0); }`,
+     void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 1.0, 1.0); }`,
     `precision highp float;
      varying vec2 vUv;
      uniform float uPitch;
      uniform float uYaw;
+     uniform float uTime;
+     uniform float uAurora;
      uniform vec3 uSkyBot;
      uniform vec3 uSkyMid;
      uniform vec3 uSkyTop;
      uniform vec3 uSunCol;
+     uniform vec3 uHorizonGlow;
+     float hash21(vec2 p) {
+       p = fract(p * vec2(123.34, 456.21));
+       p += dot(p, p + 45.32);
+       return fract(p.x * p.y);
+     }
+     float vNoise(vec2 p) {
+       vec2 i = floor(p), f = fract(p);
+       f = f * f * (3.0 - 2.0 * f);
+       float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+       float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+       return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+     }
+     float cloudFbm(vec2 p) {
+       return 0.65 * vNoise(p) + 0.35 * vNoise(p * 2.05 + vec2(1.7, 3.2));
+     }
      void main() {
-       float h = clamp(vUv.y - uPitch * 0.42, 0.0, 1.0);
-       vec3 col = mix(uSkyBot, uSkyMid, smoothstep(0.0, 0.45, h));
-       col = mix(col, uSkyTop, smoothstep(0.35, 1.0, h));
-       float sunX = fract((uYaw / 6.283185) + 0.14);
-       float dx = abs(vUv.x - sunX);
-       dx = min(dx, 1.0 - dx);
-       float sunDist = length(vec2(dx * 1.6, h - 0.72));
-       col += uSunCol * smoothstep(0.36, 0.0, sunDist) * 0.36;
-       col += (uSunCol * 0.6 + vec3(0.4)) * smoothstep(0.055, 0.024, sunDist) * 0.85;
-       col = mix(uSkyBot * 1.05, col, smoothstep(0.0, 0.14, vUv.y));
+       float h = clamp(vUv.y - uPitch * 0.38, 0.0, 1.0);
+       float az = vUv.x + uYaw / 6.2831853;
+
+       // 1. Rich Teyvat Cerulean Zenith -> Azure Mid -> Sunlit Cream Horizon
+       vec3 col = mix(uSkyBot, uSkyMid, smoothstep(0.0, 0.40, h));
+       col = mix(col, uSkyTop, smoothstep(0.32, 0.96, h));
+
+       // 2. Solar Disk, Radiant Mie Halo & Soft Volumetric Sunbeams
+       float sunX = fract((uYaw / 6.2831853) + 0.16);
+       float sunY = 0.68;
+       float dxRaw = vUv.x - sunX;
+       if (dxRaw > 0.5) dxRaw -= 1.0;
+       if (dxRaw < -0.5) dxRaw += 1.0;
+       float sunDist = length(vec2(dxRaw * 1.55, h - sunY));
+
+       float mieHalo = pow(clamp(1.0 - sunDist * 1.25, 0.0001, 1.0), 2.8);
+       col += uSunCol * mieHalo * 0.38;
+       float rayAng = atan(h - sunY, abs(dxRaw) < 0.0001 ? 0.0001 : dxRaw);
+       float sunbeams = pow(max(0.5 + 0.5 * sin(rayAng * 9.0 + uTime * 0.18), 0.0001), 4.0)
+                      * smoothstep(0.68, 0.05, sunDist) * smoothstep(0.04, 0.28, h);
+       col += uSunCol * sunbeams * 0.12;
+       col += mix(uSunCol, vec3(1.0), 0.55) * smoothstep(0.052, 0.018, sunDist) * 0.95;
+
+       // 3. Subtle Dragonspine Arctic Aurora Ribbons (uAurora = 1.0 in Arctic)
+       if (uAurora > 0.01) {
+         float aWave = sin(az * 10.0 + sin(az * 4.5 + uTime * 0.28) * 1.8 + uTime * 0.20);
+         float aFine = 0.5 + 0.5 * sin(az * 28.0 - h * 9.0 + uTime * 0.45);
+         float ribbon = smoothstep(0.20, 0.92, aWave) * (0.65 + 0.35 * aFine)
+                      * smoothstep(0.38, 0.62, h) * (1.0 - smoothstep(0.76, 0.96, h));
+         vec3 auroraCol = mix(vec3(0.24, 0.96, 0.76), vec3(0.56, 0.50, 1.00), smoothstep(0.46, 0.84, h));
+         col += auroraCol * ribbon * 0.36 * uAurora;
+       }
+
+       // 4. Multi-Layered Puffy Painterly Cumulus Clouds (Warm Sunlit Tops + Lavender-Sky Shadows!)
+       float cumBand = smoothstep(0.14, 0.28, h) * (1.0 - smoothstep(0.66, 0.92, h));
+       if (cumBand > 0.005) {
+         vec2 cUv = vec2(az * 3.4 + uTime * 0.013, (h - 0.14) * 4.6);
+         float cBase = cloudFbm(cUv);
+         float cTop  = cloudFbm(cUv + vec2(dxRaw * -0.09, 0.14));
+         float cShape = smoothstep(0.44, 0.72, cBase) * cumBand;
+         float shade = clamp((cTop - cBase) * 2.2 + 0.54 + (h - 0.28) * 0.72, 0.0, 1.0);
+         vec3 cloudShadow = mix(uSkyMid * 0.76 + vec3(0.19, 0.17, 0.27), uHorizonGlow * 0.88, 0.24);
+         vec3 cloudLit = mix(vec3(1.0, 0.995, 0.97), uSunCol, 0.20);
+         vec3 cloudCol = mix(cloudShadow, cloudLit, smoothstep(0.22, 0.78, shade));
+         float goldRim = smoothstep(0.55, 0.0, sunDist) * (1.0 - smoothstep(0.48, 0.82, cBase)) * 0.48;
+         cloudCol += uSunCol * goldRim;
+         col = mix(col, cloudCol, cShape * 0.82);
+       }
+
+       // 5. Distant Atmospheric Teyvat Peak Haze & Warm Sunlit Cream Horizon Band
+       float peakH = 0.055 + 0.042 * sin(az * 12.566) + 0.024 * sin(az * 25.132 + 1.4) + 0.012 * cos(az * 50.265);
+       float peakMask = 1.0 - smoothstep(peakH - 0.015, peakH + 0.015, h);
+       vec3 peakCol = mix(uSkyMid * 0.86 + vec3(0.10, 0.10, 0.16), uHorizonGlow, 0.55);
+       col = mix(col, peakCol, peakMask * 0.42);
+
+       float horiz = 1.0 - smoothstep(0.0, 0.24, h);
+       col = mix(col, uHorizonGlow, horiz * 0.44);
        gl_FragColor = vec4(col, 1.0);
      }`
   );
+  const skyLoc = {
+    aPos: gl.getAttribLocation(skyProg, "aPos"),
+    uPitch: gl.getUniformLocation(skyProg, "uPitch"),
+    uYaw: gl.getUniformLocation(skyProg, "uYaw"),
+    uTime: gl.getUniformLocation(skyProg, "uTime"),
+    uAurora: gl.getUniformLocation(skyProg, "uAurora"),
+    uSkyBot: gl.getUniformLocation(skyProg, "uSkyBot"),
+    uSkyMid: gl.getUniformLocation(skyProg, "uSkyMid"),
+    uSkyTop: gl.getUniformLocation(skyProg, "uSkyTop"),
+    uSunCol: gl.getUniformLocation(skyProg, "uSunCol"),
+    uHorizonGlow: gl.getUniformLocation(skyProg, "uHorizonGlow"),
+  };
   const skyQuadBuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
 
-  // --- B. Chibi Character Shader (44-Bone GPU Skinning + Exact Unlit/Lit + Ink Outline) ---
+  // --- B. Genshin Cel-Shaded Chibi Character Shader (44-Bone GPU Skinning + Angel-Ring Hair + Face Softening + Exact Unlit Toggle) ---
   const chibiProg = createProgram(
     `attribute vec3 aPos;
      attribute vec3 aNrm;
@@ -151,9 +237,14 @@
      uniform mat4 uModel;
      uniform mat4 uBones[44];
      uniform float uOutline;
+     uniform vec3 uCamPos;
      varying vec3 vNrm;
      varying vec3 vWorldPos;
      varying vec2 vUv;
+     varying vec3 vLocalPos;
+     varying vec3 vLocalNrm;
+     varying vec3 vFaceSoftNrm;
+     varying vec3 vHairUp;
      void main() {
        mat4 skin = uBones[int(aBIdx.x)] * aBWgt.x
                  + uBones[int(aBIdx.y)] * aBWgt.y
@@ -161,22 +252,45 @@
                  + uBones[int(aBIdx.w)] * aBWgt.w;
        vec4 sp = skin * vec4(aPos, 1.0);
        vec3 sn = normalize(mat3(skin) * aNrm);
-       float off = uOutline > 0.0 ? (aOw > 0.5 ? uOutline : -0.005) : 0.0;
+       vec4 wp0 = uModel * sp;
+       // Subtle camera-distance outline stabilization (keeps silhouettes crisp up close and at 2P distance)
+       float camDist = length(uCamPos - wp0.xyz);
+       float distMul = clamp(camDist * 0.095, 0.82, 1.28);
+       // Preserve chibi-3d-character-style forehead outline mask (aOw > 0.5)
+       float off = uOutline > 0.0 ? (aOw > 0.5 ? uOutline * distMul : -0.005) : 0.0;
        vec4 wp = uModel * vec4(sp.xyz + sn * off, 1.0);
+       mat3 m3 = mat3(uModel);
        vWorldPos = wp.xyz;
-       vNrm = normalize(mat3(uModel) * sn);
+       vNrm = normalize(m3 * sn);
        vUv = aUv;
+       vLocalPos = sp.xyz;
+       vLocalNrm = sn;
+       // Softened spherical face normal eliminates harsh nose/chin cel-shadow bands
+       vec3 softLocal = normalize(vec3(sn.x * 0.42, max(sn.y * 0.55 + 0.35, 0.22), max(sn.z, 0.72)));
+       vFaceSoftNrm = normalize(m3 * softLocal);
+       vHairUp = normalize(m3 * vec3(0.0, 1.0, 0.0));
        gl_Position = uProj * uView * wp;
      }`,
     `precision highp float;
      varying vec3 vNrm;
      varying vec3 vWorldPos;
      varying vec2 vUv;
+     varying vec3 vLocalPos;
+     varying vec3 vLocalNrm;
+     varying vec3 vFaceSoftNrm;
+     varying vec3 vHairUp;
      uniform sampler2D uTex;
-     uniform int uShading; // 0=lit, 2=solid(outline), 4=unlit_albedo
+     uniform int uShading; // 0=Genshin Cel-Lit (default), 2=solid(outline/hurtFlash), 4=unlit_albedo
      uniform int uTexLinear;
      uniform vec3 uSolidColor;
      uniform vec3 uCamPos;
+     uniform vec3 uSunDir;
+     uniform vec3 uSunCol;
+     uniform vec3 uHemiSky;
+     uniform vec3 uHemiGnd;
+     uniform vec3 uFogCol;
+     uniform vec3 uFogHorizonCol;
+     uniform vec4 uFogParams;
      vec3 srgbToLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
      vec3 linearToSrgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
      vec3 acesFilmic(vec3 x) {
@@ -184,28 +298,92 @@
        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
      }
      void main() {
-       if (uShading == 2) { gl_FragColor = vec4(uSolidColor, 1.0); return; }
+       float dist = length(uCamPos - vWorldPos);
+       float fog = smoothstep(uFogParams.x, uFogParams.y, dist) * uFogParams.z;
+       float elevBlend = clamp((vWorldPos.y - uCamPos.y + 8.0) / 36.0, 0.0, 1.0);
+       vec3 fogCol = mix(uFogCol, uFogHorizonCol, elevBlend * 0.55);
+
+       if (uShading == 2) {
+         // Warm espresso-plum outline (or hurtFlash) softly blended with atmospheric depth
+         gl_FragColor = vec4(mix(uSolidColor, fogCol, fog * 0.50), 1.0);
+         return;
+       }
+
        vec3 texRaw = texture2D(uTex, vUv).rgb;
        if (uShading == 4) {
+         // Exact Unlit Albedo preserved bit-for-bit per chibi-3d-character-style
          gl_FragColor = vec4((uTexLinear == 1) ? linearToSrgb(texRaw) : texRaw, 1.0);
          return;
        }
+
        vec3 albedo = (uTexLinear == 1) ? texRaw : srgbToLinear(texRaw);
+       float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
        vec3 N = normalize(vNrm);
        vec3 V = normalize(uCamPos - vWorldPos);
-       vec3 L1 = normalize(vec3(0.55, 0.72, 0.80));
-       vec3 L2 = normalize(vec3(-0.75, 0.40, 0.55));
-       vec3 L3 = normalize(vec3(0.0, 0.55, -0.90));
-       float hemi = 0.5 + 0.5 * N.y;
-       vec3 ambient = mix(vec3(0.28, 0.29, 0.32), vec3(0.42, 0.43, 0.45), hemi);
-       float d1 = max(dot(N, L1), 0.0) * 0.44;
-       float d2 = max(dot(N, L2), 0.0) * 0.19;
-       float d3 = max(dot(N, L3), 0.0) * 0.16;
-       vec3 H1 = normalize(L1 + V);
-       float spec = pow(max(dot(N, H1), 0.0), 32.0) * 0.045;
-       float fres = pow(1.0 - max(dot(N, V), 0.0), 3.5) * 0.03;
-       vec3 linCol = albedo * (ambient + d1 + d2 + d3) + vec3(spec + fres);
-       gl_FragColor = vec4(linearToSrgb(acesFilmic(linCol * 1.12)), 1.0);
+       vec3 L = normalize(uSunDir);
+       vec3 ln = normalize(vLocalNrm);
+
+       // 1. Anatomical Region Masks (Face + Hair Crown Angel-Ring)
+       float faceY = smoothstep(0.94, 1.08, vLocalPos.y) * (1.0 - smoothstep(1.50, 1.66, vLocalPos.y));
+       float faceZ = smoothstep(0.06, 0.24, vLocalPos.z) * smoothstep(0.05, 0.42, ln.z);
+       float faceMask = faceY * faceZ;
+
+       float darkHair = 1.0 - smoothstep(0.14, 0.28, luma);
+       float crownZone = smoothstep(1.36, 1.56, vLocalPos.y);
+       float backHairZone = smoothstep(0.60, 0.88, vLocalPos.y) * smoothstep(0.04, -0.14, vLocalPos.z);
+       float hairMask = clamp(max(crownZone, backHairZone * 0.75) * darkHair, 0.0, 1.0);
+       float angelZone = smoothstep(1.42, 1.60, vLocalPos.y) * (1.0 - smoothstep(1.86, 1.97, vLocalPos.y)) * darkHair;
+
+       // 2. Face-Area Normal Softening (prevents dark nose/chin bands)
+       vec3 Nshade = normalize(mix(N, normalize(vFaceSoftNrm), faceMask * 0.82));
+       float ndl = dot(Nshade, L);
+
+       // 3. Soft 2-Tone Genshin Cel Shadow Ramp with Warm-Lilac / Peach Shadow Tint
+       float celBody = smoothstep(-0.08, 0.16, ndl);
+       float celFace = smoothstep(-0.55, 0.25, ndl) * 0.35 + 0.65;
+       float cel = mix(celBody, celFace, faceMask);
+
+       vec3 shadowPeach = vec3(0.76, 0.61, 0.64);
+       vec3 shadowLilac = mix(vec3(0.62, 0.57, 0.69), uHemiSky * 0.92 + vec3(0.24, 0.18, 0.24), 0.38);
+       vec3 shadowTint = mix(shadowLilac, shadowPeach, faceMask * 0.85);
+       vec3 litKey = mix(vec3(1.00, 0.99, 0.97), uSunCol, 0.38) * 1.12;
+
+       // Subtle Genshin terminator subsurface blush band along shadow boundary
+       float sssBand = smoothstep(-0.14, 0.04, ndl) * (1.0 - smoothstep(0.04, 0.24, ndl)) * (1.0 - faceMask * 0.5);
+       vec3 sssCol = vec3(0.16, 0.06, 0.05) * sssBand * (1.0 - hairMask * 0.7);
+
+       float hemi = 0.5 + 0.5 * Nshade.y;
+       vec3 bounce = mix(uHemiGnd * 0.35, uHemiSky * 0.42, hemi);
+       vec3 diffLight = mix(shadowTint + bounce * 0.35, litKey + bounce * 0.18, cel) + sssCol;
+
+       // 4. Silky Warm Chestnut-Gold "Angel-Ring" Hair Sheen (subtle, smooth, zero sawtooth!)
+       vec3 H = normalize(L + V);
+       float safeZ = abs(vLocalPos.z) < 0.0001 ? 0.0001 : vLocalPos.z;
+       float strandShift = sin(atan(vLocalPos.x, safeZ) * 14.0 + vLocalPos.y * 5.0) * 0.028;
+       vec3 tRaw = vHairUp - N * dot(vHairUp, N);
+       vec3 T = (dot(tRaw, tRaw) > 0.0001) ? normalize(tRaw) : normalize(cross(N, vec3(1.0, 0.0, 0.0)));
+       vec3 Tshift = normalize(T + N * (strandShift - 0.14));
+       float tdoth = dot(Tshift, H);
+       float sinTH = sqrt(max(0.0, 1.0 - tdoth * tdoth));
+       float ringPrimary = smoothstep(0.84, 0.985, sinTH) * smoothstep(-0.10, 0.35, dot(N, V));
+       float ringSoft = pow(max(sinTH, 0.0001), 10.0) * 0.20;
+       vec3 hairSpec = mix(vec3(0.92, 0.74, 0.58), uSunCol, 0.35) * (ringPrimary * 0.14 + ringSoft * 0.10) * angelZone * (0.45 + 0.55 * cel);
+
+       // Subtle fabric specular on outfit (excluded from skin & hair)
+       float clothSpec = pow(max(dot(N, H), 0.0001), 28.0) * 0.055 * (1.0 - faceMask) * (1.0 - hairMask) * cel;
+
+       // 5. Biome-Tinted Backlit Fresnel Rim Glow (crisp anime silhouette pop)
+       float ndv = max(dot(N, V), 0.0);
+       float rimFactor = smoothstep(0.52, 0.86, 1.0 - ndv);
+       float rimBias = clamp(0.45 + 0.55 * (dot(N, L) * 0.5 + 0.5), 0.0, 1.0) * (0.65 + 0.35 * hemi);
+       vec3 rimTint = mix(uSunCol, uHemiSky * 1.45 + vec3(0.18), 0.35);
+       vec3 rimGlow = rimTint * rimFactor * rimBias * mix(0.24, 0.11, faceMask);
+
+       vec3 linCol = albedo * diffLight + hairSpec + vec3(clothSpec) + rimGlow;
+       vec3 col = linearToSrgb(acesFilmic(linCol * 1.04));
+       // Gentle 45% atmospheric perspective keeps heroes crisp at gameplay distance
+       col = mix(col, fogCol, fog * 0.45);
+       gl_FragColor = vec4(col, 1.0);
      }`
   );
   const cLoc = {
@@ -225,9 +403,16 @@
     uTexLinear: gl.getUniformLocation(chibiProg, "uTexLinear"),
     uSolidColor: gl.getUniformLocation(chibiProg, "uSolidColor"),
     uCamPos: gl.getUniformLocation(chibiProg, "uCamPos"),
+    uSunDir: gl.getUniformLocation(chibiProg, "uSunDir"),
+    uSunCol: gl.getUniformLocation(chibiProg, "uSunCol"),
+    uHemiSky: gl.getUniformLocation(chibiProg, "uHemiSky"),
+    uHemiGnd: gl.getUniformLocation(chibiProg, "uHemiGnd"),
+    uFogCol: gl.getUniformLocation(chibiProg, "uFogCol"),
+    uFogHorizonCol: gl.getUniformLocation(chibiProg, "uFogHorizonCol"),
+    uFogParams: gl.getUniformLocation(chibiProg, "uFogParams"),
   };
 
-  // --- C. Stylized Biome World Shader ---
+  // --- C. Genshin Painterly Biome World Shader (Biome-Aware Detail, Edge AO, ACES Rolloff & Mie Fog!) ---
   const worldProg = createProgram(
     `attribute vec3 aPos;
      attribute vec3 aNrm;
@@ -238,9 +423,11 @@
      varying vec3 vNrm;
      varying vec3 vCol;
      varying vec3 vWorldPos;
+     varying vec3 vLocalPos;
      void main() {
        vec4 wp = uModel * vec4(aPos, 1.0);
        vWorldPos = wp.xyz;
+       vLocalPos = aPos;
        vNrm = normalize(mat3(uModel) * aNrm);
        vCol = aCol;
        gl_Position = uProj * uView * wp;
@@ -249,37 +436,117 @@
      varying vec3 vNrm;
      varying vec3 vCol;
      varying vec3 vWorldPos;
+     varying vec3 vLocalPos;
      uniform vec3 uCamPos;
      uniform vec3 uTint;
      uniform vec3 uFogCol;
+     uniform vec3 uFogHorizonCol;
+     uniform vec4 uFogParams;
+     uniform vec3 uHemiSky;
+     uniform vec3 uHemiGnd;
+     uniform vec3 uSunDir;
+     uniform vec3 uSunCol;
      uniform float uAlpha;
      uniform float uUnlit;
+     uniform float uTime;
+     uniform float uBiomeId; // 0=forest, 1=desert, 2=arctic, 3=ocean
+     vec3 srgbToLinear(vec3 c) { return c * c; }
+     vec3 linearToSrgb(vec3 c) { return sqrt(max(c, vec3(0.0))); }
+     vec3 acesFilmic(vec3 x) {
+       const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+       return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+     }
      void main() {
-       vec3 base = vCol * uTint;
-       if (uUnlit > 0.5) {
+       vec3 base = clamp(vCol * uTint, 0.0, 1.0);
+       // Fast unlit path for pure VFX (shadows, particles, selection rings, ping beacons)
+       if (uUnlit >= 0.99) {
          gl_FragColor = vec4(base, uAlpha);
          return;
        }
+
        vec3 N = normalize(vNrm);
        vec3 V = normalize(uCamPos - vWorldPos);
-       vec3 L = normalize(vec3(0.42, 0.86, 0.36));
-       // Stylized painterly world-space surface variation (dappled meadow/sandstone on tops + strata on cliffs!)
-       float topMask = smoothstep(0.65, 0.92, N.y);
+       vec3 L = normalize(uSunDir);
+       float topMask = smoothstep(0.62, 0.90, N.y);
        float sideMask = 1.0 - abs(N.y);
-       float dapple = sin(vWorldPos.x * 1.15 + sin(vWorldPos.z * 0.95) * 1.6) * cos(vWorldPos.z * 1.05 - vWorldPos.x * 0.45);
-       float tileGrid = smoothstep(0.90, 0.98, abs(sin(vWorldPos.x * 1.57)) * abs(sin(vWorldPos.z * 1.57)));
-       float strata = sin(vWorldPos.y * 3.8 + sin(vWorldPos.x * 0.4 + vWorldPos.z * 0.4) * 1.2);
-       base *= 1.0 + topMask * (dapple * 0.085 - tileGrid * 0.075) + sideMask * (strata * 0.095 - 0.06);
-       // Crisp stepped cel-toon diffuse + sky-hemisphere ambient + warm sunlight rim
+       float nMacro = 0.5 + 0.5 * sin(vWorldPos.x * 0.42 + cos(vWorldPos.z * 0.38) * 1.4) * cos(vWorldPos.z * 0.36 - vWorldPos.x * 0.22);
+
+       // Per-Biome Genshin Painterly Surface Detail (fast analytical waves for 60 FPS across Desktop/Mobile/2P Split)
+       if (uBiomeId < 0.5) {
+         // BIOME 0: MONDSTADT FOREST — Wind-swept golden-green grass dapple + wildflower highlights + moss-capped strata
+         float greenness = smoothstep(0.05, 0.22, base.g - max(base.r, base.b) * 0.88);
+         float windWave = 0.5 + 0.5 * sin((vWorldPos.x - uTime * 0.85) * 0.52 + sin((vWorldPos.z - uTime * 0.48) * 0.46) * 1.25);
+         vec3 meadowTone = mix(vec3(0.84, 0.96, 0.92), vec3(1.18, 1.13, 0.76), windWave * 0.72 + nMacro * 0.28);
+         base = mix(base, clamp(base * meadowTone, 0.0, 1.0), topMask * greenness);
+         float flwPat = sin(vWorldPos.x * 2.4 + sin(vWorldPos.z * 1.7)) * cos(vWorldPos.z * 2.3 - cos(vWorldPos.x * 1.6));
+         float flw = smoothstep(0.88, 0.97, flwPat) * topMask * greenness;
+         vec3 flwCol = (sin(vWorldPos.x * 0.9 + vWorldPos.z * 0.7) > 0.1) ? vec3(1.00, 0.95, 0.72) : vec3(1.00, 0.82, 0.89);
+         base = mix(base, flwCol, flw * 0.42);
+         float strata = sin(vWorldPos.y * 2.8 + nMacro * 3.2);
+         float mossCap = sideMask * smoothstep(0.55, 0.88, vLocalPos.y) * (1.0 - greenness);
+         base = clamp(base * (1.0 + sideMask * (strata * 0.075 - 0.03)), 0.0, 1.0);
+         base = mix(base, vec3(0.36, 0.70, 0.30), mossCap * 0.32);
+       } else if (uBiomeId < 1.5) {
+         // BIOME 1: SUMERU DESERT — Golden wind-sculpted sandstone ripples + sun mica sparkle + layered terracotta strata
+         float ripple = 0.5 + 0.5 * sin(vWorldPos.x * 2.6 + vWorldPos.z * 1.1 + nMacro * 3.0);
+         vec3 sandTone = mix(vec3(0.92, 0.85, 0.76), vec3(1.08, 1.03, 0.88), ripple);
+         base = mix(base, clamp(base * sandTone, 0.0, 1.0), topMask);
+         float mica = smoothstep(0.91, 0.98, sin(vWorldPos.x * 5.2 + V.x * 3.0) * cos(vWorldPos.z * 4.9 + V.z * 3.0)) * topMask;
+         base = clamp(base + vec3(0.18, 0.16, 0.10) * mica, 0.0, 1.0);
+         float strata = sin(vWorldPos.y * 3.4 + nMacro * 2.4);
+         base = clamp(base * (1.0 + sideMask * (strata * 0.09 - 0.03)), 0.0, 1.0);
+       } else if (uBiomeId < 2.5) {
+         // BIOME 2: DRAGONSPINE ARCTIC — Luminous periwinkle-shaded snow + diamond-dust frost sparkles + glacier strata
+         vec3 snowTone = mix(vec3(0.86, 0.91, 1.00), vec3(1.04, 1.04, 1.02), nMacro);
+         base = mix(base, clamp(base * snowTone, 0.0, 1.0), topMask);
+         float glint = smoothstep(0.92, 0.985, sin(vWorldPos.x * 5.8 + V.x * 3.6) * cos(vWorldPos.z * 5.4 + V.z * 3.6)) * topMask;
+         base = clamp(base + vec3(0.28, 0.32, 0.38) * glint, 0.0, 1.0);
+         float iceFacet = sin((vWorldPos.y * 3.2 + vWorldPos.x * 0.9) + nMacro * 2.0);
+         base = clamp(base * (1.0 + sideMask * (iceFacet * 0.08 - 0.02)), 0.0, 1.0);
+       } else {
+         // BIOME 3: FONTAINE OCEAN — Sunlit turquoise caustic shimmer across sand, coral cliffs & reef waters
+         float c1 = 0.5 + 0.5 * sin(vWorldPos.x * 1.7 + uTime * 1.55 + sin(vWorldPos.z * 1.4 - uTime * 1.15));
+         float c2 = 0.5 + 0.5 * cos(vWorldPos.z * 2.0 - uTime * 1.35 + cos(vWorldPos.x * 1.3 + uTime * 0.95));
+         float c12 = c1 * c2;
+         float caustic = c12 * c12;
+         base = clamp(base + vec3(0.10, 0.24, 0.26) * caustic * (0.45 + topMask * 0.55), 0.0, 1.0);
+         float strata = sin(vWorldPos.y * 3.0 + nMacro * 2.5);
+         base = clamp(base * (1.0 + sideMask * (strata * 0.07 - 0.02)), 0.0, 1.0);
+       }
+
+       // Crisp contact-shadow undercut AO + delicate sunlit bevel along platform top rims
+       float edgeDist = max(abs(vLocalPos.x), abs(vLocalPos.z));
+       float edgeLip = topMask * smoothstep(0.43, 0.50, edgeDist);
+       float underAo = mix(0.80, 1.0, smoothstep(-0.85, -0.08, N.y));
+       float seamDark = sideMask * (1.0 - smoothstep(0.0, 0.14, abs(vLocalPos.y + 0.18))) * 0.10;
+
+       // Linear-space Genshin 2-band cel-painterly diffuse + chromatic sky shadows + ACES rolloff
+       vec3 albedo = srgbToLinear(base);
        float ndl = dot(N, L);
-       float cel = mix(smoothstep(-0.22, 0.78, ndl), step(0.18, ndl) * 0.45 + 0.55, 0.28) * 0.46;
+       float cel = mix(smoothstep(-0.18, 0.72, ndl), smoothstep(-0.04, 0.18, ndl), 0.38);
        float hemi = 0.5 + 0.5 * N.y;
-       vec3 amb = mix(vec3(0.46, 0.50, 0.62), vec3(0.78, 0.82, 0.86), hemi);
-       float rim = pow(1.0 - max(dot(N, V), 0.0), 3.2) * (0.14 + topMask * 0.06);
-       vec3 col = base * (amb + cel) + vec3(1.0, 0.97, 0.92) * rim;
+       vec3 amb = mix(uHemiGnd * 0.88 + vec3(0.05, 0.05, 0.09), uHemiSky * 0.82, hemi);
+       float r1 = 1.0 - max(dot(N, V), 0.0);
+       float rim = (r1 * r1 * r1) * (0.065 + topMask * 0.030);
+
+       vec3 linCol = albedo * (amb + uSunCol * (cel * 0.62)) * (underAo - seamDark)
+                   + uSunCol * (rim + edgeLip * 0.055);
+       vec3 col = linearToSrgb(acesFilmic(linCol * 1.06));
+
+       // Smooth emissive blend for glowing lanterns, crystals, puzzle runes & Red String (0 < uUnlit < 0.99)
+       if (uUnlit > 0.001) {
+         col = mix(col, clamp(base * 1.06, 0.0, 1.0), clamp(uUnlit, 0.0, 1.0));
+       }
+
+       // Unified Atmospheric Perspective with warm sun-aligned Mie forward scatter
        float dist = length(uCamPos - vWorldPos);
-       float fog = smoothstep(55.0, 165.0, dist);
-       col = mix(col, uFogCol, fog * 0.86);
+       float fog = smoothstep(uFogParams.x, uFogParams.y, dist) * uFogParams.z;
+       float elevBlend = clamp((vWorldPos.y - uCamPos.y + 8.0) / 36.0, 0.0, 1.0);
+       float sa1 = max(dot(-V, L), 0.0);
+       float sa2 = sa1 * sa1;
+       float sunAlign = sa2 * sa2;
+       vec3 fogCol = mix(uFogCol, uFogHorizonCol, elevBlend * 0.60) + uSunCol * sunAlign * 0.14;
+       col = mix(col, fogCol, fog * (1.0 - clamp(uUnlit, 0.0, 1.0) * 0.55));
        gl_FragColor = vec4(col, uAlpha);
      }`
   );
@@ -293,11 +560,19 @@
     uCamPos: gl.getUniformLocation(worldProg, "uCamPos"),
     uTint: gl.getUniformLocation(worldProg, "uTint"),
     uFogCol: gl.getUniformLocation(worldProg, "uFogCol"),
+    uFogHorizonCol: gl.getUniformLocation(worldProg, "uFogHorizonCol"),
+    uFogParams: gl.getUniformLocation(worldProg, "uFogParams"),
+    uHemiSky: gl.getUniformLocation(worldProg, "uHemiSky"),
+    uHemiGnd: gl.getUniformLocation(worldProg, "uHemiGnd"),
+    uSunDir: gl.getUniformLocation(worldProg, "uSunDir"),
+    uSunCol: gl.getUniformLocation(worldProg, "uSunCol"),
     uAlpha: gl.getUniformLocation(worldProg, "uAlpha"),
     uUnlit: gl.getUniformLocation(worldProg, "uUnlit"),
+    uTime: gl.getUniformLocation(worldProg, "uTime"),
+    uBiomeId: gl.getUniformLocation(worldProg, "uBiomeId"),
   };
 
-  // --- D. Chibi 3D World Asset Shader (Environments, Cute Animals & Obstacles — matches Chibi Girl & Boy!) ---
+  // --- D. Genshin Chibi 3D Prop Shader (Colored Distance-Faded Hairlines + Translucent Sakura Canopy SSS Glow!) ---
   const propProg = createProgram(
     `attribute vec3 aPos;
      attribute vec3 aNrm;
@@ -306,61 +581,117 @@
      uniform mat4 uView;
      uniform mat4 uModel;
      uniform float uOutline;
+     uniform vec3 uCamPos;
+     uniform float uIsFoliage;
      varying vec3 vNrm;
      varying vec3 vCol;
      varying vec3 vWorldPos;
+     varying float vLocalY;
+     varying float vIsOutline;
      void main() {
-       vec3 posOff = aPos + aNrm * uOutline;
-       vec4 wp = uModel * vec4(posOff, 1.0);
+       vec4 wp0 = uModel * vec4(aPos, 1.0);
+       float dist = length(uCamPos - wp0.xyz);
+       // Smoothly fade prop outlines to 0 by 28m & keep foliage canopy tops airy (zero black blotches!)
+       float distFade = 1.0 - smoothstep(14.0, 28.0, dist);
+       float canopyAtten = 1.0 - uIsFoliage * smoothstep(0.40, 0.74, aPos.y) * 0.55;
+       float effOutline = uOutline * distFade * canopyAtten;
+       vec4 wp = uModel * vec4(aPos + aNrm * effOutline, 1.0);
        vWorldPos = wp.xyz;
        vNrm = normalize(mat3(uModel) * aNrm);
        vCol = aCol;
+       vLocalY = aPos.y;
+       vIsOutline = uOutline > 0.0 ? 1.0 : 0.0;
        gl_Position = uProj * uView * wp;
      }`,
     `precision highp float;
      varying vec3 vNrm;
      varying vec3 vCol;
      varying vec3 vWorldPos;
+     varying float vLocalY;
+     varying float vIsOutline;
      uniform vec3 uCamPos;
      uniform vec3 uTint;
      uniform vec3 uFogCol;
+     uniform vec3 uFogHorizonCol;
+     uniform vec4 uFogParams;
+     uniform vec3 uHemiSky;
+     uniform vec3 uHemiGnd;
+     uniform vec3 uSunDir;
+     uniform vec3 uSunCol;
      uniform vec3 uSolidColor;
-     uniform int uShading; // 0=3-point lit ACES, 2=ink outline, 4=unlit chibi albedo
-     vec3 srgbToLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
-     vec3 linearToSrgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
+     uniform int uShading;     // 0=Genshin Cel + Canopy SSS, 2=colored ink outline/flash, 4=unlit chibi albedo
+     uniform float uIsFoliage; // 1.0 for trees/pines/corals, 0.0 for ruins/critters/bumpers
+     vec3 srgbToLinear(vec3 c) { return c * c; }
+     vec3 linearToSrgb(vec3 c) { return sqrt(max(c, vec3(0.0))); }
      vec3 acesFilmic(vec3 x) {
        const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
      }
      void main() {
-       float dist = length(uCamPos - vWorldPos);
-       float fog = smoothstep(70.0, 185.0, dist);
-       if (uShading == 2) {
-         gl_FragColor = vec4(mix(uSolidColor, uFogCol, fog * 0.85), 1.0);
-         return;
-       }
-       vec3 base = vCol * uTint;
-       if (uShading == 4) {
-         gl_FragColor = vec4(mix(base, uFogCol, fog * 0.82), 1.0);
-         return;
-       }
-       vec3 albedo = srgbToLinear(base);
-       vec3 N = normalize(vNrm);
        vec3 V = normalize(uCamPos - vWorldPos);
-       vec3 L1 = normalize(vec3(0.55, 0.72, 0.80));
-       vec3 L2 = normalize(vec3(-0.75, 0.40, 0.55));
-       vec3 L3 = normalize(vec3(0.0, 0.55, -0.90));
+       vec3 L1 = normalize(uSunDir);
+       float dist = length(uCamPos - vWorldPos);
+       float fog = smoothstep(uFogParams.x, uFogParams.y, dist) * uFogParams.z;
+       float elevBlend = clamp((vWorldPos.y - uCamPos.y + 8.0) / 36.0, 0.0, 1.0);
+       float sa1 = max(dot(-V, L1), 0.0);
+       float sa2 = sa1 * sa1;
+       float sunAlign = sa2 * sa2;
+       vec3 fogCol = mix(uFogCol, uFogHorizonCol, elevBlend * 0.60) + uSunCol * sunAlign * 0.14;
+
+       if (uShading == 2) {
+         // Colored Genshin ink outlines (warm plum-rose on sakura, umber on bark) vs pure flashCol when vIsOutline == 0
+         vec3 inkCol = vIsOutline > 0.5
+           ? mix(uSolidColor, vCol * 0.48, uIsFoliage > 0.5 ? 0.62 : 0.35)
+           : uSolidColor;
+         gl_FragColor = vec4(mix(inkCol, fogCol, fog), 1.0);
+         return;
+       }
+
+       vec3 base = vCol * uTint;
+       vec3 N = normalize(vNrm);
+       if (uIsFoliage > 0.5 && vLocalY > 0.42) {
+         float fluma = dot(base, vec3(0.299, 0.587, 0.114));
+         float darkBlotch = (1.0 - smoothstep(0.14, 0.34, fluma)) * smoothstep(0.42, 0.62, vLocalY);
+         vec3 sakuraLift = mix(vec3(0.76, 0.58, 0.68), vec3(0.94, 0.75, 0.83), smoothstep(0.0, 0.5, N.y));
+         base = mix(base, sakuraLift, darkBlotch * 0.84);
+       }
+       if (uShading == 4) {
+         float bounce = (0.5 + 0.5 * N.y) * 0.08;
+         vec3 styled = mix(base, base * (0.94 + uHemiSky * 0.22), bounce);
+         gl_FragColor = vec4(mix(styled, fogCol, fog), 1.0);
+         return;
+       }
+
+       vec3 albedo = srgbToLinear(base);
+       float ndl = dot(N, L1);
        float hemi = 0.5 + 0.5 * N.y;
-       vec3 ambient = mix(vec3(0.32, 0.33, 0.36), vec3(0.46, 0.47, 0.50), hemi);
-       float d1 = max(dot(N, L1), 0.0) * 0.44;
-       float d2 = max(dot(N, L2), 0.0) * 0.19;
-       float d3 = max(dot(N, L3), 0.0) * 0.16;
+
+       // 1. Soft 2-Tone Genshin Cel Ramp with Chromatic Lavender-Sky Shadow Tint
+       float cel = smoothstep(-0.14, 0.24, ndl);
+       vec3 shadowCol = mix(uHemiGnd * 0.76 + vec3(0.08, 0.06, 0.12), uHemiSky * 0.88, hemi);
+       vec3 litKey = mix(vec3(1.0, 0.99, 0.96), uSunCol, 0.42) * 1.10;
+       vec3 diffLight = mix(shadowCol, litKey + uHemiSky * 0.18, cel);
+
+       // 2. Warm Sunlit Canopy Subsurface Translucency Glow (fast zero-pow math!)
+       float canopyMask = uIsFoliage * smoothstep(0.35, 0.65, vLocalY);
+       float bt1 = max(dot(V, -L1), 0.0);
+       float backTrans = (bt1 * bt1) * 0.62 + smoothstep(-0.25, 0.65, ndl) * 0.38;
+       float rim1 = 1.0 - max(dot(N, V), 0.0);
+       float rim2 = rim1 * rim1;
+       vec3 sssTint = mix(albedo * vec3(1.42, 1.14, 1.20), uSunCol * albedo * 1.55, 0.45);
+       vec3 canopyGlow = sssTint * (backTrans * 0.36 + rim2 * 0.22) * canopyMask;
+
+       // 3. Soft Sunlit Specular & Biome Rim (fast multiply chain)
        vec3 H1 = normalize(L1 + V);
-       float spec = pow(max(dot(N, H1), 0.0), 32.0) * 0.04;
-       float fres = pow(1.0 - max(dot(N, V), 0.0), 3.5) * 0.03;
-       vec3 linCol = albedo * (ambient + d1 + d2 + d3) + vec3(spec + fres);
-       vec3 col = linearToSrgb(acesFilmic(linCol * 1.12));
-       gl_FragColor = vec4(mix(col, uFogCol, fog * 0.82), 1.0);
+       float nh2 = max(dot(N, H1), 0.0); nh2 *= nh2;
+       float nh4 = nh2 * nh2;
+       float nh16 = (nh4 * nh4) * (nh4 * nh4);
+       float spec = nh16 * 0.045 * (1.0 - canopyMask * 0.8) * cel;
+       float fres = (rim2 * rim1) * (0.085 + canopyMask * 0.04);
+
+       vec3 linCol = albedo * diffLight + canopyGlow + uSunCol * (spec + fres);
+       vec3 col = linearToSrgb(acesFilmic(linCol * 1.05));
+       gl_FragColor = vec4(mix(col, fogCol, fog), 1.0);
      }`
   );
   const pLoc = {
@@ -374,18 +705,80 @@
     uCamPos: gl.getUniformLocation(propProg, "uCamPos"),
     uTint: gl.getUniformLocation(propProg, "uTint"),
     uFogCol: gl.getUniformLocation(propProg, "uFogCol"),
+    uFogHorizonCol: gl.getUniformLocation(propProg, "uFogHorizonCol"),
+    uFogParams: gl.getUniformLocation(propProg, "uFogParams"),
+    uHemiSky: gl.getUniformLocation(propProg, "uHemiSky"),
+    uHemiGnd: gl.getUniformLocation(propProg, "uHemiGnd"),
+    uSunDir: gl.getUniformLocation(propProg, "uSunDir"),
+    uSunCol: gl.getUniformLocation(propProg, "uSunCol"),
     uSolidColor: gl.getUniformLocation(propProg, "uSolidColor"),
     uShading: gl.getUniformLocation(propProg, "uShading"),
+    uIsFoliage: gl.getUniformLocation(propProg, "uIsFoliage"),
+  };
+
+  // Unified Teyvat Biome Atmospheric Perspective Presets (Mondstadt, Sumeru, Dragonspine, Fontaine)
+  const BIOME_ATMO_EXT = {
+    forest: {
+      fogHorizonCol: new Float32Array([0.92, 0.95, 0.88]),
+      horizonGlow:   new Float32Array([1.00, 0.96, 0.84]),
+      fogParams:     new Float32Array([58.0, 172.0, 0.86, 0.55]),
+      hemiSky:       new Float32Array([0.54, 0.66, 0.74]),
+      hemiGnd:       new Float32Array([0.28, 0.34, 0.30]),
+      sunDir:        new Float32Array([0.42, 0.84, 0.36]),
+    },
+    desert: {
+      fogHorizonCol: new Float32Array([0.98, 0.88, 0.70]),
+      horizonGlow:   new Float32Array([1.00, 0.90, 0.70]),
+      fogParams:     new Float32Array([54.0, 166.0, 0.84, 0.55]),
+      hemiSky:       new Float32Array([0.60, 0.56, 0.52]),
+      hemiGnd:       new Float32Array([0.36, 0.27, 0.21]),
+      sunDir:        new Float32Array([0.55, 0.78, 0.30]),
+    },
+    arctic: {
+      fogHorizonCol: new Float32Array([0.84, 0.92, 1.00]),
+      horizonGlow:   new Float32Array([0.88, 0.95, 1.00]),
+      fogParams:     new Float32Array([52.0, 164.0, 0.86, 0.55]),
+      hemiSky:       new Float32Array([0.52, 0.60, 0.76]),
+      hemiGnd:       new Float32Array([0.28, 0.34, 0.48]),
+      sunDir:        new Float32Array([0.36, 0.72, 0.58]),
+    },
+    ocean: {
+      fogHorizonCol: new Float32Array([0.82, 0.96, 0.97]),
+      horizonGlow:   new Float32Array([0.92, 0.98, 0.94]),
+      fogParams:     new Float32Array([56.0, 170.0, 0.85, 0.55]),
+      hemiSky:       new Float32Array([0.50, 0.66, 0.74]),
+      hemiGnd:       new Float32Array([0.22, 0.34, 0.44]),
+      sunDir:        new Float32Array([0.44, 0.84, 0.34]),
+    },
   };
 
   // =========================================================================
   // 3. UNPACK RIGGED & ANIMATED CHIBI CHARACTERS (2-BYTE ALIGNED)
   // =========================================================================
+  function decodeEmbeddedBase64(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
   async function fetchGunzip(url) {
+    const emb = typeof window !== "undefined" && window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__[url];
+    if (emb) {
+      const gzBytes = decodeEmbeddedBase64(emb);
+      const ab = await new Response(new Response(gzBytes).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+      return new Uint8Array(ab);
+    }
     const resp = await fetch(url);
     if (!resp.ok) throw new Error("Failed to load " + url + " (" + resp.status + ")");
     const ab = await new Response(resp.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     return new Uint8Array(ab);
+  }
+  async function fetchJsonAsset(url) {
+    const emb = typeof window !== "undefined" && window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__[url];
+    if (emb) return typeof emb === "string" ? JSON.parse(emb) : emb;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error("Failed to load " + url + " (" + resp.status + ")");
+    return await resp.json();
   }
 
   async function loadChibiStatic(key, meta) {
@@ -449,25 +842,35 @@
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, texInternalFmt, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([220, 210, 200, 255]));
-    const img = new Image();
-    img.onload = () => {
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, texInternalFmt, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (anisoExt && maxAniso > 1) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
-    };
-    img.src = `assets/${key}.webp`;
+    // Await WebP decode before resolving so characters never flash untextured beige (BUG-010)
+    await new Promise((resolve) => {
+      let settled = false;
+      const done = () => { if (!settled) { settled = true; resolve(); } };
+      const timer = setTimeout(done, 6000);
+      const img = new Image();
+      img.onload = async () => {
+        try { if (img.decode) await img.decode(); } catch (e) {}
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, texInternalFmt, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (anisoExt && maxAniso > 1) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+        clearTimeout(timer);
+        done();
+      };
+      img.onerror = () => { clearTimeout(timer); done(); };
+      const webpKey = `assets/${key}.webp`;
+      const embWebp = typeof window !== "undefined" && window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__[webpKey];
+      img.src = embWebp ? ("data:image/webp;base64," + embWebp) : webpKey;
+    });
 
     return { bPos, bNrm, bUv, bBIdx, bBWgt, bOw, bIdx: bIdxE, iCount, tex, skin, anims };
   }
 
-  const metaResp = await fetch("assets/meta.json");
-  if (!metaResp.ok) throw new Error("Failed to load assets/meta.json");
-  const META = await metaResp.json();
+  const META = await fetchJsonAsset("assets/meta.json");
   const [girlMesh, boyMesh] = await Promise.all([
     loadChibiStatic("girl", META.girl),
     loadChibiStatic("boy", META.boy),
@@ -510,24 +913,36 @@
     return { bPos, bNrm, bCol, bIdx, iCount, worldH: meta.worldH || 1.5, radius: meta.radius || 0.7 };
   }
   try {
-    const wmResp = await fetch("assets/world/world_meta.json");
-    if (wmResp.ok) {
-      const wm = await wmResp.json();
+    const wm = await fetchJsonAsset("assets/world/world_meta.json");
+    if (wm) {
       await Promise.all(Object.keys(wm).map(async (k) => {
         try { WORLD_MESHES[k] = await loadWorldAsset(k, wm[k]); } catch (e) { console.warn("World mesh skip:", k, e); }
       }));
     }
   } catch (e) { console.warn("World asset manifest unavailable:", e); }
 
-  // --- Skeletal Animation Evaluator (glTF 2.0 TRS + Quaternion + Cross-Fade) ---
+  // --- Skeletal Animation Evaluator (glTF 2.0 TRS + Quaternion + Zero-GC Cross-Fade) ---
   const NUM_BONES = 44;
-  function sampleRigPose(mesh, clipName, timeSec) {
+  function createPoseScratch() {
+    return {
+      T: Array.from({ length: NUM_BONES }, () => [0, 0, 0]),
+      R: Array.from({ length: NUM_BONES }, () => [0, 0, 0, 1]),
+      S: Array.from({ length: NUM_BONES }, () => [1, 1, 1]),
+    };
+  }
+  const _poseA = createPoseScratch();
+  const _poseB = createPoseScratch();
+  function sampleRigPose(mesh, clipName, timeSec, dst) {
     const skin = mesh.skin;
-    const T = skin.restT.map((v) => [v[0], v[1], v[2]]);
-    const R = skin.restR.map((v) => [v[0], v[1], v[2], v[3]]);
-    const S = skin.restS.map((v) => [v[0], v[1], v[2]]);
+    const T = dst.T, R = dst.R, S = dst.S;
+    for (let i = 0; i < NUM_BONES; i++) {
+      const rt = skin.restT[i], rr = skin.restR[i], rs = skin.restS[i];
+      T[i][0] = rt[0]; T[i][1] = rt[1]; T[i][2] = rt[2];
+      R[i][0] = rr[0]; R[i][1] = rr[1]; R[i][2] = rr[2]; R[i][3] = rr[3];
+      S[i][0] = rs[0]; S[i][1] = rs[1]; S[i][2] = rs[2];
+    }
     const clip = mesh.anims[clipName] || mesh.anims.Idle;
-    if (!clip) return { T, R, S };
+    if (!clip) return dst;
     let u = timeSec / clip.dur;
     u = u - Math.floor(u);
     const f = u * clip.n;
@@ -555,7 +970,7 @@
       const rl = Math.hypot(rx, ry, rz, rw) || 1;
       R[bi][0] = rx/rl; R[bi][1] = ry/rl; R[bi][2] = rz/rl; R[bi][3] = rw/rl;
     }
-    return { T, R, S };
+    return dst;
   }
   function createAnimController(initialClip = "Idle") {
     return { clip: initialClip, prevClip: initialClip, time: 0, prevTime: 0, blend: 1.0, blendDur: 0.14 };
@@ -572,12 +987,12 @@
     ctrl.prevTime += dt;
     if (ctrl.blend < 1.0) ctrl.blend = Math.min(1.0, ctrl.blend + dt / ctrl.blendDur);
   }
-  const skinTmpWorld = new Array(NUM_BONES);
+  const skinTmpWorld = Array.from({ length: NUM_BONES }, () => new Float32Array(16));
   const skinTmpMat = new Float32Array(16);
-  function computeSkinMatrices(mesh, ctrl) {
-    const pose = sampleRigPose(mesh, ctrl.clip, ctrl.time);
+  function computeSkinMatrices(mesh, ctrl, outBuf) {
+    const pose = sampleRigPose(mesh, ctrl.clip, ctrl.time, _poseA);
     if (ctrl.blend < 1.0 && ctrl.prevClip !== ctrl.clip) {
-      const prev = sampleRigPose(mesh, ctrl.prevClip, ctrl.prevTime);
+      const prev = sampleRigPose(mesh, ctrl.prevClip, ctrl.prevTime, _poseB);
       const sm = ctrl.blend * ctrl.blend * (3 - 2 * ctrl.blend);
       for (let i = 0; i < NUM_BONES; i++) {
         for (let k = 0; k < 3; k++) {
@@ -592,13 +1007,17 @@
         pose.R[i][0] = rx/rl; pose.R[i][1] = ry/rl; pose.R[i][2] = rz/rl; pose.R[i][3] = rw/rl;
       }
     }
-    const out = new Float32Array(NUM_BONES * 16);
+    const out = outBuf || new Float32Array(NUM_BONES * 16);
     const parents = mesh.skin.parents;
     const ibms = mesh.skin.ibm;
     for (let i = 0; i < NUM_BONES; i++) {
-      const local = mat4FromTRSQuat(pose.T[i], pose.R[i], pose.S[i]);
       const p = parents[i];
-      skinTmpWorld[i] = (p >= 0) ? mat4Mul(skinTmpWorld[p], local) : local;
+      if (p >= 0) {
+        mat4FromTRSQuat(pose.T[i], pose.R[i], pose.S[i], _mSkinLocal);
+        mat4Mul(skinTmpWorld[p], _mSkinLocal, skinTmpWorld[i]);
+      } else {
+        mat4FromTRSQuat(pose.T[i], pose.R[i], pose.S[i], skinTmpWorld[i]);
+      }
       mat4Mul(skinTmpWorld[i], ibms[i], skinTmpMat);
       out.set(skinTmpMat, i * 16);
     }
@@ -683,26 +1102,26 @@
 
   // Build all 20 named prefabs (+ star, cloud, shadow, particle helpers)
   const PREFABS = {
-    // 1. Forest Grass Island
+    // 1. Forest Grass Island (Warm Mondstadt sunlit meadow + limestone-earth cliff skirt)
     grass_island: (() => {
       const m = createMeshBuilder();
-      // Lush overhanging turf cap + sunlit inner meadow patch + mossy stone rim + earthy cliff skirt
-      m.addBox(0, -0.09, 0, 1.02, 0.18, 1.02, [0.40, 0.82, 0.44], [0.28, 0.68, 0.34], [0.22, 0.56, 0.28]);
-      m.addBox(0, 0.005, 0, 0.84, 0.02, 0.84, [0.48, 0.88, 0.48], [0.36, 0.76, 0.38], [0.30, 0.68, 0.34]);
+      // Lush overhanging turf cap + sunlit inner chartreuse meadow patch + mossy lip + warm limestone cliff skirt
+      m.addBox(0, -0.09, 0, 1.02, 0.18, 1.02, [0.38, 0.74, 0.30], [0.28, 0.62, 0.26], [0.20, 0.50, 0.22]);
+      m.addBox(0, 0.005, 0, 0.84, 0.02, 0.84, [0.48, 0.82, 0.34], [0.36, 0.72, 0.30], [0.28, 0.62, 0.26]);
       // Subtle mossy lip overhang blocks around edges
-      m.addBox(0, -0.22, 0.48, 0.72, 0.10, 0.08, [0.32, 0.72, 0.36], [0.24, 0.58, 0.28], [0.20, 0.48, 0.24]);
-      m.addBox(0, -0.22, -0.48, 0.72, 0.10, 0.08, [0.32, 0.72, 0.36], [0.24, 0.58, 0.28], [0.20, 0.48, 0.24]);
-      m.addTaperedBox(0, -0.60, 0, 0.94, 0.82, 0.94, 0.68, [0.70, 0.50, 0.34], [0.60, 0.42, 0.28], [0.46, 0.32, 0.22]);
+      m.addBox(0, -0.22, 0.48, 0.72, 0.10, 0.08, [0.32, 0.68, 0.28], [0.24, 0.56, 0.24], [0.18, 0.46, 0.20]);
+      m.addBox(0, -0.22, -0.48, 0.72, 0.10, 0.08, [0.32, 0.68, 0.28], [0.24, 0.56, 0.24], [0.18, 0.46, 0.20]);
+      m.addTaperedBox(0, -0.60, 0, 0.94, 0.82, 0.94, 0.68, [0.70, 0.61, 0.50], [0.56, 0.48, 0.40], [0.44, 0.38, 0.36]);
       return m.build();
     })(),
-    // 2. Desert Sandstone Island (layered sun-baked tiles + turquoise mosaic border + terracotta rock base)
+    // 2. Desert Sandstone Island (Warm Sumeru golden-ochre + turquoise mosaic border + sunlit sandstone base)
     sand_island: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.10, 0, 1.02, 0.20, 1.02, [0.97, 0.84, 0.54], [0.88, 0.70, 0.40], [0.80, 0.60, 0.34]);
-      m.addBox(0, 0.005, 0, 0.86, 0.02, 0.86, [0.99, 0.89, 0.62], [0.92, 0.78, 0.48], [0.86, 0.70, 0.42]);
+      m.addBox(0, -0.10, 0, 1.02, 0.20, 1.02, [0.95, 0.82, 0.54], [0.86, 0.68, 0.42], [0.76, 0.58, 0.34]);
+      m.addBox(0, 0.005, 0, 0.86, 0.02, 0.86, [0.98, 0.88, 0.64], [0.90, 0.76, 0.50], [0.82, 0.66, 0.42]);
       // Subtle turquoise sandstone frieze trim
-      m.addBox(0, -0.22, 0, 0.98, 0.08, 0.98, [0.36, 0.76, 0.78], [0.28, 0.64, 0.68], [0.22, 0.52, 0.58]);
-      m.addTaperedBox(0, -0.63, 0, 0.93, 0.76, 0.93, 0.70, [0.84, 0.56, 0.32], [0.74, 0.46, 0.26], [0.58, 0.34, 0.20]);
+      m.addBox(0, -0.22, 0, 0.98, 0.08, 0.98, [0.32, 0.78, 0.78], [0.24, 0.64, 0.68], [0.18, 0.50, 0.56]);
+      m.addTaperedBox(0, -0.63, 0, 0.93, 0.76, 0.93, 0.70, [0.84, 0.62, 0.40], [0.72, 0.49, 0.32], [0.58, 0.38, 0.26]);
       return m.build();
     })(),
     // 3. Arctic Glacier Ice Island (fluffy snow crust + crystalline rim + hanging icicles!)
@@ -895,7 +1314,7 @@
       const m = createMeshBuilder();
       for (let i = 0; i < 24; i++) {
         const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2;
-        m.pushTri([0,0,0], [Math.cos(a1),0,Math.sin(a1)], [Math.cos(a0),0,Math.sin(a0)], [0.06, 0.09, 0.15]);
+        m.pushTri([0,0,0], [Math.cos(a1),0,Math.sin(a1)], [Math.cos(a0),0,Math.sin(a0)], [0.07, 0.08, 0.16]);
       }
       return m.build();
     })(),
@@ -916,7 +1335,18 @@
     })(),
     particle: (() => {
       const m = createMeshBuilder();
-      m.addSphere(0, 0, 0, 0.22, 0.22, 0.22, 4, 6, [1, 1, 1]);
+      // Delicate 4-point Genshin elemental diamond-star octahedron (apices at ±0.15, 0.13 waist at y=0)
+      m.addTaperedBox(0,  0.075, 0, 0.01, 0.15, 0.01, 13.0, [1.0, 1.0, 1.0], [1.0, 0.99, 0.96], [0.95, 0.96, 1.0]);
+      m.addTaperedBox(0, -0.075, 0, 0.13, 0.15, 0.13, 0.05, [1.0, 0.99, 0.96], [0.95, 0.96, 1.0], [0.90, 0.92, 1.0]);
+      return m.build();
+    })(),
+    petal_mote: (() => {
+      const m = createMeshBuilder();
+      // Gently curved sakura petal / dandelion seed / snow flake silhouette
+      m.pushTri([0, 0.02, 0.11], [-0.075, 0.0, 0.0], [0.075, 0.0, 0.0], [1.0, 1.0, 1.0]);
+      m.pushTri([0, -0.01, -0.10], [0.075, 0.0, 0.0], [-0.075, 0.0, 0.0], [0.96, 0.94, 0.98]);
+      m.pushTri([0, 0.02, 0.11], [0.075, 0.0, 0.0], [-0.075, 0.0, 0.0], [1.0, 1.0, 1.0]);
+      m.pushTri([0, -0.01, -0.10], [-0.075, 0.0, 0.0], [0.075, 0.0, 0.0], [0.96, 0.94, 0.98]);
       return m.build();
     })(),
     tether_seg: (() => {
@@ -1063,14 +1493,14 @@
     // 29-32. Grounded Biome Cliff Foundations (anchors every plateau into the valley/canyon floor — NO floating boxes!)
     cliff_forest: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.18, [0.58, 0.42, 0.28], [0.46, 0.34, 0.22], [0.32, 0.24, 0.16]);
-      m.addBox(0, -0.06, 0, 1.04, 0.12, 1.04, [0.30, 0.68, 0.34], [0.24, 0.56, 0.28], [0.20, 0.44, 0.22]);
+      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.18, [0.70, 0.61, 0.50], [0.56, 0.48, 0.40], [0.44, 0.38, 0.36]);
+      m.addBox(0, -0.06, 0, 1.04, 0.12, 1.04, [0.38, 0.74, 0.30], [0.28, 0.62, 0.26], [0.20, 0.50, 0.22]);
       return m.build();
     })(),
     cliff_desert: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.22, [0.86, 0.58, 0.34], [0.76, 0.46, 0.26], [0.58, 0.34, 0.20]);
-      m.addBox(0, -0.30, 0, 1.08, 0.14, 1.08, [0.92, 0.70, 0.42], [0.80, 0.54, 0.30], [0.66, 0.42, 0.22]);
+      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.22, [0.84, 0.62, 0.40], [0.72, 0.49, 0.32], [0.58, 0.38, 0.26]);
+      m.addBox(0, -0.30, 0, 1.08, 0.14, 1.08, [0.95, 0.82, 0.54], [0.84, 0.64, 0.40], [0.70, 0.50, 0.32]);
       return m.build();
     })(),
     cliff_arctic: (() => {
@@ -1093,34 +1523,36 @@
       m.addBox(0, -0.95, 0, 1.22, 0.10, 1.22, [0.94, 0.94, 0.98], [0.82, 0.82, 0.88], [0.68, 0.70, 0.76]);
       return m.build();
     })(),
-    // 34-37. Natural Biome Canyon Cliffs & Edge Barriers (blocks off-path movement organically!)
+    // 34-37. Natural Biome Terraced Foothills, Horizon Vistas & Edge Barriers (Genshin Teyvat palettes!)
     ridge_forest: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, 0.42, 0, 1.0, 0.84, 1.0, 0.78, [0.46, 0.36, 0.26], [0.38, 0.30, 0.22], [0.28, 0.22, 0.16]);
-      m.addSphere(-0.24, 0.86, -0.22, 0.34, 0.26, 0.34, 5, 8, [0.24, 0.62, 0.30]);
-      m.addSphere( 0.22, 0.92,  0.18, 0.38, 0.28, 0.36, 5, 8, [0.30, 0.72, 0.36]);
-      m.addSphere( 0.00, 0.82,  0.00, 0.42, 0.24, 0.44, 5, 8, [0.20, 0.54, 0.26]);
+      m.addTaperedBox(0, 0.40, 0, 1.0, 0.80, 1.0, 0.82, [0.72, 0.65, 0.56], [0.58, 0.52, 0.46], [0.44, 0.40, 0.42]);
+      m.addBox(0, 0.80, 0, 1.04, 0.24, 1.04, [0.44, 0.78, 0.34], [0.34, 0.66, 0.28], [0.24, 0.54, 0.24]);
+      m.addSphere(-0.24, 0.90, -0.22, 0.34, 0.22, 0.34, 5, 8, [0.38, 0.72, 0.32]);
+      m.addSphere( 0.22, 0.94,  0.18, 0.38, 0.24, 0.36, 5, 8, [0.48, 0.82, 0.36]);
+      m.addSphere( 0.00, 0.86,  0.00, 0.42, 0.20, 0.44, 5, 8, [0.42, 0.76, 0.33]);
       return m.build();
     })(),
     ridge_desert: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, 0.38, 0, 1.0, 0.76, 1.0, 0.80, [0.86, 0.52, 0.30], [0.76, 0.44, 0.24], [0.58, 0.32, 0.18]);
-      m.addTaperedBox(0.06, 0.84, -0.08, 0.76, 0.34, 0.82, 0.62, [0.94, 0.72, 0.44], [0.84, 0.58, 0.34], [0.68, 0.44, 0.24]);
+      m.addTaperedBox(0, 0.38, 0, 1.0, 0.76, 1.0, 0.80, [0.90, 0.72, 0.48], [0.80, 0.58, 0.38], [0.64, 0.44, 0.32]);
+      m.addTaperedBox(0.06, 0.84, -0.08, 0.76, 0.34, 0.82, 0.62, [0.96, 0.82, 0.56], [0.88, 0.68, 0.44], [0.72, 0.52, 0.34]);
       return m.build();
     })(),
     ridge_arctic: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, 0.42, 0, 1.0, 0.84, 1.0, 0.66, [0.62, 0.88, 0.98], [0.46, 0.76, 0.94], [0.32, 0.60, 0.84]);
-      m.addTaperedBox(-0.18, 0.90, 0.12, 0.46, 0.32, 0.50, 0.12, [0.92, 0.98, 1.0], [0.74, 0.92, 1.0], [0.58, 0.82, 0.96]);
-      m.addTaperedBox( 0.20, 0.86, -0.16, 0.42, 0.28, 0.46, 0.15, [0.86, 0.96, 1.0], [0.66, 0.88, 0.98], [0.50, 0.76, 0.92]);
+      m.addTaperedBox(0, 0.40, 0, 1.0, 0.80, 1.0, 0.70, [0.50, 0.62, 0.78], [0.38, 0.50, 0.68], [0.28, 0.38, 0.58]);
+      m.addBox(0, 0.80, 0, 1.02, 0.22, 1.02, [0.94, 0.97, 1.00], [0.82, 0.90, 0.98], [0.70, 0.82, 0.94]);
+      m.addTaperedBox(-0.18, 0.94, 0.12, 0.44, 0.30, 0.48, 0.12, [0.94, 0.97, 1.00], [0.76, 0.90, 1.00], [0.58, 0.80, 0.96]);
+      m.addTaperedBox( 0.20, 0.90, -0.16, 0.40, 0.26, 0.44, 0.15, [0.90, 0.96, 1.00], [0.68, 0.86, 0.98], [0.50, 0.74, 0.92]);
       return m.build();
     })(),
     ridge_ocean: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, 0.42, 0, 1.0, 0.84, 1.0, 0.78, [0.20, 0.62, 0.68], [0.14, 0.48, 0.56], [0.10, 0.36, 0.44]);
-      m.addSphere(-0.22, 0.88,  0.14, 0.32, 0.24, 0.30, 5, 8, [0.98, 0.56, 0.62]);
-      m.addSphere( 0.22, 0.86, -0.16, 0.30, 0.22, 0.32, 5, 8, [0.96, 0.74, 0.42]);
-      m.addSphere( 0.02, 0.94,  0.00, 0.26, 0.20, 0.26, 5, 8, [0.76, 0.58, 0.96]);
+      m.addTaperedBox(0, 0.42, 0, 1.0, 0.84, 1.0, 0.78, [0.78, 0.82, 0.78], [0.56, 0.68, 0.70], [0.22, 0.62, 0.68]);
+      m.addSphere(-0.22, 0.88,  0.14, 0.32, 0.24, 0.30, 5, 8, [0.98, 0.62, 0.68]);
+      m.addSphere( 0.22, 0.86, -0.16, 0.30, 0.22, 0.32, 5, 8, [0.98, 0.82, 0.52]);
+      m.addSphere( 0.02, 0.94,  0.00, 0.26, 0.20, 0.26, 5, 8, [0.78, 0.64, 0.96]);
       return m.build();
     })(),
     // 38-41. Natural Biome Partner-Locked Barriers (replaces generic sci-fi walls on locked obstacles!)
@@ -1557,18 +1989,57 @@
       m.addTaperedBox(0, -0.96, 0, 0.34, 0.28, 0.16, 0.03, [1.0, 0.92, 0.36], [1.0, 0.82, 0.24], [0.92, 0.70, 0.18]);
       return m.build();
     })(),
+    // 83. Fractured Crumble Ledge (fixes missing PREFABS.crumble_ledge!)
+    crumble_ledge: (() => {
+      const m = createMeshBuilder();
+      // Main cracked stone slab spanning [-0.5, 0.5] x [-1.0, 0.0] x [-0.5, 0.5]
+      m.addBox(-0.24, -0.22, -0.18, 0.48, 0.44, 0.58, [0.84, 0.72, 0.58], [0.66, 0.54, 0.44], [0.48, 0.38, 0.30]);
+      m.addBox( 0.25, -0.24,  0.14, 0.46, 0.46, 0.64, [0.80, 0.68, 0.54], [0.62, 0.50, 0.40], [0.46, 0.36, 0.28]);
+      m.addBox(-0.24, -0.26,  0.30, 0.46, 0.44, 0.36, [0.86, 0.74, 0.60], [0.64, 0.52, 0.42], [0.46, 0.36, 0.28]);
+      m.addBox( 0.25, -0.24, -0.32, 0.46, 0.42, 0.32, [0.82, 0.70, 0.56], [0.62, 0.50, 0.40], [0.46, 0.36, 0.28]);
+      // Underside tapered rubble core
+      m.addTaperedBox(0, -0.72, 0, 0.86, 0.54, 0.86, 0.52, [0.58, 0.46, 0.36], [0.48, 0.38, 0.30], [0.36, 0.28, 0.22]);
+      // Glowing amber fissure seams telegraphing fragile footing
+      m.addBox( 0.0,  -0.01,  0.0,  0.07, 0.04, 0.94, [1.0, 0.72, 0.34], [0.95, 0.58, 0.24], [0.82, 0.44, 0.18]);
+      m.addBox( 0.0,  -0.01,  0.06, 0.94, 0.04, 0.06, [1.0, 0.72, 0.34], [0.95, 0.58, 0.24], [0.82, 0.44, 0.18]);
+      return m.build();
+    })(),
+    // 84. 3D Co-op Ping Beacon (skyward light pillar + floating diamond chevron)
+    ping_beacon: (() => {
+      const m = createMeshBuilder();
+      // Vertical translucent beacon beam
+      m.addBox(0, 2.2, 0, 0.20, 4.4, 0.20, [1.0, 1.0, 1.0], [0.96, 0.98, 1.0], [0.90, 0.94, 1.0]);
+      // Floating marker diamond & downward pointer tip
+      m.addTaperedBox(0, 2.55, 0, 0.76, 0.56, 0.76, 0.06, [1.0, 1.0, 1.0], [0.96, 0.98, 1.0], [0.88, 0.92, 0.98]);
+      m.addTaperedBox(0, 3.10, 0, 0.08, 0.54, 0.08, 9.5, [1.0, 1.0, 1.0], [0.96, 0.98, 1.0], [0.90, 0.94, 0.98]);
+      return m.build();
+    })(),
   };
 
   // =========================================================================
-  // 5. PROCEDURAL WEB AUDIO SYNTHESIZER
+  // 5. PROCEDURAL WEB AUDIO SYNTHESIZER (WITH MASTER COMPRESSOR & CLEANUP)
   // =========================================================================
   let audioCtx = null;
+  let audioMaster = null;
   let soundEnabled = true;
   function ensureAudio() {
     if (!soundEnabled) return null;
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
+      if (AC) {
+        audioCtx = new AC();
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-16, audioCtx.currentTime);
+        comp.knee.setValueAtTime(18, audioCtx.currentTime);
+        comp.ratio.setValueAtTime(6, audioCtx.currentTime);
+        comp.attack.setValueAtTime(0.004, audioCtx.currentTime);
+        comp.release.setValueAtTime(0.14, audioCtx.currentTime);
+        const master = audioCtx.createGain();
+        master.gain.setValueAtTime(0.9, audioCtx.currentTime);
+        master.connect(comp);
+        comp.connect(audioCtx.destination);
+        audioMaster = master;
+      }
     }
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
     return audioCtx;
@@ -1585,7 +2056,10 @@
     gain.gain.setValueAtTime(0.0001, t0);
     gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(audioMaster || ctx.destination);
+    osc.onended = () => {
+      try { osc.disconnect(); gain.disconnect(); } catch (e) {}
+    };
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   }
@@ -1641,6 +2115,15 @@
     memoryMatch: () => { [587, 784, 1175].forEach((f, i) => playTone(f, f, 0.14, "sine", 0.11, i * 0.05)); },
     crownGet: () => { [659, 880, 1175, 1568].forEach((f, i) => playTone(f, f * 1.04, 0.16, "triangle", 0.12, i * 0.05)); },
     sentinelWarn: () => { playTone(320, 160, 0.16, "sawtooth", 0.11); },
+    pingLook: () => { playTone(880, 1175, 0.11, "sine", 0.10); playTone(1319, 1319, 0.14, "triangle", 0.07, 0.06); },
+    pingAnchor: () => { playTone(330, 220, 0.14, "triangle", 0.12); playTone(659, 880, 0.14, "sine", 0.09, 0.06); },
+    pingSync: (step = 3) => {
+      if (step === 0) { [587, 880, 1175].forEach((f, i) => playTone(f, f * 1.06, 0.15, "triangle", 0.12, i * 0.03)); }
+      else { const f = step === 3 ? 523 : (step === 2 ? 587 : 659); playTone(f, f * 1.02, 0.12, "sine", 0.11); }
+    },
+    pingHelp: () => { playTone(740, 988, 0.11, "triangle", 0.12); playTone(988, 740, 0.12, "triangle", 0.11, 0.12); },
+    surge: () => { [523, 659, 784, 1046, 1319].forEach((f, i) => playTone(f, f * 1.05, 0.18, "triangle", 0.12, i * 0.045)); },
+    storyBeat: () => { playTone(523, 659, 0.14, "sine", 0.05); playTone(784, 784, 0.18, "triangle", 0.04, 0.07); },
     step: (biome) => {
       const f = biome === "arctic" ? 520 : (biome === "desert" ? 185 : (biome === "ocean" ? 310 : 240));
       playTone(f * (0.92 + Math.random() * 0.16), f * 0.62, 0.045, "triangle", 0.032);
@@ -1706,7 +2189,7 @@
       trapName: "Forest Thorn Bramble Swamp", trapIcon: "🌿", trapSfx: "trapForest",
       trapCol: [0.30, 0.78, 0.32], trapCol2: [0.60, 0.26, 0.74],
       friction: 40.0, bounceTint: [0.98, 0.38, 0.50], bumperTint: [0.58, 0.38, 0.22],
-      sky: { bot: [0.84, 0.96, 0.99], mid: [0.46, 0.79, 0.97], top: [0.22, 0.56, 0.90], sun: [1.0, 0.95, 0.76], fog: [0.78, 0.92, 0.99] },
+      sky: { bot: [0.86, 0.95, 0.95], mid: [0.38, 0.74, 0.98], top: [0.14, 0.44, 0.88], sun: [1.00, 0.95, 0.78], fog: [0.76, 0.91, 0.98] },
     },
     desert: {
       name: "Desert", icon: "🏜", plat: "sand_island", props: ["cactus_pillar", "pyramid_obelisk"],
@@ -1721,7 +2204,7 @@
       trapName: "Desert Quicksand Pit", trapIcon: "🏜", trapSfx: "trapDesert",
       trapCol: [0.94, 0.76, 0.42], trapCol2: [0.82, 0.56, 0.28],
       friction: 38.0, bounceTint: [0.98, 0.66, 0.22], bumperTint: [0.76, 0.48, 0.24],
-      sky: { bot: [0.99, 0.84, 0.62], mid: [0.96, 0.64, 0.42], top: [0.46, 0.42, 0.72], sun: [1.0, 0.90, 0.56], fog: [0.96, 0.78, 0.58] },
+      sky: { bot: [1.00, 0.88, 0.68], mid: [0.68, 0.78, 0.90], top: [0.24, 0.46, 0.82], sun: [1.00, 0.92, 0.64], fog: [0.96, 0.84, 0.66] },
     },
     arctic: {
       name: "Arctic", icon: "❄", plat: "ice_island", props: ["ice_crystal", "ice_crystal"],
@@ -1736,7 +2219,7 @@
       trapName: "Freezing Glacial Crevasse", trapIcon: "❄", trapSfx: "trapArctic",
       trapCol: [0.58, 0.90, 1.0], trapCol2: [0.22, 0.56, 0.88],
       friction: 9.5, bounceTint: [0.42, 0.86, 1.0], bumperTint: [0.58, 0.86, 0.98],
-      sky: { bot: [0.68, 0.92, 0.98], mid: [0.28, 0.64, 0.86], top: [0.12, 0.22, 0.48], sun: [0.82, 0.96, 1.0], fog: [0.66, 0.88, 0.96] },
+      sky: { bot: [0.80, 0.92, 0.99], mid: [0.32, 0.62, 0.88], top: [0.10, 0.24, 0.56], sun: [0.92, 0.97, 1.00], fog: [0.74, 0.88, 0.98] },
     },
     ocean: {
       name: "Ocean", icon: "🌊", plat: "coral_island", props: ["coral_arch", "coral_arch"],
@@ -1751,16 +2234,16 @@
       trapName: "Spiny Urchin Whirlpool", trapIcon: "🌊", trapSfx: "trapOcean",
       trapCol: [0.18, 0.76, 0.88], trapCol2: [0.62, 0.26, 0.82],
       friction: 40.0, bounceTint: [0.20, 0.88, 0.84], bumperTint: [0.98, 0.42, 0.36],
-      sky: { bot: [0.76, 0.97, 0.96], mid: [0.22, 0.78, 0.92], top: [0.10, 0.46, 0.82], sun: [1.0, 0.96, 0.72], fog: [0.68, 0.93, 0.95] },
+      sky: { bot: [0.82, 0.97, 0.96], mid: [0.26, 0.76, 0.96], top: [0.08, 0.42, 0.86], sun: [1.00, 0.97, 0.82], fog: [0.72, 0.93, 0.97] },
     },
   };
 
   // =========================================================================
-  // 6B. 108-TYPE INTERACTIVE CO-OP PUZZLE CODEX (12 TERRAINS × 9 MECHANICS)
+  // 6B. 360-TYPE INTERACTIVE CO-OP PUZZLE CODEX (12 TERRAINS × 30 MECHANICS)
   // =========================================================================
-  // 12 distinct multi-elevation terrain topologies × 9 distinct interactive
-  // co-op mechanics = 108 unique interactive puzzles (#001-#108).
-  // Across Chapters 1-4 (48 stages), ZERO puzzle IDs repeat!
+  // 12 distinct multi-elevation terrain topologies × 30 distinct interactive
+  // co-op mechanics = 360 unique interactive puzzles (#001-#360).
+  // Across Chapters 1-4 (48 stages), every chapter uses all 30 mechanics!
   const TERRAIN_SPECS = [
     { key: "terraced_valley",        name: "Terraced Valley",        short: "Valley",       len: 86, dy:  2.0 },
     { key: "two_story_fortress",     name: "Two-Story Fortress",     short: "Fortress",     len: 88, dy:  2.5 },
@@ -1852,9 +2335,9 @@
     function platPref(b) { return BIOME_THEMES[b].plat; }
     function propPref(b, k = 0) { return BIOME_THEMES[b].props[k % 2]; }
     function P(p, biome) { platforms.push({ ...p, biome }); }
-    function PR(biome, x, y, z, s = 0.95, k = 0, yaw = null) {
+    function PR(biome, x, y, z, s = 0.95, k = 0, yaw = null, noCollide = false) {
       const autoYaw = yaw !== null ? yaw : ((Math.abs(x * 13 + z * 7) % 628) / 100.0);
-      props.push({ prefab: propPref(biome, k), meshKey: BIOME_THEMES[biome].envModel, biome, x, y, z, s, yaw: autoYaw });
+      props.push({ prefab: propPref(biome, k), meshKey: BIOME_THEMES[biome].envModel, biome, x, y, z, s, yaw: autoYaw, noCollide });
     }
     function CR(biome, x, y, z, yaw = 0.0, s = 1.0) {
       critters.push({ meshKey: BIOME_THEMES[biome].critter, biome, x, y, z, yaw, s });
@@ -2218,14 +2701,17 @@
       const absDx = Math.abs(dx);
       const dir = dx >= 0 ? 1 : -1;
 
-      // 1. Towering Sightline-Blocking Cliff Buttress + Giant Sculpted Landmark Cluster straight ahead of oldX!
-      //    Kills the "bowling alley" straight-line view so you MUST turn the corner to discover what's next!
+      // 1. Sculpted Sunlit Knoll & Landmark Cluster crowning the bend (opens sweeping Teyvat sky vistas!)
+      //    Frames the turn organically without towering walls or clipping trees (BUG-011 / DIR-L002).
+      const cliffY = +(y0 - 3.0).toFixed(2);
+      const cliffH = 5.4;
+      const cliffCrownY = +(cliffY + cliffH * 0.80).toFixed(2);
       sideWalls.push({
-        x: +oldX.toFixed(2), y: +(y0 - 3.5).toFixed(2), z: +(z0 - 8.8).toFixed(2),
-        sx: 11.2, sy: 15.5, sz: 5.2, biome: bm, isEdge: true,
+        x: +oldX.toFixed(2), y: cliffY, z: +(z0 - 8.8).toFixed(2),
+        sx: 9.8, sy: cliffH, sz: 4.6, biome: bm, isEdge: true, isCornerBluff: true,
       });
-      PR(bm, +(oldX - dir * 2.8).toFixed(2), y0 + 1.2, +(z0 - 7.8).toFixed(2), 1.95, 0, 0.45);
-      PR(bm, +(oldX + dir * 2.4).toFixed(2), y0 + 0.8, +(z0 - 8.4).toFixed(2), 1.75, 1, -0.55);
+      PR(bm, +(oldX - dir * 2.6).toFixed(2), cliffCrownY, +(z0 - 8.8).toFixed(2), 1.45, 0, 0.45, true);
+      PR(bm, +(oldX + dir * 2.4).toFixed(2), cliffCrownY, +(z0 - 8.8).toFixed(2), 1.32, 1, -0.55, true);
 
       // 2. Curved Stepped Lateral Promenade winding from oldX -> newX across 4 organic overlapping terraces!
       const steps = Math.max(3, Math.ceil(absDx / 6.2));
@@ -2238,8 +2724,8 @@
         P({ x: px, y: py, z: pz, sx: 7.4, sy: 1.15, sz: 6.4, prefab: platPref(bm) }, bm);
         if (i === Math.floor(steps * 0.5)) {
           ST(px, py + 1.5, pz);
-          // Overhanging framing landmark on the outer rim of the turn
-          PR(bm, +(px - dir * 2.4).toFixed(2), py, +(pz + 2.6).toFixed(2), 1.45, sIdx % 2, dir * 0.5);
+          // Firmly grounded framing landmark inside the outer rim of the 7.4x6.4 terrace
+          PR(bm, +(px - dir * 2.1).toFixed(2), py, +(pz + 1.8).toFixed(2), 1.18, sIdx % 2, dir * 0.5);
         }
       }
 
@@ -2247,12 +2733,12 @@
       const endY = +(y0 + bendElev).toFixed(2);
       const endZ = +(z0 - 15.0).toFixed(2);
       P({ x: newX, y: endY, z: endZ, sx: 9.4, sy: 1.2, sz: 7.6, prefab: platPref(bm) }, bm);
-      PR(bm, +(newX - 3.9).toFixed(2), endY, +(endZ + 2.4).toFixed(2), 1.22, 0, 0.3);
-      PR(bm, +(newX + 3.9).toFixed(2), endY, +(endZ + 2.4).toFixed(2), 1.18, 1, -0.3);
-      // Outer cliff wall behind the bend so players feel nestled inside a real sculpted canyon
+      PR(bm, +(newX - 3.6).toFixed(2), endY, +(endZ + 2.2).toFixed(2), 1.16, 0, 0.3);
+      PR(bm, +(newX + 3.6).toFixed(2), endY, +(endZ + 2.2).toFixed(2), 1.12, 1, -0.3);
+      // Sculpted low coastal/meadow overlook ridge framing the bend below the sky horizon
       sideWalls.push({
-        x: +(newX + dir * 6.8).toFixed(2), y: +(endY - 2.0).toFixed(2), z: +(endZ + 3.5).toFixed(2),
-        sx: 3.6, sy: 11.0, sz: 10.5, biome: bm, isEdge: true,
+        x: +(newX + dir * 8.6).toFixed(2), y: +(endY - 2.4).toFixed(2), z: +(endZ + 3.5).toFixed(2),
+        sx: 4.2, sy: 4.4, sz: 9.6, biome: bm, isEdge: true, isCornerBluff: true,
       });
     }
 
@@ -2293,6 +2779,8 @@
         puzzleId: gPuz.id,
         puzzleTitle: gMech === bMech ? gPuz.fullTitle : `${gPuz.id} ${mG.icon}${mG.name} | ${mB.icon}${mB.name}`,
         puzzleHint: gMech === bMech ? mG.hint : `Girl: ${mG.hint} · Boy: ${mB.hint}`,
+        gName: mG.name, gHint: mG.hint,
+        bName: mB.name, bHint: mB.hint,
         gMech, bMech,
         converged: isConverged,
         gB: isConverged ? eB : gB,
@@ -2761,6 +3249,15 @@
         ST(-4.4, promY + 0.6, chamZ - 10.2); ST(4.4, promY + 0.6, chamZ - 10.2);
         ST(-4.8, promY + 2.2, promZ - 9.8); ST(4.8, promY + 2.2, promZ - 9.8);
         ST(0.0, sumY + 1.6, sumZ + 3.8); ST(0.0, sumY + 1.6, sumZ + 1.8);
+        // Bonus Sector 12 Resonance Star clusters (BUG-006 softlock prevention in Arcade Mode!)
+        ST(-4.2, y + 1.5, arrZ); ST(0.0, y + 1.5, arrZ + 2.4); ST(4.2, y + 1.5, arrZ);
+        ST(-3.4, y - 0.1, arrZ - 8.6); ST(3.4, y - 0.1, arrZ - 8.6);
+        ST(-3.4, y - 1.8, arrZ - 13.6); ST(3.4, y - 1.8, arrZ - 13.6);
+        ST(-7.2, chamY + 1.5, chamZ - 2.6); ST(7.2, chamY + 1.5, chamZ - 2.6);
+        ST(-5.2, promY + 1.5, promZ + 2.2); ST(5.2, promY + 1.5, promZ + 2.2);
+        ST(-5.2, promY + 1.5, promZ - 2.2); ST(5.2, promY + 1.5, promZ - 2.2);
+        ST(-3.6, promY + 3.2, promZ - 17.0); ST(3.6, promY + 3.2, promZ - 17.0);
+        ST(-4.8, sumY + 1.6, sumZ + 2.4); ST(4.8, sumY + 1.6, sumZ + 2.4); ST(0.0, sumY + 1.6, sumZ - 2.6);
 
         z = sumZ; y = sumY;
       }
@@ -2770,19 +3267,21 @@
         addBranchingSidePaths(s, zStart, yStart, z, y, id, secNum);
       }
 
-      // After the 11th split sector (s === 10), place the Grand Convergence Portals into Sector 12 (x = 0, endBiome)!
+      // After the 11th split sector (s === 10), place bidirectional Grand Convergence Portals into Sector 12 (BUG-006 fix!)
       if (s === 10) {
         sepEndZ = z;
         const convZ = z - 12.0;
         portals.push({
           a: [GX, y, z - 1.8], b: [-5.5, y, convZ + 2.0],
-          color: "gold", oneWay: true,
-          msg: `✨ Girl entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
+          color: "gold", oneWay: false,
+          msg: `✨ Hana entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
+          backMsg: `↩ Hana returned to Sector 11 (${BIOME_THEMES[gB].name}) via the Convergence Portal!`,
         });
         portals.push({
           a: [BX, y, z - 1.8], b: [ 5.5, y, convZ + 2.0],
-          color: "gold", oneWay: true,
-          msg: `✨ Boy entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
+          color: "gold", oneWay: false,
+          msg: `✨ Ren entered the Grand Convergence Portal → ${BIOME_THEMES[eB].name} Temple!`,
+          backMsg: `↩ Ren returned to Sector 11 (${BIOME_THEMES[bB].name}) via the Convergence Portal!`,
         });
       }
     }
@@ -2826,10 +3325,38 @@
         const trapY = +(localMinY - 4.2).toFixed(2);
         hazardZones.push({ x: sliceMidX, y: trapY, z: cz, sx: trapSx, sz: 26, biome: rl.biome });
 
-        // Flanking Natural Biome Canyon Walls framing both sides of the winding gorge!
-        const wallH = Math.max(12.0, (localMaxY + 8.5) - (trapY - 2.0));
-        naturalWalls.push({ x: +(sliceMinX - 5.4).toFixed(2), y: +(trapY - 2.0).toFixed(2), z: cz, sx: 7.4, sy: +wallH.toFixed(2), sz: 24, biome: rl.biome, isCanyon: true });
-        naturalWalls.push({ x: +(sliceMaxX + 5.4).toFixed(2), y: +(trapY - 2.0).toFixed(2), z: cz, sx: 7.4, sy: +wallH.toFixed(2), sz: 24, biome: rl.biome, isCanyon: true });
+        // Sculpted low/medium Genshin terraced meadow & coastal foothills (opens sweeping Teyvat sky vistas!)
+        const waveL = 0.5 + 0.5 * Math.sin(cz * 0.055 + rl.cx * 0.07);
+        const waveR = 0.5 + 0.5 * Math.cos(cz * 0.048 - rl.cx * 0.05);
+        const baseY = +(trapY - 2.2).toFixed(2);
+        const ridgeTopL = localMinY - 0.5 + waveL * 3.1; // Crests between -0.5m and +2.6m (well below camera horizon!)
+        const ridgeTopR = localMinY - 0.5 + waveR * 3.1;
+        const wallHL = Math.max(4.4, ridgeTopL - baseY);
+        const wallHR = Math.max(4.4, ridgeTopR - baseY);
+        naturalWalls.push({
+          x: +(sliceMinX - (11.8 + waveL * 4.2)).toFixed(2),
+          y: baseY, z: cz, sx: 10.6, sy: +wallHL.toFixed(2), sz: 24,
+          biome: rl.biome, isCanyon: true,
+        });
+        naturalWalls.push({
+          x: +(sliceMaxX + (11.8 + waveR * 4.2)).toFixed(2),
+          y: baseY, z: cz, sx: 10.6, sy: +wallHR.toFixed(2), sz: 24,
+          biome: rl.biome, isCanyon: true,
+        });
+        // Distant Liyue/Mondstadt panoramic vista silhouettes every 2nd slice (pure scenic depth, fades into horizon haze!)
+        if ((Math.abs(Math.round(cz)) % 44) < 22) {
+          const vistaH = +(9.5 + waveL * 5.0).toFixed(2);
+          naturalWalls.push({
+            x: +(sliceMinX - (30.0 + waveR * 7.0)).toFixed(2),
+            y: +(baseY - 1.5).toFixed(2), z: cz - 6, sx: 16.0, sy: vistaH, sz: 34,
+            biome: rl.biome, isVista: true,
+          });
+          naturalWalls.push({
+            x: +(sliceMaxX + (30.0 + waveL * 7.0)).toFixed(2),
+            y: +(baseY - 1.5).toFixed(2), z: cz + 6, sx: 16.0, sy: +(8.8 + waveR * 5.2).toFixed(2), sz: 34,
+            biome: rl.biome, isVista: true,
+          });
+        }
       }
     }
 
@@ -2943,7 +3470,7 @@
           y: p.y,
           z: p.z,
           sx: 0.72,
-          sy: 1.55,
+          sy: 1.15,
           sz: +wallSz.toFixed(2),
           biome: p.biome,
           isEdge: true,
@@ -2990,7 +3517,7 @@
       if ((cIdx++ % 2) !== 0) continue;
       const bt = BIOME_THEMES[nw.biome];
       if (!bt) continue;
-      const topY = +(nw.y + nw.sy * 0.82).toFixed(2);
+      const topY = +(nw.y + nw.sy * 0.78).toFixed(2);
       const jitterZ = ((cIdx * 7) % 9) - 4;
       props.push({
         prefab: propPref(nw.biome, cIdx),
@@ -3019,7 +3546,7 @@
       hasOcean:  cfg.girlBiome === "ocean"  || cfg.boyBiome === "ocean"  || cfg.endBiome === "ocean",
       friction: BIOME_THEMES[cfg.endBiome].friction,
       timeLimit: cfg.timeLimit,
-      starQuota: Math.floor(stars.length * 0.60),
+      starQuota: Math.floor(stars.length * 0.55),
       crumbleTime: cfg.crumbleTime,
       sky: BIOME_THEMES[cfg.endBiome].sky,
       skyGirl: BIOME_THEMES[cfg.girlBiome].sky,
@@ -3034,7 +3561,7 @@
       sectorMarks,
       chapterPuzzleIds,
       levelMechanics: [...levelMechSet],
-      hint: `Unseen Realms: Girl in ${gName} · Boy in ${bName} — ALL 30 different mechanics per level (360-Puzzle Codex) until you reunite in the ${eName} Temple!`,
+      hint: `Hana in ${gName} · Ren in ${bName} — Reunite at the ${eName} Temple!`,
       platforms, levers, plates, timedSwitches, crates, barriers, fans, portals, gates, bounces, bumpers, stars, crystals, props, critters,
       runePillars, syncPads, beamRelays, dashRings, animalTotems, comboLinks,
       chimeBells, flameBraziers, flipTiles, magnetOrbs, targetCrystals, chargeShrines,
@@ -3104,13 +3631,98 @@
   rebuildLevels(0);
 
   // =========================================================================
-  // 7. DUAL-CHARACTER CO-OP STATE (TETHERED ASYMMETRIC ROLES + GDD STAKES)
+  // 7. DUAL-CHARACTER CO-OP STATE (HANA & REN — TETHERED ASYMMETRIC CO-OP)
   // =========================================================================
   const MAX_HEARTS = 5;
-  const RECORDS_KEY = "chibi_skybound_records_v2";
-  let activeChar = "girl"; // "girl" | "boy"
-  let coop2P = false;      // false = Solo-Swap (WASD + Tab), true = 2P Local (WASD=Girl, Arrows+Enter=Boy)
-  let shadingMode = "unlit";
+  const RECORDS_KEY = "chibi_skybound_records_v3";
+  const LEGACY_RECORDS_KEY = "chibi_skybound_records_v2";
+  const CHAR_NAMES = { girl: "Hana", boy: "Ren" };
+  let isCoarsePointer = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  let isCompactViewport = typeof window !== "undefined" && window.innerWidth <= 640;
+
+  // Cached DOM references (BUG-009: eliminate per-frame DOM queries & orphaned IDs)
+  const DOM = {
+    gameWrap: document.getElementById("game-wrap"),
+    hudTop: document.getElementById("hud-top"),
+    coopBanner: document.getElementById("coop-banner"),
+    controlsHint: document.getElementById("controls-hint"),
+    controlsHintText: document.getElementById("controls-hint-text"),
+    titleBiomes: document.getElementById("title-biomes"),
+    hudDrawer: document.getElementById("hud-drawer"),
+    btnHudDrawer: document.getElementById("btn-hud-drawer"),
+    hudHearts: document.getElementById("hud-hearts"),
+    hudStars: document.getElementById("hud-stars"),
+    hudStarReq: document.getElementById("hud-star-req"),
+    hudTime: document.getElementById("hud-time"),
+    hudTether: document.getElementById("hud-tether"),
+    hudAbility: document.getElementById("hud-ability"),
+    hudRescue: document.getElementById("hud-rescue"),
+    hudSector: document.getElementById("hud-sector"),
+    coopHint: document.getElementById("coop-hint"),
+    hudEvent: document.getElementById("hud-event"),
+    hudFriends: document.getElementById("hud-friends"),
+    hudBlessing: document.getElementById("hud-blessing"),
+    hudCombo: document.getElementById("hud-combo"),
+    storyPill: document.getElementById("story-pill"),
+    storySpeaker: document.getElementById("story-speaker"),
+    storyText: document.getElementById("story-text"),
+    toastBanner: document.getElementById("toast-banner"),
+    toastText: document.getElementById("toast-text"),
+    critterWrap: document.getElementById("critter-prompt-wrap"),
+    critterBtn: document.getElementById("btn-critter-interact"),
+    pipFrame: document.getElementById("pip-frame"),
+    pipLabel: document.getElementById("pip-label"),
+    splitDivider: document.getElementById("split-divider"),
+    damageFlash: document.getElementById("damage-flash"),
+    winOverlay: document.getElementById("win-overlay"),
+    winTitle: document.getElementById("win-title"),
+    winRank: document.getElementById("win-rank"),
+    winScore: document.getElementById("win-score"),
+    winBest: document.getElementById("win-best"),
+    winStars: document.getElementById("win-stars"),
+    winTime: document.getElementById("win-time"),
+    winTimeLabel: document.getElementById("win-time-label"),
+    winHearts: document.getElementById("win-hearts"),
+    winHeartsLabel: document.getElementById("win-hearts-label"),
+    winSplits: document.getElementById("win-splits"),
+    loseOverlay: document.getElementById("lose-overlay"),
+    loseTitle: document.getElementById("lose-title"),
+    loseReason: document.getElementById("lose-reason"),
+    loseStars: document.getElementById("lose-stars"),
+    loseTime: document.getElementById("lose-time"),
+    loseHearts: document.getElementById("lose-hearts"),
+    loseCheckpointBtn: document.getElementById("btn-lose-checkpoint"),
+    titleOverlay: document.getElementById("title-overlay"),
+    onlineOverlay: document.getElementById("online-overlay"),
+  };
+  const prevHud = {};
+
+  function isEmbedGameVisible() {
+    if (typeof window !== "undefined" && window.__CHIBI_EMBED_HOST__) {
+      return !!(DOM.gameWrap && DOM.gameWrap.offsetWidth > 0 && DOM.gameWrap.offsetHeight > 0);
+    }
+    return true;
+  }
+
+  function syncHudLayout() {
+    isCoarsePointer = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    isCompactViewport = typeof window !== "undefined" && window.innerWidth <= 640;
+    if (!DOM.hudTop || !DOM.coopBanner) return;
+    if (DOM.gameWrap && DOM.gameWrap.classList.contains("drawer-open")) return;
+    const rect = DOM.hudTop.getBoundingClientRect();
+    if (rect.height > 0) {
+      const wrapTop = DOM.gameWrap ? DOM.gameWrap.getBoundingClientRect().top : 0;
+      const topPx = Math.max(54, Math.ceil((rect.bottom - wrapTop) + 8));
+      const topStr = `${topPx}px`;
+      if (DOM.coopBanner.style.top !== topStr) {
+        DOM.coopBanner.style.top = topStr;
+      }
+    }
+  }
+
+  let activeChar = "girl"; // "girl" (Hana) | "boy" (Ren)
+  let coop2P = false;      // false = Solo-Swap (WASD + Tab), true = 2P Local (WASD=Hana, Arrows+Enter=Ren)
+  let shadingMode = "lit";
   let showOutline = true;
   let gameStarted = false;
   let courseWon = false;
@@ -3131,7 +3743,7 @@
   let tautToastCd = 0;
   let flashTimeout = null;
 
-  // Live Energy Tether & Biome Signature Event state
+  // Live Energy Tether, Synergy & Biome Signature Event state
   let tetherDist = 12.0;
   let tetherCharged = false;
   let tetherTaut = false;
@@ -3139,9 +3751,14 @@
   let rescueCooldown = 0;
   let gameMode = "cozy"; // "cozy" (zero-stress It Takes Two default!) | "arcade" (30:00 timer + 5 hearts)
   let cozyElapsed = 0;
+  let runElapsed = 0;
+  let lastTrackedSector = 1;
+  let sectorSplits = {};
+  let highFiveBonusAwarded = false;
   let pipTimer = 0;
   let pipLabel = "";
   let emoteCd = 0;
+  let pingCd = 0;
   let windState = { phase: "calm", timer: 4.5, dir: 1 };
   let updraftState = { active: false, timer: 5.0 };
 
@@ -3177,12 +3794,12 @@
   let extraPuzzles = [];
   let bonusLinks = [];
   let remoteLinkState = {};
+  let localLinkState = {};
   let netRunEpoch = 1;
   let netEventSeq = 0;
   let netSeenEvents = new Set();
   let hitstopTimer = 0;
   let fovKick = 0;
-  let camPitchLift = 0;
   let stringPulseT = 0;
   let stringPulseCol = [1.0, 0.85, 0.30];
   let hazardZones = [];
@@ -3191,6 +3808,7 @@
   let naturalWalls = [];
   let details = [];
   let animalsBefriended = 0;
+  const MAX_PARTICLES = 384;
   let particles = [];
   let linkState = {};
   let barrierHintCd = 0;
@@ -3205,6 +3823,342 @@
     sun: [...LEVELS[0].skyGirl.sun],
     fog: [...LEVELS[0].skyGirl.fog],
   };
+
+  // =========================================================================
+  // 7A. HARMONY SYNERGY COMBO, 3D CO-OP PINGS & HANA/REN STORY BEATS
+  // =========================================================================
+  const SYNERGY_WEIGHTS = {
+    anchor_slingshot: 26,
+    clutch_rescue: 34,
+    sync_high_five: 30,
+    tether_crystal_slice: 24,
+    tether_bumper_stun: 22,
+    tether_snap: 20,
+    animal_blessing: 22,
+    bonus_shrine: 32,
+  };
+  const synergy = {
+    combo: 0,
+    peakCombo: 0,
+    resonance: 0,
+    decayTimer: 0,
+    surgeActive: false,
+    surgeTimer: 0,
+    surgesTriggered: 0,
+  };
+  function resetSynergy() {
+    synergy.combo = 0;
+    synergy.peakCombo = 0;
+    synergy.resonance = 0;
+    synergy.decayTimer = 0;
+    synergy.surgeActive = false;
+    synergy.surgeTimer = 0;
+    synergy.surgesTriggered = 0;
+  }
+  function getSynergyMultiplier() {
+    if (synergy.surgeActive) return 3.0;
+    return Math.min(2.5, 1.0 + Math.floor(synergy.combo / 2) * 0.25);
+  }
+  function recordSynergy(actionId) {
+    if (!gameStarted || courseWon || courseLost) return;
+    const gain = SYNERGY_WEIGHTS[actionId] || 18;
+    synergy.combo += 1;
+    if (synergy.combo > synergy.peakCombo) synergy.peakCombo = synergy.combo;
+    synergy.decayTimer = 8.0;
+    if (synergy.surgeActive) {
+      synergy.surgeTimer = Math.min(9.0, synergy.surgeTimer + 1.0);
+    } else {
+      synergy.resonance = Math.min(100, synergy.resonance + gain);
+      if (synergy.resonance >= 100) {
+        synergy.surgeActive = true;
+        synergy.surgeTimer = 7.5;
+        synergy.surgesTriggered += 1;
+        SFX.surge();
+        triggerStringPulse(LINK_COLORS.gold);
+        spawnParticles(chars.girl.x, chars.girl.y + 1.1, chars.girl.z, 22, LINK_COLORS.gold, 4.4, 3.6);
+        spawnParticles(chars.boy.x, chars.boy.y + 1.1, chars.boy.z, 22, LINK_COLORS.gold, 4.4, 3.6);
+        showToast("🔥 HARMONIC SURGE 3.0x! Speed, Jump & Tether Charge Boosted!");
+        triggerBanter("harmonic_surge");
+      }
+    }
+  }
+  function onSynergyDamage() {
+    synergy.combo = Math.floor(synergy.combo * 0.5);
+    if (!synergy.surgeActive) {
+      synergy.resonance = Math.max(0, synergy.resonance - 25);
+    }
+  }
+  function updateSynergy(dt) {
+    if (!gameStarted || courseWon || courseLost) return;
+    if (synergy.surgeActive) {
+      synergy.surgeTimer -= dt;
+      if (synergy.surgeTimer <= 0) {
+        synergy.surgeActive = false;
+        synergy.surgeTimer = 0;
+        synergy.resonance = 25;
+        synergy.decayTimer = 5.0;
+      }
+    } else if (synergy.decayTimer > 0) {
+      synergy.decayTimer = Math.max(0, synergy.decayTimer - dt);
+    } else if (synergy.resonance > 0) {
+      synergy.resonance = Math.max(0, synergy.resonance - dt * 14.0);
+      if (synergy.resonance <= 0.01) {
+        synergy.resonance = 0;
+        synergy.combo = 0;
+      }
+    }
+  }
+
+  // 3D Co-op Ping System (KeyP / 1-4 / Middle-Click / Gamepad RB + 3-2-1 Sync Countdown)
+  const PING_CALLOUTS = {
+    LOOK_HERE:  { id: "LOOK_HERE",  key: "1", icon: "📍", label: "Look Here!",  colorRgb: [0.32, 0.86, 1.00], sfx: "pingLook",   lifetime: 4.8, hasCountdown: false },
+    ANCHOR_NOW: { id: "ANCHOR_NOW", key: "2", icon: "⚓", label: "Anchor Now!", colorRgb: [1.00, 0.78, 0.24], sfx: "pingAnchor", lifetime: 5.2, hasCountdown: false },
+    SYNC_JUMP:  { id: "SYNC_JUMP",  key: "3", icon: "⏱", label: "Sync 3-2-1!", colorRgb: [0.36, 0.96, 0.64], sfx: "pingSync",   lifetime: 4.0, hasCountdown: true },
+    HELP:       { id: "HELP",       key: "4", icon: "🆘", label: "Need Help!",  colorRgb: [1.00, 0.34, 0.56], sfx: "pingHelp",   lifetime: 5.5, hasCountdown: false },
+  };
+  const MAX_PING_BEACONS = 8;
+  const pingBeacons = Array.from({ length: MAX_PING_BEACONS }, () => ({
+    active: false, x: 0, y: 0, z: 0, callout: "LOOK_HERE", sender: "girl",
+    age: 0, lifetime: 4.5, pulsePhase: 0, nextCdStep: 0,
+  }));
+  function resetPingBeacons() {
+    pingCd = 0;
+    for (let i = 0; i < pingBeacons.length; i++) {
+      pingBeacons[i].active = false;
+      pingBeacons[i].age = 0;
+      pingBeacons[i].nextCdStep = 0;
+    }
+  }
+  function triggerPing(ch, calloutId = "SMART", fromRemote = false, explicitPos = null) {
+    if (!gameStarted || courseWon || courseLost || !ch) return;
+    if (!fromRemote && pingCd > 0) return;
+    if (!fromRemote) pingCd = 0.45;
+    let resolvedId = calloutId || "SMART";
+    if (resolvedId === "SMART") {
+      const partner = ch.key === "girl" ? chars.boy : chars.girl;
+      if (isFallingDanger(partner, ch) || isFallingDanger(ch, partner)) resolvedId = "HELP";
+      else if (ch.key === "girl" && !chars.boy.anchored) resolvedId = "ANCHOR_NOW";
+      else resolvedId = "LOOK_HERE";
+    }
+    const def = PING_CALLOUTS[resolvedId] || PING_CALLOUTS.LOOK_HERE;
+    // Reuse inactive slot or oldest active slot (zero GC)
+    let slot = pingBeacons[0];
+    let oldestAge = -1;
+    for (let i = 0; i < pingBeacons.length; i++) {
+      if (!pingBeacons[i].active) { slot = pingBeacons[i]; break; }
+      if (pingBeacons[i].age > oldestAge) { oldestAge = pingBeacons[i].age; slot = pingBeacons[i]; }
+    }
+    const bx = explicitPos ? explicitPos[0] : (ch.x + Math.sin(ch.yaw) * 1.4);
+    const by = explicitPos ? explicitPos[1] : ch.y;
+    const bz = explicitPos ? explicitPos[2] : (ch.z + Math.cos(ch.yaw) * 1.4);
+    slot.active = true;
+    slot.x = bx; slot.y = by; slot.z = bz;
+    slot.callout = def.id;
+    slot.sender = ch.key;
+    slot.age = 0;
+    slot.lifetime = def.lifetime;
+    slot.pulsePhase = 0;
+    slot.nextCdStep = def.hasCountdown ? 3 : 0;
+
+    if (SFX[def.sfx]) SFX[def.sfx](3);
+    triggerStringPulse(def.colorRgb);
+    spawnParticles(bx, by + 1.2, bz, 16, def.colorRgb, 3.2, 3.0);
+    const senderBadge = ch.key === "girl" ? "🎀 Hana" : "⚓ Ren";
+    if (def.hasCountdown) {
+      showToast(`${def.icon} ${senderBadge}: SYNC COUNTDOWN — 3...`);
+    } else {
+      showToast(`${def.icon} ${senderBadge}: ${def.label}`);
+    }
+    if (fromRemote || !isSameWorld()) {
+      triggerPipPeek(`${def.icon} ${senderBadge}: ${def.label}`, 2.8);
+    }
+    if (!fromRemote && netRole) {
+      sendNetEvent({ t: "ping", type: "ping", epoch: netRunEpoch, eid: `${netRole}-ping-${++netEventSeq}`, sender: ch.key, charKey: ch.key, callout: def.id, pos: [+bx.toFixed(2), +by.toFixed(2), +bz.toFixed(2)] });
+    }
+  }
+  function updatePingBeacons(dt) {
+    if (pingCd > 0) pingCd = Math.max(0, pingCd - dt);
+    for (let i = 0; i < pingBeacons.length; i++) {
+      const b = pingBeacons[i];
+      if (!b.active) continue;
+      b.age += dt;
+      b.pulsePhase = (b.age * 1.35) % 1.0;
+      if (b.nextCdStep > 0) {
+        if (b.nextCdStep === 3 && b.age >= 0.85) {
+          b.nextCdStep = 2;
+          SFX.pingSync(2);
+          showToast("⏱ SYNC COUNTDOWN — 2...");
+        } else if (b.nextCdStep === 2 && b.age >= 1.70) {
+          b.nextCdStep = 1;
+          SFX.pingSync(1);
+          showToast("⏱ SYNC COUNTDOWN — 1...");
+        } else if (b.nextCdStep === 1 && b.age >= 2.55) {
+          b.nextCdStep = 0;
+          SFX.pingSync(0);
+          triggerStringPulse(LINK_COLORS.gold);
+          showToast("✨ GO!! JUMP / ACT TOGETHER!");
+        }
+      }
+      if (b.age >= b.lifetime) {
+        b.active = false;
+      }
+    }
+  }
+
+  // Narrative Story Beats & Reactive Co-op Banter (Hana & Ren + Sky-Loom)
+  const STORY_CHAPTERS = {
+    ch1: {
+      prologue: { speaker: "narrator", text: "A shattered Sky-Loom splits Blossom Gorge from Sunstone Dunes — only Hana & Ren's Red String still bridges both worlds." },
+      sectors: {
+        1:  { speaker: "girl", text: "Ren! Our lantern thread still glows across the canyon — flip the Sunstone switches and I'll clear the blossoms!" },
+        4:  { speaker: "boy",  text: "Solar gusts are picking up on my ridge. I'll plant my Anchor — ride the Super Slingshot whenever you're ready!" },
+        6:  { speaker: "girl", text: "Halfway to the Grand Bridge! Wait till you see the forest foxes cheering us on over here." },
+        9:  { speaker: "boy",  text: "Ancient rune vaults ahead — ping me with 1–4 if you want a synchronized 3-2-1 leap!" },
+        12: { speaker: "girl", text: "We're in the same sky again! Pull our Red String tight and slice the Summit crystals together!" },
+      },
+      epilogue: { speaker: "narrator", text: "Petal and sandstone chime as one — the First Sky-Loom Ribbon ignites across the horizon!" },
+    },
+    ch2: {
+      prologue: { speaker: "narrator", text: "Crystal Frost faces Floating Coral Atolls — Hana crosses mirror-slick glaciers while Ren rides tidal updrafts toward the Reef." },
+      sectors: {
+        1:  { speaker: "girl", text: "Whoa — mirror-slick ice over here! Ren, anchor up whenever I need a Tether-Snap brake!" },
+        4:  { speaker: "boy",  text: "Tidal updrafts are surging on my reef — Pearl Otters just popped up beside the relay!" },
+        6:  { speaker: "girl", text: "Scarf Penguins! Petting one gave my boots glacier grip — these little guys are lifesavers!" },
+        9:  { speaker: "boy",  text: "I can spot your Aurora spires through the sea mist — ping me 1–4 if we need a 3-2-1 jump!" },
+        12: { speaker: "girl", text: "Coral Reef Temple reunited! High-five before we ring the Ocean Summit!" },
+      },
+      epilogue: { speaker: "narrator", text: "Aurora frost melts into glowing surf — the Second Sky-Loom Ribbon unfurls across the tide!" },
+    },
+    ch3: {
+      prologue: { speaker: "narrator", text: "Sunstone heat meets Crystal Frost — Hana races Desert Solar Gales while Ren anchors frozen glacier vaults." },
+      sectors: {
+        1:  { speaker: "girl", text: "Desert winds are howling already! Ren, plant your Anchor whenever a solar gust rolls in!" },
+        4:  { speaker: "boy",  text: "Brrr! Frozen glass everywhere on my ridge — my Heavy Anchor keeps both of us steady!" },
+        6:  { speaker: "girl", text: "Desert Fennecs! Petting one gave me a Wind Shield and dug up a hidden star!" },
+        9:  { speaker: "boy",  text: "Nearly at the Frost Sanctuary — watch those Ice Golems, our charged string stuns them flat!" },
+        12: { speaker: "girl", text: "Desert meets Frost at Sector 12 — let's pull the Red String bright and slice these crystals!" },
+      },
+      epilogue: { speaker: "narrator", text: "Frost refracts desert sunlight into twin rainbows — the Third Sky-Loom Ribbon ignites!" },
+    },
+    ch4: {
+      prologue: { speaker: "narrator", text: "The Final Ascent: Emerald Canopy and Coral Skies converge toward the Sunstone Sky-Loom Spire." },
+      sectors: {
+        1:  { speaker: "boy",  text: "Last chapter, Hana — every puzzle trick we learned leads straight to the Celestial Loom." },
+        4:  { speaker: "girl", text: "Blossom Shrines on my side, Ocean Updrafts on yours — let's chain a Harmonic Surge!" },
+        6:  { speaker: "boy",  text: "Halfway up the final ascent! Nothing can snap a Red String woven this tight." },
+        9:  { speaker: "girl", text: "I can hear the Summit Chimes echoing from Sector 12 — see you at the Reunion Gate!" },
+        12: { speaker: "boy",  text: "Side by side under the Sky-Loom Oasis — let's light up the Grand Finale together!" },
+      },
+      epilogue: { speaker: "narrator", text: "All four Sky-Loom Ribbons blaze across the heavens — Hana & Ren are skybound forever!" },
+    },
+  };
+  const BANTER_POOLS = {
+    super_slingshot: [
+      { speaker: "girl", text: "Whoaaa! Anchor Slingshot felt like a comet!" },
+      { speaker: "boy",  text: "Planted solid — launch anytime, Hana!" },
+    ],
+    rescue: [
+      { speaker: "girl", text: "Whew! Thanks for catching me on the Red String!" },
+      { speaker: "boy",  text: "Gotcha! Neither of us falls alone up here." },
+    ],
+    high_five: [
+      { speaker: "girl", text: "Best high-five in the clouds!" },
+      { speaker: "boy",  text: "Boom! That's pure Sky-Loom teamwork!" },
+    ],
+    animal_blessing: [
+      { speaker: "girl", text: "Aww, they want to tag along with us!" },
+      { speaker: "boy",  text: "Best hiking buddies in all four biomes!" },
+    ],
+    harmonic_surge: [
+      { speaker: "girl", text: "Harmonic Surge! Feel the Red String glowing golden!" },
+      { speaker: "boy",  text: "3.0x Harmony — we're unstoppable right now!" },
+    ],
+    storm_survived: [
+      { speaker: "boy",  text: "Desert gale passed! Anchor held without budging an inch." },
+      { speaker: "girl", text: "Clear skies again — let's keep moving!" },
+    ],
+    cozy_respawn: [
+      { speaker: "girl", text: "Oops — soft landing! Good thing Cozy Mode has our backs." },
+      { speaker: "boy",  text: "Dusting off and right back up — take two!" },
+    ],
+  };
+  const story = {
+    chapterId: "ch1",
+    seenBeats: new Set(),
+    banterIdx: {},
+    banterCd: 0,
+    activeTimer: 0,
+    speaker: "narrator",
+    text: "",
+  };
+  function resetStoryForChapter(chId) {
+    story.chapterId = STORY_CHAPTERS[chId] ? chId : "ch1";
+    story.seenBeats = new Set();
+    story.banterCd = 2.0;
+    story.activeTimer = 0;
+    story.text = "";
+    if (DOM.storyPill) DOM.storyPill.classList.add("hidden");
+  }
+  function showStoryBeat(speaker, text, dur = 4.4, playSfx = true) {
+    if (!text) return;
+    story.speaker = speaker || "narrator";
+    story.text = text;
+    story.activeTimer = dur;
+    if (playSfx && gameStarted) SFX.storyBeat();
+    if (DOM.storyPill && DOM.storySpeaker && DOM.storyText) {
+      const badge = speaker === "girl" ? "✦ Hana" : (speaker === "boy" ? "✦ Ren" : "✦ Sky-Loom");
+      const badgeBg = speaker === "girl"
+        ? "story-speaker story-speaker-girl"
+        : (speaker === "boy"
+          ? "story-speaker story-speaker-boy"
+          : "story-speaker story-speaker-narrator");
+      DOM.storySpeaker.className = badgeBg;
+      DOM.storySpeaker.textContent = badge;
+      DOM.storyText.textContent = text;
+      DOM.storyPill.classList.remove("hidden");
+    }
+  }
+  function triggerStoryPrologue() {
+    const ch = STORY_CHAPTERS[story.chapterId];
+    if (!ch || !ch.prologue || story.seenBeats.has("prologue")) return;
+    story.seenBeats.add("prologue");
+    showStoryBeat(ch.prologue.speaker, ch.prologue.text, 5.2, false);
+  }
+  function triggerStorySector(secNum) {
+    const ch = STORY_CHAPTERS[story.chapterId];
+    const beat = ch && ch.sectors && ch.sectors[secNum];
+    const key = `sec_${secNum}`;
+    if (!beat || story.seenBeats.has(key)) return;
+    story.seenBeats.add(key);
+    showStoryBeat(beat.speaker, beat.text, 4.6, true);
+  }
+  function triggerStoryEpilogue() {
+    const ch = STORY_CHAPTERS[story.chapterId];
+    if (!ch || !ch.epilogue || story.seenBeats.has("epilogue")) return;
+    story.seenBeats.add("epilogue");
+    showStoryBeat(ch.epilogue.speaker, ch.epilogue.text, 6.0, false);
+  }
+  function triggerBanter(eventType) {
+    if (!gameStarted || courseWon || courseLost) return;
+    if (story.banterCd > 0 || story.activeTimer > 0.4) return;
+    const pool = BANTER_POOLS[eventType];
+    if (!pool || pool.length === 0) return;
+    const idx = (story.banterIdx[eventType] || 0) % pool.length;
+    story.banterIdx[eventType] = idx + 1;
+    story.banterCd = 16.0;
+    const line = pool[idx];
+    showStoryBeat(line.speaker, line.text, 3.8, false);
+  }
+  function updateStoryBeats(dt) {
+    if (story.banterCd > 0) story.banterCd = Math.max(0, story.banterCd - dt);
+    if (story.activeTimer > 0) {
+      story.activeTimer -= dt;
+      if (story.activeTimer <= 0) {
+        story.activeTimer = 0;
+        if (DOM.storyPill) DOM.storyPill.classList.add("hidden");
+      }
+    }
+  }
 
   function isSameWorld() {
     return Math.abs(chars.girl.x - chars.boy.x) < 60.0;
@@ -3233,30 +4187,160 @@
     return { ...cur, total: marks.length || 12, pct, reunited: isSameWorld() };
   }
 
+  // Isolated Cozy vs Arcade Records & Sector Split Personal Bests (BUG-016 / B-09)
   function loadRecords() {
-    try { return JSON.parse(localStorage.getItem(RECORDS_KEY) || "{}"); }
-    catch (e) { return {}; }
+    const empty = { arcade: {}, cozy: {}, splits: {} };
+    try {
+      const raw = localStorage.getItem(RECORDS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          arcade: parsed.arcade || {},
+          cozy: parsed.cozy || {},
+          splits: parsed.splits || {},
+        };
+      }
+      // One-time migration from legacy v2 into arcade bucket
+      const leg = localStorage.getItem(LEGACY_RECORDS_KEY);
+      if (leg) {
+        const old = JSON.parse(leg);
+        return { arcade: old || {}, cozy: {}, splits: {} };
+      }
+    } catch (e) {}
+    return empty;
   }
-  function saveRecord(idx, score, rank) {
+  function writeRecords(rec) {
+    try { localStorage.setItem(RECORDS_KEY, JSON.stringify(rec)); } catch (e) {}
+  }
+  function saveRecord(idx, score, rank, mode = gameMode, elapsed = 0) {
     const rec = loadRecords();
-    const prev = rec[idx];
+    const bucket = mode === "cozy" ? "cozy" : "arcade";
+    const prev = rec[bucket][idx];
     const isNewBest = !prev || score > prev.score;
     if (isNewBest) {
-      rec[idx] = { score, rank };
-      try { localStorage.setItem(RECORDS_KEY, JSON.stringify(rec)); } catch (e) {}
+      rec[bucket][idx] = { score, rank, bestTime: +elapsed.toFixed(1) };
+      writeRecords(rec);
     }
     refreshTitleBadges();
-    return { isNewBest, bestScore: isNewBest ? score : prev.score, bestRank: isNewBest ? rank : prev.rank };
+    return {
+      isNewBest,
+      bestScore: isNewBest ? score : prev.score,
+      bestRank: isNewBest ? rank : prev.rank,
+    };
+  }
+  function recordSectorSplit(secNum, elapsedSec) {
+    const chId = CHAPTER_CONFIGS[currentLevelIdx]?.id || `ch${currentLevelIdx + 1}`;
+    const rec = loadRecords();
+    if (!rec.splits[chId]) rec.splits[chId] = {};
+    const prevBest = rec.splits[chId][secNum];
+    const delta = typeof prevBest === "number" ? (elapsedSec - prevBest) : null;
+    const isPb = prevBest === undefined || elapsedSec < prevBest;
+    if (isPb) {
+      rec.splits[chId][secNum] = +elapsedSec.toFixed(1);
+      writeRecords(rec);
+    }
+    sectorSplits[secNum] = { time: +elapsedSec.toFixed(1), delta: delta !== null ? +delta.toFixed(1) : null, isPb };
+    if (delta !== null && Math.abs(delta) >= 0.5) {
+      const sign = delta < 0 ? "-" : "+";
+      showToast(`⏱ Sector ${secNum} Split: ${formatTime(elapsedSec)} (${sign}${Math.abs(delta).toFixed(1)}s vs PB)`);
+    }
   }
   function refreshTitleBadges() {
     const rec = loadRecords();
-    document.querySelectorAll("[data-rank-badge]").forEach((el) => {
+    const bucket = gameMode === "cozy" ? rec.cozy : rec.arcade;
+    const modeLabel = gameMode === "cozy" ? "Cozy" : "Arcade";
+    const root = DOM.titleBiomes || document;
+    root.querySelectorAll("[data-rank-badge]").forEach((el) => {
       const idx = Number(el.dataset.rankBadge);
-      const r = rec[idx];
-      el.className = "rank-badge" + (r ? ` rank-${r.rank}` : "");
+      const r = bucket[idx];
+      const rankCls = r ? (r.rank === "S+" ? " rank-Splus" : ` rank-${r.rank}`) : "";
+      el.className = "rank-badge" + rankCls;
       el.textContent = r ? r.rank : "—";
-      el.title = r ? `Best Score: ${r.score.toLocaleString()}` : "Not cleared yet";
+      el.title = r ? `${modeLabel} Best: ${r.score.toLocaleString()}` : `Not cleared in ${modeLabel} Mode yet`;
     });
+  }
+
+  function completeCourseVictory(fromRemote = false) {
+    if (courseWon || courseLost) return;
+    courseWon = true;
+    SFX.win();
+    spawnParticles(goalPos[0], goalPos[1] + 2.0, goalPos[2], 60, LINK_COLORS.gold, 7.5, 6.2);
+    spawnParticles(chars.girl.x, chars.girl.y + 1.4, chars.girl.z, 28, LINK_COLORS.pink, 5.2, 4.4);
+    spawnParticles(chars.boy.x, chars.boy.y + 1.4, chars.boy.z, 28, LINK_COLORS.blue, 5.2, 4.4);
+    recordSectorSplit(12, runElapsed);
+
+    const harmonyBonus = Math.round(synergy.peakCombo * 120 + synergy.surgesTriggered * 350);
+    const isCozy = gameMode === "cozy";
+    let score = 0;
+    let rank = "B";
+    if (isCozy) {
+      score = starsCollected * 150 + crystalsActivated * 350 + animalsBefriended * 400 + harmonyBonus + 1200;
+      if (starsCollected >= Math.ceil(totalStars * 0.85) && synergy.peakCombo >= 4) rank = "S+";
+      else if (starsCollected >= Math.ceil(totalStars * 0.65)) rank = "S";
+      else if (starsCollected >= Math.ceil(totalStars * 0.45)) rank = "A";
+      else rank = "B";
+    } else {
+      score = Math.round(starsCollected * 150 + crystalsActivated * 350 + animalsBefriended * 400 + timeLeft * 12 + hearts * 500 + harmonyBonus);
+      if (hearts === MAX_HEARTS && starsCollected >= Math.ceil(totalStars * 0.80) && synergy.peakCombo >= 4 && timeLeft >= currentBiome.timeLimit * 0.25) rank = "S+";
+      else if (hearts >= 4 && starsCollected >= Math.ceil(totalStars * 0.72)) rank = "S";
+      else if (hearts >= 3 && starsCollected >= starQuota) rank = "A";
+      else if (hearts >= 2) rank = "B";
+      else rank = "C";
+    }
+
+    const rec = saveRecord(currentLevelIdx, score, rank, gameMode, isCozy ? cozyElapsed : runElapsed);
+    if (DOM.winTitle) DOM.winTitle.textContent = `${currentBiome.name} — Summit Clear!`;
+    if (DOM.winRank) {
+      DOM.winRank.textContent = rank;
+      DOM.winRank.className = "text-4xl font-black tracking-tight " + (
+        rank === "S+" || rank === "S" ? "text-amber-300" :
+        rank === "A" ? "text-emerald-300" :
+        rank === "B" ? "text-sky-300" : "text-rose-300"
+      );
+    }
+    if (DOM.winScore) DOM.winScore.textContent = score.toLocaleString();
+    if (DOM.winStars) DOM.winStars.textContent = `${starsCollected} / ${totalStars}`;
+    if (isCozy) {
+      if (DOM.winTimeLabel) DOM.winTimeLabel.textContent = "Cozy Time";
+      if (DOM.winTime) DOM.winTime.textContent = formatTime(cozyElapsed);
+      if (DOM.winHeartsLabel) DOM.winHeartsLabel.textContent = "Harmony Peak";
+      if (DOM.winHearts) DOM.winHearts.textContent = `${synergy.peakCombo}x (${synergy.surgesTriggered}⚡)`;
+      if (DOM.winBest) {
+        DOM.winBest.textContent = rec.isNewBest
+          ? `✨ NEW COZY BEST! ${score.toLocaleString()} (Arcade ranks kept separate)`
+          : `Cozy Best: ${rec.bestScore.toLocaleString()} (${rec.bestRank})`;
+      }
+    } else {
+      if (DOM.winTimeLabel) DOM.winTimeLabel.textContent = "Time Left";
+      if (DOM.winTime) DOM.winTime.textContent = formatTime(Math.max(0, timeLeft));
+      if (DOM.winHeartsLabel) DOM.winHeartsLabel.textContent = "Hearts";
+      if (DOM.winHearts) DOM.winHearts.textContent = `${hearts} / ${MAX_HEARTS}`;
+      if (DOM.winBest) {
+        DOM.winBest.textContent = rec.isNewBest
+          ? `🏆 NEW ARCADE BEST! ${score.toLocaleString()}`
+          : `Arcade Best: ${rec.bestScore.toLocaleString()} (${rec.bestRank})`;
+      }
+    }
+    if (DOM.winSplits) {
+      const splitKeys = Object.keys(sectorSplits).map(Number).sort((a, b) => a - b);
+      if (splitKeys.length > 0) {
+        const parts = splitKeys.slice(-4).map((s) => {
+          const sp = sectorSplits[s];
+          const dStr = sp.delta !== null ? ` (${sp.delta < 0 ? "-" : "+"}${Math.abs(sp.delta).toFixed(1)}s)` : (sp.isPb ? " ★PB" : "");
+          return `S${s} ${formatTime(sp.time)}${dStr}`;
+        });
+        DOM.winSplits.textContent = `⏱ Splits: ${parts.join(" · ")}`;
+        DOM.winSplits.classList.remove("hidden");
+      } else {
+        DOM.winSplits.classList.add("hidden");
+      }
+    }
+    triggerStoryEpilogue();
+    if (DOM.winOverlay) DOM.winOverlay.classList.remove("hidden");
+    if (!fromRemote && netRole) {
+      sendNetEvent({ t: "win", epoch: netRunEpoch, score, rank, gm: gameMode, stars: starsCollected, tm: +timeLeft.toFixed(2), ce: +cozyElapsed.toFixed(2) });
+    }
+    updateHud(0);
   }
 
   function createCharacter(key) {
@@ -3282,6 +4366,7 @@
       anim: createAnimController("Idle"),
       emoteTimer: 0,
       invulnTimer: 0,
+      hurtFlashTimer: 0,
       anchored: false,
       dashTimer: 0,
       dashCd: 0,
@@ -3308,28 +4393,46 @@
 
   let toastTimer = 0;
   function showToast(msg) {
-    const el = document.getElementById("toast-banner");
-    document.getElementById("toast-text").textContent = msg;
-    el.style.opacity = "1";
+    if (DOM.toastText) DOM.toastText.textContent = msg;
+    if (DOM.toastBanner) DOM.toastBanner.style.opacity = "1";
     toastTimer = 2.6;
   }
 
   function triggerDamageFlash() {
-    const fl = document.getElementById("damage-flash");
+    const fl = DOM.damageFlash;
     if (!fl) return;
     fl.style.opacity = "1";
     if (flashTimeout) clearTimeout(flashTimeout);
     flashTimeout = setTimeout(() => { fl.style.opacity = "0"; }, 220);
   }
 
+  function pushParticle(x, y, z, vx, vy, vz, life, scale, col, grav = 9.8, sway = 0, kind = "spark") {
+    const phase = Math.random() * 6.283185;
+    const spin = (Math.random() - 0.5) * (kind === "petal" ? 3.2 : 5.6);
+    if (particles.length >= MAX_PARTICLES) {
+      // Recycle oldest slot at index 0 via O(1) overwrite to enforce hard 384 cap
+      const p = particles[0];
+      p.x = x; p.y = y; p.z = z;
+      p.vx = vx; p.vy = vy; p.vz = vz;
+      p.life = life; p.maxLife = life; p.scale = scale; p.col = col;
+      p.grav = grav; p.sway = sway; p.phase = phase; p.spin = spin; p.kind = kind;
+      return;
+    }
+    particles.push({
+      x, y, z, vx, vy, vz,
+      life, maxLife: life, scale, col, grav, sway, phase, spin, kind,
+    });
+  }
+
   function spawnParticles(x, y, z, count, color, speed = 3.5, up = 2.5) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.random() * speed;
-      particles.push({
+      const life = 0.45 + Math.random() * 0.45;
+      pushParticle(
         x, y, z,
-        vx: Math.cos(a) * r, vy: up * (0.4 + Math.random() * 0.9), vz: Math.sin(a) * r,
-        life: 0.45 + Math.random() * 0.45, maxLife: 0.9, scale: 0.45 + Math.random() * 0.65, col: color,
-      });
+        Math.cos(a) * r, up * (0.4 + Math.random() * 0.9), Math.sin(a) * r,
+        life, 0.24 + Math.random() * 0.30, color, 5.4, 0, "spark"
+      );
     }
   }
 
@@ -3339,6 +4442,7 @@
     ch.grounded = false; ch.jumpsLeft = 2; ch.flipAngle = 0;
     ch.squashY = 1.15; ch.squashXZ = 0.9;
     ch.invulnTimer = Math.max(ch.invulnTimer, 1.85);
+    ch.hurtFlashTimer = 0;
     // Gently pause any patrolling beetle/bumper near the spawn point so players never respawn directly into a hit!
     for (const bp of bumpers) {
       if (Math.abs(bp.y - ch.spawn[1]) < 1.8 && Math.hypot(bp.x - ch.spawn[0], bp.z - ch.spawn[2]) < 3.2) {
@@ -3357,20 +4461,19 @@
     camShake = 0.42;
     triggerDamageFlash();
     SFX.lose();
-    document.getElementById("lose-title").textContent = title;
-    document.getElementById("lose-reason").textContent = reason;
-    document.getElementById("lose-stars").textContent = `${starsCollected} / ${totalStars}`;
-    document.getElementById("lose-time").textContent = formatTime(Math.max(0, timeLeft));
-    document.getElementById("lose-hearts").textContent = `${hearts} / ${MAX_HEARTS}`;
-    const cpBtn = document.getElementById("btn-lose-checkpoint");
-    if (cpBtn) {
+    if (DOM.loseTitle) DOM.loseTitle.textContent = title;
+    if (DOM.loseReason) DOM.loseReason.textContent = reason;
+    if (DOM.loseStars) DOM.loseStars.textContent = `${starsCollected} / ${totalStars}`;
+    if (DOM.loseTime) DOM.loseTime.textContent = formatTime(Math.max(0, timeLeft));
+    if (DOM.loseHearts) DOM.loseHearts.textContent = `${hearts} / ${MAX_HEARTS}`;
+    if (DOM.loseCheckpointBtn) {
       const canCp = timeLeft > 15;
-      cpBtn.classList.toggle("hidden", !canCp);
+      DOM.loseCheckpointBtn.classList.toggle("hidden", !canCp);
       const sec = getCurrentSectorInfo();
-      cpBtn.textContent = `Resume Sector ${sec.sec} (-45s) [Enter]`;
+      DOM.loseCheckpointBtn.textContent = `Resume Sector ${sec.sec} (-45s) [Enter]`;
     }
-    document.getElementById("lose-overlay").classList.remove("hidden");
-    updateHud();
+    if (DOM.loseOverlay) DOM.loseOverlay.classList.remove("hidden");
+    updateHud(0);
   }
 
   function sendNetEvent(obj) {
@@ -3403,36 +4506,55 @@
       partner.emoteTimer = 1.1;
       partner.squashY = 1.24; partner.squashXZ = 0.84;
       if (partner.grounded) { partner.vy = 5.8; partner.grounded = false; }
-      starsCollected += 2;
       SFX.crownGet();
       spawnParticles((ch.x + partner.x) * 0.5, ch.y + 1.5, (ch.z + partner.z) * 0.5, 30, LINK_COLORS.gold, 4.8, 4.4);
       spawnParticles(ch.x, ch.y + 1.3, ch.z, 16, LINK_COLORS.pink, 3.6, 3.2);
       spawnParticles(partner.x, partner.y + 1.3, partner.z, 16, LINK_COLORS.blue, 3.6, 3.2);
-      showToast("🙌 Synchronized High-Five! (+2 Bonus ★)");
+      recordSynergy("sync_high_five");
+      triggerBanter("high_five");
+      // Cap High-Five bonus stars once per chapter reunion (B-09 anti-farming!)
+      if (!highFiveBonusAwarded) {
+        highFiveBonusAwarded = true;
+        starsCollected += 2;
+        if (!fromRemote && netRole) {
+          const eid = `${netRole}_${netRunEpoch}_${++netEventSeq}`;
+          netSeenEvents.add(eid);
+          sendNetEvent({ t: "bonusStar", epoch: netRunEpoch, eid, delta: 2 });
+        }
+        if (starsCollected >= starQuota && !quotaAnnounced) {
+          quotaAnnounced = true;
+          SFX.quotaReady();
+        }
+        showToast("🙌 Synchronized High-Five! (+2 Reunion Bonus ★ & Harmony Boost!)");
+      } else {
+        showToast("🙌 Synchronized High-Five! (+Harmony Boost!)");
+      }
     } else {
       SFX.critterFriend();
       const col = ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue;
+      const badge = ch.key === "girl" ? "🎀 Hana" : "⚓ Ren";
       triggerStringPulse(col);
       spawnParticles(ch.x, ch.y + 1.4, ch.z, 18, col, 3.4, 3.2);
       if (fromRemote) {
-        triggerPipPeek(`${ch.key === "girl" ? "🎀 Girl" : "⚓ Boy"} waved at you!`, 2.2);
-        showToast(`${ch.key === "girl" ? "🎀 Girl" : "⚓ Boy"} cheered & waved across the Red String!`);
+        triggerPipPeek(`${badge} waved at you!`, 2.2);
+        showToast(`${badge} cheered & waved across the Red String!`);
       } else {
-        showToast(`${ch.key === "girl" ? "🎀 Girl" : "⚓ Boy"} waved & cheered! (Hold V to Peek Partner)`);
+        showToast(`${badge} waved & cheered! (H: Wave · P / 1-4: 3D Ping · V: Peek)`);
       }
     }
     if (!fromRemote && netRole) {
       sendNetEvent({ t: "emote", epoch: netRunEpoch, charKey: ch.key });
     }
-    updateHud();
+    updateHud(0);
   }
 
   function retryFromCheckpoint(fromRemote = false) {
+    const isRemote = fromRemote === true;
     if (!courseLost || timeLeft <= 15) {
-      loadLevel(currentLevelIdx, false, fromRemote);
+      loadLevel(currentLevelIdx, false, isRemote);
       return;
     }
-    if (!fromRemote) netRunEpoch++;
+    if (!isRemote) netRunEpoch++;
     courseLost = false;
     hearts = MAX_HEARTS;
     timeLeft = Math.max(30, timeLeft - 45);
@@ -3441,20 +4563,24 @@
     respawnChar(chars.boy, false);
     chars.girl.invulnTimer = 1.8;
     chars.boy.invulnTimer = 1.8;
-    document.getElementById("lose-overlay").classList.add("hidden");
+    chars.girl.hurtFlashTimer = 0;
+    chars.boy.hurtFlashTimer = 0;
+    if (DOM.loseOverlay) DOM.loseOverlay.classList.add("hidden");
     SFX.hubCheck();
     const sec = getCurrentSectorInfo();
     showToast(`✨ Resumed at Sector ${sec.sec}/${sec.total} Checkpoint! Hearts Refilled (-45s)`);
-    if (!fromRemote && netRole) {
+    if (!isRemote && netRole) {
       sendNetEvent({ t: "ctrl", action: "resume", epoch: netRunEpoch, tm: +timeLeft.toFixed(2) });
     }
-    updateHud();
+    updateHud(0);
   }
 
   function damageTeam(ch, causeMsg, isFall = false, fromRemote = false) {
     if (!gameStarted || courseWon || courseLost) return;
     if (!fromRemote && ch.invulnTimer > 0) return;
     ch.invulnTimer = 1.65;
+    ch.hurtFlashTimer = 0.85;
+    onSynergyDamage();
     camShake = 0.28;
     triggerDamageFlash();
     if (isFall) SFX.fall(); else SFX.hurt();
@@ -3465,16 +4591,17 @@
       sendNetEvent({ t: "dmg", epoch: netRunEpoch, eid, charKey: ch.key, cause: causeMsg, isFall: !!isFall });
     }
     if (fromRemote) {
-      triggerPipPeek(`😂 ${ch.key === "girl" ? "Girl" : "Boy"} tumbled!`, 2.4);
+      triggerPipPeek(`😂 ${CHAR_NAMES[ch.key]} tumbled!`, 2.4);
     }
     // Cozy Co-op Mode (It Takes Two style!): zero heart loss, zero Game Over — instant playful respawn!
     if (gameMode === "cozy") {
       showToast(`✨ Cozy Respawn — ${causeMsg}`);
-      updateHud();
+      triggerBanter("cozy_respawn");
+      updateHud(0);
       return;
     }
     hearts = Math.max(0, hearts - 1);
-    updateHud();
+    updateHud(0);
     if (hearts <= 0) {
       triggerLose("Out of Hearts!", `${causeMsg} Resume from your latest Sector Checkpoint or restart the chapter!`);
     } else {
@@ -3493,7 +4620,8 @@
   }
 
   function syncTitleBiomeCards(idx) {
-    document.querySelectorAll("[data-title-level]").forEach((b) => {
+    const root = DOM.titleBiomes || document;
+    root.querySelectorAll("[data-title-level]").forEach((b) => {
       b.classList.toggle("active", Number(b.dataset.titleLevel) === idx);
     });
   }
@@ -3502,9 +4630,11 @@
     gameStarted = false;
     courseWon = false;
     courseLost = false;
-    document.getElementById("win-overlay").classList.add("hidden");
-    document.getElementById("lose-overlay").classList.add("hidden");
-    document.getElementById("title-overlay").classList.remove("hidden");
+    if (DOM.gameWrap) DOM.gameWrap.classList.add("on-title");
+    if (typeof setDrawerOpen === "function") setDrawerOpen(false);
+    if (DOM.winOverlay) DOM.winOverlay.classList.add("hidden");
+    if (DOM.loseOverlay) DOM.loseOverlay.classList.add("hidden");
+    if (DOM.titleOverlay) DOM.titleOverlay.classList.remove("hidden");
     syncTitleModeButtons();
     syncTitleBiomeCards(currentLevelIdx);
     refreshTitleBadges();
@@ -3512,7 +4642,8 @@
 
   function startGameRun(idx) {
     gameStarted = true;
-    document.getElementById("title-overlay").classList.add("hidden");
+    if (DOM.gameWrap) DOM.gameWrap.classList.remove("on-title");
+    if (DOM.titleOverlay) DOM.titleOverlay.classList.add("hidden");
     loadLevel(idx !== undefined ? idx : currentLevelIdx, false);
     SFX.unlock();
   }
@@ -3531,9 +4662,9 @@
       ch.vy = Math.max(ch.vy, lift);
       ch.grounded = false;
       ch.dashTimer = superBoost ? 0.30 : 0.20;
-      ch.dashCd = 1.55;
+      ch.dashCd = synergy.surgeActive ? 1.12 : 1.55;
       fovKick = superBoost ? 7.0 : 4.8;
-      // Real-Time Kinetic Synergy: Girl's Slingshot Dash sends a Spark Surge down the Red String to boost Boy's speed!
+      // Real-Time Kinetic Synergy: Hana's Slingshot Dash sends a Spark Surge down the Red String to boost Ren's speed!
       chars.boy.speedBuff = Math.max(chars.boy.speedBuff, 3.2);
       triggerStringPulse(LINK_COLORS.pink);
       ch.squashY = 0.82; ch.squashXZ = 1.24;
@@ -3542,15 +4673,17 @@
         SFX.superDash();
         spawnParticles(ch.x, ch.y + 0.8, ch.z, 22, LINK_COLORS.gold, 4.6, 3.2);
         spawnParticles(ch.x, ch.y + 0.8, ch.z, 12, LINK_COLORS.pink, 3.8, 2.5);
-        showToast("⚡ SUPER SLINGSHOT! (Boy Anchored)");
+        recordSynergy("anchor_slingshot");
+        triggerBanter("super_slingshot");
+        showToast("⚡ SUPER SLINGSHOT! (Ren Anchored)");
       } else {
         SFX.dash();
         spawnParticles(ch.x, ch.y + 0.7, ch.z, 14, LINK_COLORS.pink, 3.5, 2.2);
       }
     } else {
-      // Boy: Toggle Heavy Anchor Stance
+      // Ren: Toggle Heavy Anchor Stance
       if (!ch.anchored && !ch.grounded) {
-        showToast("Land on solid ground to plant Anchor!");
+        showToast("Land on solid ground to plant Ren's Anchor!");
         return;
       }
       ch.anchored = !ch.anchored;
@@ -3572,14 +4705,16 @@
             camShake = Math.max(camShake, 0.26);
             SFX.shatter();
             spawnParticles(br.x, br.y + 1.1, br.z, 28, LINK_COLORS[br.color] || LINK_COLORS.blue, 5.2, 4.4);
-            showToast("💥 Boy's Anchor Slam shattered the Cracked Boulder!");
+            showToast("💥 Ren's Anchor Slam shattered the Cracked Boulder!");
           }
         }
         for (const bp of bumpers) {
           if (bp.stunTimer > 0) continue;
           if (Math.hypot(ch.x - bp.x, ch.z - bp.z) < 2.75 && Math.abs(ch.y - bp.y) < 1.8) {
             bp.stunTimer = 3.8;
+            smashed = true;
             SFX.stun();
+            recordSynergy("tether_bumper_stun");
             spawnParticles(bp.x, bp.y + 0.8, bp.z, 18, LINK_COLORS.blue, 4.2, 3.0);
           }
         }
@@ -3598,7 +4733,7 @@
               SFX.unlock();
               showToast(tc.msg);
             } else {
-              showToast(`🎯 Boy's Anchor Slam shattered Target ${done}/${grp.length}!`);
+              showToast(`🎯 Ren's Anchor Slam shattered Target ${done}/${grp.length}!`);
             }
           }
         }
@@ -3628,15 +4763,15 @@
           hitstopTimer = 0.048;
           triggerStringPulse(LINK_COLORS.blue);
         } else {
-          showToast("⚓ Boy Anchored! (Shield + Super Slingshot + Boulder Slam)");
+          showToast("⚓ Ren Anchored! (Shield + Super Slingshot + Boulder Slam)");
         }
       } else {
         SFX.anchorOff();
         spawnParticles(ch.x, ch.y + 0.4, ch.z, 8, LINK_COLORS.blue, 2.4, 1.8);
-        showToast("Boy Anchor Released");
+        showToast("Ren Anchor Released");
       }
     }
-    updateHud();
+    updateHud(0);
   }
 
   function isFallingDanger(ch, other) {
@@ -3654,13 +4789,16 @@
     target.jumpsLeft = 1;
     target.flipAngle = Math.PI * 2;
     target.invulnTimer = 1.4;
+    target.hurtFlashTimer = 0;
     rescueCooldown = 6.0;
     SFX.rescue();
     triggerStringPulse(LINK_COLORS.gold);
+    recordSynergy("clutch_rescue");
+    triggerBanter("rescue");
     spawnParticles(target.x, target.y + 0.8, target.z, 24, LINK_COLORS.gold, 4.8, 3.8);
     if (saver) spawnParticles(saver.x, saver.y + 1.0, saver.z, 14, LINK_COLORS.blue, 3.2, 2.5);
-    showToast(`🔗 Clutch Tether Rescue! ${target.key === "girl" ? "Girl" : "Boy"} Saved!`);
-    updateHud();
+    showToast(`🔗 Clutch Tether Rescue! ${CHAR_NAMES[target.key]} Saved!`);
+    updateHud(0);
   }
 
   function triggerTetherPull(initiator) {
@@ -3690,7 +4828,7 @@
       return;
     }
 
-    // 2. Ice-Grip / Tether Snap Boost (when Boy is Anchored, snaps Girl forward & kills ice slide!)
+    // 2. Ice-Grip / Tether Snap Boost (when Ren is Anchored, snaps Hana forward & kills ice slide!)
     if (chars.boy.anchored && initiator.key === "girl") {
       const dz = chars.boy.z - chars.girl.z;
       const dirZ = Math.abs(dz) > 0.5 ? Math.sign(dz) : -1;
@@ -3700,9 +4838,10 @@
       chars.girl.grounded = false;
       rescueCooldown = 2.8;
       SFX.rescue();
+      recordSynergy("tether_snap");
       spawnParticles(chars.girl.x, chars.girl.y + 0.9, chars.girl.z, 18, LINK_COLORS.gold, 3.8, 2.8);
       showToast("🔗 Tether Snap! Drift Cancelled & Boosted!");
-      updateHud();
+      updateHud(0);
       return;
     }
 
@@ -3714,11 +4853,11 @@
     if (partner.grounded && !partner.anchored) { partner.vy = 4.6; partner.grounded = false; }
     partner.squashY = 1.18; partner.squashXZ = 0.86;
     spawnParticles(partner.x, partner.y + 1.0, partner.z, 12, tugCol, 2.8, 2.4);
-    showToast(`🎀 ${initiator.key === "girl" ? "Girl" : "Boy"} playfully tugged the Red String!`);
+    showToast(`🎀 ${CHAR_NAMES[initiator.key]} playfully tugged the Red String!`);
     if (netRole) {
       sendNetEvent({ t: "tug", epoch: netRunEpoch, fromKey: initiator.key });
     }
-    updateHud();
+    updateHud(0);
   }
 
   function findNearCritter(ch, maxDist = 3.5) {
@@ -3922,6 +5061,8 @@
       cr.followChar = ch.key;
       animalsBefriended++;
       SFX.critterFriend();
+      recordSynergy("animal_blessing");
+      triggerBanter("animal_blessing");
       if (cr.biome === "forest") {
         ch.speedBuff = Math.max(ch.speedBuff, 11.0);
         timeLeft += 10.0;
@@ -3963,12 +5104,13 @@
       const chats = bt.animalChats || [`${bt.animalIcon} ${bt.animalName} hops happily beside you!`];
       showToast(chats[(cr.chatIdx++) % chats.length]);
     }
-    updateHud();
+    updateHud(0);
     return true;
   }
 
   function loadLevel(idx, keepTitle = false, fromRemote = false) {
-    if (!fromRemote && !keepTitle && netRole) {
+    const isRemote = fromRemote === true;
+    if (!isRemote && !keepTitle && netRole) {
       netRunEpoch++;
     }
     currentLevelIdx = idx;
@@ -3981,6 +5123,10 @@
     hearts = MAX_HEARTS;
     timeLeft = lv.timeLimit;
     cozyElapsed = 0;
+    runElapsed = 0;
+    lastTrackedSector = 1;
+    sectorSplits = {};
+    highFiveBonusAwarded = false;
     pipTimer = 0;
     starQuota = lv.starQuota;
     quotaAnnounced = false;
@@ -3995,10 +5141,17 @@
     visitedHubs = new Set();
     reunionAnnounced = false;
     remoteLinkState = {};
+    localLinkState = {};
     remoteTarget = null;
     hitstopTimer = 0;
     fovKick = 0;
-    camPitchLift = 0;
+    camStates.main.pitchLift = 0;
+    camStates.girl.pitchLift = 0;
+    camStates.boy.pitchLift = 0;
+    camStates.pip.pitchLift = 0;
+    resetSynergy();
+    resetPingBeacons();
+    resetStoryForChapter(CHAPTER_CONFIGS[idx]?.id || "ch1");
     const initSky = (netRole === "guest" && !keepTitle) ? lv.skyBoy : lv.skyGirl;
     curSky = {
       bot: [...initSky.bot],
@@ -4043,7 +5196,6 @@
       onPlatform: null,
     }));
     barriers = (lv.barriers || []).map((br) => ({ ...br, broken: false }));
-    // Bind each Cracked Barrier to the Lever or Rune Crate tucked behind it so players CANNOT walk around or jump over to bypass it!
     for (const br of barriers) {
       for (const l of levers) {
         if (Math.hypot(l.x - br.x, l.z - br.z) < 4.2 && Math.abs(l.y - br.y) < 0.8) l.guardBarrier = br;
@@ -4139,6 +5291,7 @@
     chars.girl.lastSafePos = [...lv.spawnGirl];
     chars.boy.lastSafePos  = [...lv.spawnBoy];
     chars.girl.invulnTimer = 0; chars.boy.invulnTimer = 0;
+    chars.girl.hurtFlashTimer = 0; chars.boy.hurtFlashTimer = 0;
     chars.girl.anchored = false; chars.boy.anchored = false;
     chars.girl.dashTimer = 0; chars.girl.dashCd = 0;
     chars.boy.dashTimer = 0; chars.boy.dashCd = 0;
@@ -4151,6 +5304,9 @@
     chars.girl.flameTimer = 0; chars.boy.flameTimer = 0;
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
+    // Guarantee zero pink hurt-flash on initial level spawn!
+    chars.girl.hurtFlashTimer = 0;
+    chars.boy.hurtFlashTimer = 0;
 
     activeChar = netRole ? (netRole === "host" ? "girl" : "boy") : "girl";
     syncCharButtons();
@@ -4163,17 +5319,24 @@
 
     document.querySelectorAll("[data-level]").forEach((b) => b.classList.toggle("active", Number(b.dataset.level) === idx));
     syncTitleBiomeCards(idx);
-    document.getElementById("coop-hint").textContent = lv.hint;
+    if (DOM.coopHint) { DOM.coopHint.textContent = lv.hint; prevHud.coopHint = lv.hint; }
     document.getElementById("win-overlay").classList.add("hidden");
     document.getElementById("lose-overlay").classList.add("hidden");
     if (!keepTitle) {
       gameStarted = true;
       document.getElementById("title-overlay").classList.add("hidden");
-      if (!fromRemote && netRole) {
-        sendNetEvent({ t: "ctrl", action: "restart", epoch: netRunEpoch, lv: idx, seed: puzzleSeed });
+      if (DOM.gameWrap) DOM.gameWrap.classList.remove("on-title");
+      setDrawerOpen(false);
+      triggerStoryPrologue();
+      if (!isRemote && netRole) {
+        sendNetEvent({ t: "ctrl", action: "restart", epoch: netRunEpoch, lv: idx, seed: puzzleSeed, gm: gameMode });
       }
+    } else if (DOM.gameWrap) {
+      DOM.gameWrap.classList.add("on-title");
     }
-    updateHud();
+    promptScanAccum = 1.0;
+    updateHud(0);
+    syncHudLayout();
   }
 
   function syncCharButtons() {
@@ -4183,13 +5346,19 @@
     cb.textContent = coop2P ? "2P Co-op" : "Solo Swap";
     cb.classList.toggle("active-emerald", coop2P);
     syncTitleModeButtons();
-    document.getElementById("controls-hint-text").innerHTML = netRole
-      ? (netRole === "host"
-        ? `<span><b class="text-pink-300">Girl (You):</b> <b>WASD</b> Move</span><span><b class="text-amber-300">Shift</b> Sprint</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">F</b> Slingshot Dash</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Interact</span><span><b class="text-amber-300">R</b> Restart</span>`
-        : `<span><b class="text-sky-300">Boy (You):</b> <b>WASD</b> Move</span><span><b class="text-amber-300">Shift</b> Sprint</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-sky-300">F</b> Heavy Anchor (F/Space)</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Interact</span><span><b class="text-amber-300">R</b> Restart</span>`)
-      : coop2P
-        ? `<span><b class="text-pink-300">Girl:</b> WASD Space <b>F</b>-Dash <b>G</b>-Rescue <b>T</b>-Interact</span><span><b class="text-sky-300">Boy:</b> Arrows Enter <b>/</b>-Anchor <b>'</b>-Rescue <b>,</b>-Interact</span><span><b class="text-amber-300">R</b> Restart</span>`
-        : `<span><b class="text-amber-300">WASD</b> Move</span><span><b class="text-amber-300">Shift</b> Sprint</span><span><b class="text-amber-300">Space</b> 2x Jump</span><span><b class="text-pink-300">Tab</b> Swap</span><span><b class="text-sky-300">F</b> Dash/Anchor</span><span><b class="text-emerald-300">G</b> Rescue</span><span><b class="text-rose-300">T</b> Interact</span><span><b class="text-amber-300">R</b> Restart</span>`;
+    if (DOM.controlsHintText) {
+      const nextControlsHtml = netRole
+        ? (netRole === "host"
+          ? `<span><b class="text-pink-300">Hana:</b> <kbd class="t-kbd">WASD</kbd> Move</span><span><kbd class="t-kbd">Space</kbd> 2x Jump</span><span><kbd class="t-kbd">F</kbd> Dash</span><span><kbd class="t-kbd">G</kbd> Rescue</span><span><kbd class="t-kbd">H</kbd> Wave</span><span><kbd class="t-kbd">P</kbd> Ping</span><span><kbd class="t-kbd">T</kbd> Interact</span><span><kbd class="t-kbd">Q/E</kbd> Cam</span><span><kbd class="t-kbd">V</kbd> Peek</span>`
+          : `<span><b class="text-sky-300">Ren:</b> <kbd class="t-kbd">WASD</kbd> Move</span><span><kbd class="t-kbd">Space</kbd> 2x Jump</span><span><kbd class="t-kbd">F</kbd> Anchor</span><span><kbd class="t-kbd">G</kbd> Rescue</span><span><kbd class="t-kbd">H</kbd> Wave</span><span><kbd class="t-kbd">P</kbd> Ping</span><span><kbd class="t-kbd">T</kbd> Interact</span><span><kbd class="t-kbd">Q/E</kbd> Cam</span><span><kbd class="t-kbd">V</kbd> Peek</span>`)
+        : coop2P
+          ? `<span><b class="text-pink-300">Hana:</b> <kbd class="t-kbd">WASD</kbd> <kbd class="t-kbd">Space</kbd> <kbd class="t-kbd">F</kbd> Dash <kbd class="t-kbd">G</kbd> Pull <kbd class="t-kbd">H</kbd> Wave <kbd class="t-kbd">T</kbd> Act</span><span><b class="text-sky-300">Ren:</b> <kbd class="t-kbd">Arrows</kbd> <kbd class="t-kbd">Enter</kbd> <kbd class="t-kbd">/</kbd> Anchor <kbd class="t-kbd">'</kbd> Pull <kbd class="t-kbd">.</kbd> Wave <kbd class="t-kbd">,</kbd> Act</span><span><kbd class="t-kbd">P</kbd> Ping</span>`
+          : `<span><kbd class="t-kbd">WASD</kbd> Move</span><span><kbd class="t-kbd">Space</kbd> 2x Jump</span><span><kbd class="t-kbd">Tab</kbd> Swap</span><span><kbd class="t-kbd">F</kbd> Skill</span><span><kbd class="t-kbd">G</kbd> Rescue</span><span><kbd class="t-kbd">H</kbd> Wave</span><span><kbd class="t-kbd">P</kbd> Ping</span><span><kbd class="t-kbd">T</kbd> Interact</span><span><kbd class="t-kbd">Q/E</kbd> Cam</span><span><kbd class="t-kbd">V</kbd> Peek</span>`;
+      if (prevHud.controlsHtml !== nextControlsHtml) {
+        prevHud.controlsHtml = nextControlsHtml;
+        DOM.controlsHintText.innerHTML = nextControlsHtml;
+      }
+    }
   }
 
   function switchActiveChar(target) {
@@ -4198,7 +5367,6 @@
     syncCharButtons();
     SFX.swap();
     const ch = chars[activeChar];
-    // When in separate unseen realms, snap camera & sky immediately so the camera never pans across the void!
     if (!isSameWorld()) {
       camTargetX = ch.x;
       camTargetY = ch.y + 1.5;
@@ -4211,8 +5379,10 @@
     spawnParticles(ch.x, ch.y + 1.0, ch.z, 12, activeChar === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 3.0, 2.5);
     const bName = BIOME_THEMES[getCharBiome(ch)].name;
     showToast(activeChar === "girl"
-      ? `Girl (${bName} Realm) — F: Slingshot Dash`
-      : `Boy (${bName} Realm) — F: Anchor Slam`);
+      ? `🎀 Hana (${bName} Realm) — F: Slingshot Dash`
+      : `⚓ Ren (${bName} Realm) — F: Anchor Slam`);
+    promptScanAccum = 1.0;
+    updateHud(0);
   }
 
   function formatTime(sec) {
@@ -4221,163 +5391,220 @@
     const s = ((totalTenths % 600) / 10).toFixed(1).padStart(4, "0");
     return `${m}:${s}`;
   }
-  function updateHud() {
-    const heartsEl = document.getElementById("hud-hearts");
-    if (heartsEl) {
-      if (gameMode === "cozy") {
-        heartsEl.innerHTML = `<span class="text-emerald-300 text-xs font-extrabold">&#8734; Cozy</span>`;
-        heartsEl.classList.remove("danger-pulse");
-      } else {
-        let html = "";
-        for (let i = 0; i < MAX_HEARTS; i++) {
-          html += i < hearts
-            ? `<span class="text-rose-400">&#9829;</span>`
-            : `<span class="text-slate-400" style="opacity:0.35;">&#9825;</span>`;
+
+  let promptScanAccum = 1.0;
+  function updateHud(dt = 0) {
+    // 1. Hearts pill — dirty-checked key so innerHTML is NEVER rebuilt on idle frames!
+    if (DOM.hudHearts) {
+      const lowHeart = gameStarted && !courseWon && !courseLost && hearts === 1;
+      const heartsKey = gameMode === "cozy" ? "cozy" : `arc:${hearts}:${lowHeart ? 1 : 0}`;
+      if (prevHud.heartsKey !== heartsKey) {
+        prevHud.heartsKey = heartsKey;
+        if (gameMode === "cozy") {
+          DOM.hudHearts.innerHTML = `<span class="text-emerald-300 text-xs font-extrabold">&#8734; Cozy</span>`;
+          DOM.hudHearts.classList.remove("danger-pulse");
+        } else {
+          let html = "";
+          for (let i = 0; i < MAX_HEARTS; i++) {
+            html += i < hearts
+              ? `<span class="text-rose-400">&#9829;</span>`
+              : `<span class="text-slate-400" style="opacity:0.35;">&#9825;</span>`;
+          }
+          DOM.hudHearts.innerHTML = html;
+          DOM.hudHearts.classList.toggle("danger-pulse", lowHeart);
         }
-        heartsEl.innerHTML = html;
-        heartsEl.classList.toggle("danger-pulse", gameStarted && !courseWon && !courseLost && hearts === 1);
       }
     }
 
-    document.getElementById("hud-stars").textContent = `${starsCollected} / ${totalStars}`;
-    const reqEl = document.getElementById("hud-star-req");
-    if (reqEl) {
+    // 2. Stars & Quota
+    const starsTxt = `${starsCollected} / ${totalStars}`;
+    if (DOM.hudStars && prevHud.starsTxt !== starsTxt) {
+      prevHud.starsTxt = starsTxt;
+      DOM.hudStars.textContent = starsTxt;
+    }
+    if (DOM.hudStarReq) {
+      let reqTxt, reqCls;
       if (gameMode === "cozy") {
-        reqEl.textContent = "✓ Cozy";
-        reqEl.className = "text-[11px] font-bold text-emerald-300";
+        reqTxt = "✓ Cozy";
+        reqCls = "text-[11px] font-bold text-emerald-300";
       } else if (starsCollected >= starQuota) {
-        reqEl.textContent = "✓ Summit Open";
-        reqEl.className = "text-[11px] font-bold text-emerald-300";
+        reqTxt = "✓ Summit Open";
+        reqCls = "text-[11px] font-bold text-emerald-300";
       } else {
-        reqEl.textContent = `(${starQuota} req)`;
-        reqEl.className = "text-[11px] font-bold text-slate-400";
+        reqTxt = `(${starQuota} req)`;
+        reqCls = "text-[11px] font-bold text-slate-400";
       }
+      if (prevHud.reqTxt !== reqTxt) { prevHud.reqTxt = reqTxt; DOM.hudStarReq.textContent = reqTxt; }
+      if (prevHud.reqCls !== reqCls) { prevHud.reqCls = reqCls; DOM.hudStarReq.className = reqCls; }
     }
 
-    const timeEl = document.getElementById("hud-time");
-    if (gameMode === "cozy") {
-      timeEl.textContent = formatTime(cozyElapsed);
-      timeEl.className = "font-mono font-bold text-xs tabular-nums text-emerald-300";
-    } else {
-      timeEl.textContent = formatTime(timeLeft);
-      const lowTime = gameStarted && !courseWon && !courseLost && timeLeft <= 10.0;
-      const warnTime = gameStarted && !courseWon && !courseLost && timeLeft <= 30.0 && timeLeft > 10.0;
-      timeEl.className = "font-mono font-bold text-xs tabular-nums " +
-        (lowTime ? "text-rose-400 danger-pulse" : warnTime ? "text-amber-300" : "text-slate-100");
+    // 3. Timer (dirty-checked string so static title/paused frames perform 0 mutations!)
+    if (DOM.hudTime) {
+      let timeTxt, timeCls;
+      if (gameMode === "cozy") {
+        timeTxt = formatTime(cozyElapsed);
+        timeCls = "font-mono font-bold text-xs tabular-nums text-emerald-300";
+      } else {
+        timeTxt = formatTime(timeLeft);
+        const lowTime = gameStarted && !courseWon && !courseLost && timeLeft <= 10.0;
+        const warnTime = gameStarted && !courseWon && !courseLost && timeLeft <= 30.0 && timeLeft > 10.0;
+        timeCls = "font-mono font-bold text-xs tabular-nums " +
+          (lowTime ? "text-rose-400 danger-pulse" : warnTime ? "text-amber-300" : "text-slate-100");
+      }
+      if (prevHud.timeTxt !== timeTxt) { prevHud.timeTxt = timeTxt; DOM.hudTime.textContent = timeTxt; }
+      if (prevHud.timeCls !== timeCls) { prevHud.timeCls = timeCls; DOM.hudTime.className = timeCls; }
     }
 
-    // Live Red String Pill + Partner Relative Progress Readout
-    const tetherEl = document.getElementById("hud-tether");
-    if (tetherEl) {
+    // 4. Live Red String Pill (compact on mobile so top-right bar stays strictly 1 row!)
+    if (DOM.hudTether) {
       const sameW = isSameWorld();
       const meCh = chars[activeChar] || chars.girl;
       const partnerCh = meCh.key === "girl" ? chars.boy : chars.girl;
-      const relAhead = Math.round(meCh.z - partnerCh.z); // >0 means partner is ahead (-Z)
-      const relLbl = sameW ? "REUNITED" : (Math.abs(relAhead) <= 4 ? "Parallel" : (relAhead > 0 ? `Partner +${relAhead}m ahead` : `Partner ${Math.abs(relAhead)}m behind`));
-      const stateLabel = tetherTaut ? "TAUT!" : (chars.boy.anchored ? "ANCHORED ⚡" : (tetherCharged ? "CHARGED ⚡" : relLbl));
-      tetherEl.textContent = `Red String ${tetherDist.toFixed(1)}m · ${stateLabel}`;
-      tetherEl.className = "text-[11px] font-mono font-bold whitespace-nowrap px-1 " +
-        (tetherTaut ? "text-rose-400 danger-pulse" : (tetherCharged ? "text-amber-300" : "text-rose-300"));
+      const relAhead = Math.round(meCh.z - partnerCh.z);
+      const relLbl = sameW ? "REUNITED" : (Math.abs(relAhead) <= 4 ? "Parallel" : (relAhead > 0 ? `+${relAhead}m ahead` : `${Math.abs(relAhead)}m behind`));
+      const stateLabel = tetherTaut ? "TAUT!" : (synergy.surgeActive ? "SURGE ✦" : (chars.boy.anchored ? "ANCHORED" : (tetherCharged ? "CHARGED ✦" : relLbl)));
+      const compactHud = isCoarsePointer || isCompactViewport;
+      const tetherTxt = compactHud
+        ? `✦ ${tetherDist.toFixed(1)}m · ${stateLabel}`
+        : `Red String ${tetherDist.toFixed(1)}m · ${stateLabel}`;
+      const tetherCls = "text-[11px] font-mono font-bold whitespace-nowrap px-1 " +
+        (tetherTaut ? "text-rose-400 danger-pulse" : ((tetherCharged || synergy.surgeActive) ? "text-amber-300" : "text-rose-300"));
+      if (prevHud.tetherTxt !== tetherTxt) { prevHud.tetherTxt = tetherTxt; DOM.hudTether.textContent = tetherTxt; }
+      if (prevHud.tetherCls !== tetherCls) { prevHud.tetherCls = tetherCls; DOM.hudTether.className = tetherCls; }
     }
 
-    // Active Role Ability Pill (explicit F/Space Anchor release hint!)
-    const abEl = document.getElementById("hud-ability");
-    if (abEl) {
+    // 5. Active Role Ability Pill (Genshin <kbd> keycap chip — strictly dirty-checked!)
+    if (DOM.hudAbility) {
+      let abHtml, abCls;
       if (!coop2P && activeChar === "boy") {
-        abEl.textContent = chars.boy.anchored ? "F: ⚓ ANCHORED (F/Space)" : "F: ⚓ Anchor";
-        abEl.className = "text-[11px] font-bold whitespace-nowrap px-1 " +
-          (chars.boy.anchored ? "text-sky-300" : "text-slate-200");
+        abHtml = `<kbd class="t-kbd">F</kbd> ${chars.boy.anchored ? "ANCHORED" : "Anchor"}`;
+        abCls = "text-[11px] font-bold whitespace-nowrap px-1 " + (chars.boy.anchored ? "text-sky-300" : "text-slate-200");
       } else {
         const cd = chars.girl.dashCd;
         const sup = chars.boy.anchored;
-        abEl.textContent = cd > 0
-          ? `F: ⚡ ${cd.toFixed(1)}s`
-          : (sup ? "F: ⚡ SUPER!" : "F: ⚡ Dash");
-        abEl.className = "text-[11px] font-bold whitespace-nowrap px-1 " +
-          (cd > 0 ? "text-slate-400" : (sup ? "text-amber-300" : "text-pink-300"));
+        abHtml = `<kbd class="t-kbd">F</kbd> ${cd > 0 ? cd.toFixed(1) + "s" : (sup ? "SUPER!" : "Dash")}`;
+        abCls = "text-[11px] font-bold whitespace-nowrap px-1 " + (cd > 0 ? "text-slate-400" : (sup ? "text-amber-300" : "text-pink-300"));
       }
+      if (prevHud.abHtml !== abHtml) { prevHud.abHtml = abHtml; DOM.hudAbility.innerHTML = abHtml; }
+      if (prevHud.abCls !== abCls) { prevHud.abCls = abCls; DOM.hudAbility.className = abCls; }
     }
 
-    // Clutch Rescue / Snap Pill
-    const resEl = document.getElementById("hud-rescue");
-    if (resEl) {
+    // 6. Clutch Rescue / Snap Pill (Genshin <kbd> keycap chip — strictly dirty-checked!)
+    if (DOM.hudRescue) {
       const partnerDanger = gameStarted && !courseWon && !courseLost &&
         ((isFallingDanger(chars.girl, chars.boy) && chars.boy.grounded) ||
          (isFallingDanger(chars.boy, chars.girl) && chars.girl.grounded));
+      let resHtml, resCls;
       if (rescueCooldown > 0) {
-        resEl.textContent = `G: 🔗 ${rescueCooldown.toFixed(1)}s`;
-        resEl.className = "text-[11px] font-bold whitespace-nowrap px-1 text-slate-400";
+        resHtml = `<kbd class="t-kbd">G</kbd> ${rescueCooldown.toFixed(1)}s`;
+        resCls = "text-[11px] font-bold whitespace-nowrap px-1 text-slate-400";
       } else if (partnerDanger) {
-        resEl.textContent = "G: 🔗 RESCUE!";
-        resEl.className = "text-[11px] font-extrabold whitespace-nowrap px-1 text-emerald-300 danger-pulse";
+        resHtml = `<kbd class="t-kbd">G</kbd> RESCUE!`;
+        resCls = "text-[11px] font-extrabold whitespace-nowrap px-1 text-emerald-300 danger-pulse";
       } else {
-        resEl.textContent = chars.boy.anchored ? "G: 🔗 Snap" : "G: 🔗 Rescue";
-        resEl.className = "text-[11px] font-bold whitespace-nowrap px-1 text-emerald-300";
+        resHtml = `<kbd class="t-kbd">G</kbd> ${chars.boy.anchored ? "Snap" : "Rescue"}`;
+        resCls = "text-[11px] font-bold whitespace-nowrap px-1 text-emerald-300";
       }
+      if (prevHud.resHtml !== resHtml) { prevHud.resHtml = resHtml; DOM.hudRescue.innerHTML = resHtml; }
+      if (prevHud.resCls !== resCls) { prevHud.resCls = resCls; DOM.hudRescue.className = resCls; }
     }
 
-    // Compact Sector & Progress Indicator + Live Checkmark Objective Banner
-    const secEl = document.getElementById("hud-sector");
+    // 7. Sector Progress & Concise Quest Objective Line
     const sec = getCurrentSectorInfo();
-    if (secEl) {
-      const gT = BIOME_THEMES[currentBiome.girlBiome];
-      const bT = BIOME_THEMES[currentBiome.boyBiome];
-      const eT = BIOME_THEMES[currentBiome.endBiome];
-      if (sec.reunited) {
-        secEl.textContent = `✨ REUNITED ${eT.icon} S${sec.sec}/${sec.total} (${sec.pct}%)`;
-        secEl.className = "text-[11px] font-extrabold text-amber-300 whitespace-nowrap";
-      } else {
-        secEl.textContent = `S${sec.sec}/${sec.total} ${gT.icon}|${bT.icon} (${sec.pct}%)`;
-        secEl.className = "text-[11px] font-bold text-slate-100 whitespace-nowrap";
-      }
+    if (DOM.hudSector) {
+      const secTxt = sec.reunited
+        ? `✦ REUNITED · S${sec.sec}/${sec.total} (${sec.pct}%)`
+        : `✦ S${sec.sec}/${sec.total} · ${sec.pct}%`;
+      const secCls = sec.reunited
+        ? "text-[11px] font-extrabold text-amber-300 whitespace-nowrap"
+        : "text-[11px] font-bold text-slate-100 whitespace-nowrap";
+      if (prevHud.secTxt !== secTxt) { prevHud.secTxt = secTxt; DOM.hudSector.textContent = secTxt; }
+      if (prevHud.secCls !== secCls) { prevHud.secCls = secCls; DOM.hudSector.className = secCls; }
     }
-    const hintEl = document.getElementById("coop-hint");
-    if (hintEl && gameStarted && sec.puzzleTitle && sec.puzzleHint) {
+    if (DOM.coopHint && gameStarted && sec.puzzleTitle && sec.puzzleHint) {
       const pfx = CHAPTER_CONFIGS[currentLevelIdx]?.id || "ch1";
       const sIdx = Math.max(0, (sec.sec || 1) - 1);
       const gSolved = !!linkState[`${pfx}_s${sIdx}_bMain`];
       const bSolved = !!linkState[`${pfx}_s${sIdx}_gMain`];
+      const gName = sec.gName || sec.puzzleTitle;
+      const gHint = sec.gHint || sec.puzzleHint;
+      const bName = sec.bName || gName;
+      const bHint = sec.bHint || gHint;
+      let nextHint;
       if (!sec.converged && gSolved && bSolved) {
-        hintEl.textContent = `✅ S${sec.sec} Co-op Paths Unlocked (Girl ✓ · Boy ✓) — Ascend & Advance! (Try Left/Right Side Paths!)`;
-      } else if (!sec.converged && (gSolved || bSolved)) {
-        const status = `${gSolved ? "✅ Girl Solved" : "⏳ Girl"} · ${bSolved ? "✅ Boy Solved" : "⏳ Boy"}`;
-        hintEl.textContent = `${status} — ${sec.puzzleHint}`;
+        nextHint = `S${sec.sec} Paths Open (Hana ✓ · Ren ✓) — Ascend to Next Sector!`;
+      } else if (sec.gMech === sec.bMech || sec.converged) {
+        nextHint = `${gName} — ${gHint}`;
+      } else if (coop2P) {
+        nextHint = `Hana${gSolved ? " ✓" : ""}: ${gName} · Ren${bSolved ? " ✓" : ""}: ${bName}`;
       } else {
-        hintEl.textContent = `${sec.puzzleTitle} — ${sec.puzzleHint}`;
+        const focusIsGirl = netRole ? (netRole === "host") : (activeChar === "girl");
+        if (focusIsGirl) {
+          nextHint = gSolved
+            ? (netRole ? `Hana ✓ · Waiting on Ren: ${bName}` : `Hana ✓ · Swap [Tab] → Ren: ${bName}`)
+            : `Hana · ${gName}: ${gHint}`;
+        } else {
+          nextHint = bSolved
+            ? (netRole ? `Ren ✓ · Waiting on Hana: ${gName}` : `Ren ✓ · Swap [Tab] → Hana: ${gName}`)
+            : `Ren · ${bName}: ${bHint}`;
+        }
+      }
+      if (prevHud.coopHint !== nextHint) { prevHud.coopHint = nextHint; DOM.coopHint.textContent = nextHint; }
+    }
+
+    // 8. Harmony Synergy Combo Badge (#hud-combo)
+    if (DOM.hudCombo) {
+      const showCombo = gameStarted && !courseWon && !courseLost && (synergy.surgeActive || synergy.resonance >= 20 || synergy.combo >= 2);
+      if (showCombo) {
+        const mul = getSynergyMultiplier();
+        const comboTxt = synergy.surgeActive
+          ? `🔥 HARMONIC SURGE 3.0x (${synergy.surgeTimer.toFixed(1)}s)`
+          : `✨ Harmony ${mul.toFixed(1)}x · ${synergy.combo}-Chain (${Math.round(synergy.resonance)}%)`;
+        const comboCls = synergy.surgeActive
+          ? "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap danger-pulse"
+          : "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-sky-300 whitespace-nowrap";
+        if (prevHud.comboShown !== true) { prevHud.comboShown = true; DOM.hudCombo.classList.remove("hidden"); }
+        if (prevHud.comboTxt !== comboTxt) { prevHud.comboTxt = comboTxt; DOM.hudCombo.textContent = comboTxt; }
+        if (prevHud.comboCls !== comboCls) { prevHud.comboCls = comboCls; DOM.hudCombo.className = comboCls; }
+      } else if (prevHud.comboShown !== false) {
+        prevHud.comboShown = false;
+        DOM.hudCombo.classList.add("hidden");
       }
     }
 
-    // Biome Event Pill (only shown when the active character is actually in Desert or Ocean!)
-    const evEl = document.getElementById("hud-event");
-    if (evEl) {
+    // 9. Biome Event Pill
+    if (DOM.hudEvent) {
       const viewCh = chars[activeChar] || chars.girl;
       const viewBiome = getCharBiome(viewCh);
       const showDesert = (coop2P ? currentBiome.hasDesert : viewBiome === "desert") && windState.phase !== "calm";
       const showOcean = (coop2P ? currentBiome.hasOcean : viewBiome === "ocean") && updraftState.active;
       if (gameStarted && !courseWon && !courseLost && showDesert) {
-        evEl.classList.remove("hidden");
         const arrow = windState.dir > 0 ? "→" : "←";
         const tip = viewCh.key === "boy" ? "(Anchor F!)" : (viewCh.windShield > 0 ? "(Fennec Shielded)" : "(Brace / Dash F!)");
-        evEl.textContent = windState.phase === "warn"
+        const evTxt = windState.phase === "warn"
           ? `🌪 DESERT WIND ${arrow} ${tip}`
           : ((viewCh.key === "boy" && chars.boy.anchored) ? `🛡 ANCHOR SHIELDED ${arrow}` : `🌪 DESERT WIND ${arrow}`);
-        evEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap " +
+        const evCls = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap " +
           ((viewCh.key === "boy" && chars.boy.anchored) ? "text-sky-300" : "text-amber-300 danger-pulse");
+        if (prevHud.evShown !== true) { prevHud.evShown = true; DOM.hudEvent.classList.remove("hidden"); }
+        if (prevHud.evTxt !== evTxt) { prevHud.evTxt = evTxt; DOM.hudEvent.textContent = evTxt; }
+        if (prevHud.evCls !== evCls) { prevHud.evCls = evCls; DOM.hudEvent.className = evCls; }
       } else if (gameStarted && !courseWon && !courseLost && showOcean) {
-        evEl.classList.remove("hidden");
-        evEl.textContent = "🌊 OCEAN UPDRAFT (Low Gravity!)";
-        evEl.className = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-sky-300";
-      } else {
-        evEl.classList.add("hidden");
+        const evTxt = "🌊 OCEAN UPDRAFT (Low Gravity!)";
+        const evCls = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-sky-300";
+        if (prevHud.evShown !== true) { prevHud.evShown = true; DOM.hudEvent.classList.remove("hidden"); }
+        if (prevHud.evTxt !== evTxt) { prevHud.evTxt = evTxt; DOM.hudEvent.textContent = evTxt; }
+        if (prevHud.evCls !== evCls) { prevHud.evCls = evCls; DOM.hudEvent.className = evCls; }
+      } else if (prevHud.evShown !== false) {
+        prevHud.evShown = false;
+        DOM.hudEvent.classList.add("hidden");
       }
     }
 
-    // Befriended Animals Counter & Active Biome Animal Blessing Pill
-    const frEl = document.getElementById("hud-friends");
-    if (frEl) frEl.textContent = `${animalsBefriended}`;
-
-    const blEl = document.getElementById("hud-blessing");
-    if (blEl) {
+    // 10. Befriended Animals & Active Blessing
+    const frTxt = `${animalsBefriended}`;
+    if (DOM.hudFriends && prevHud.frTxt !== frTxt) { prevHud.frTxt = frTxt; DOM.hudFriends.textContent = frTxt; }
+    if (DOM.hudBlessing) {
       const fch = chars[activeChar] || chars.girl;
       const buffs = [];
       if (fch.speedBuff > 0)  buffs.push(`🦊 Speed ${fch.speedBuff.toFixed(0)}s`);
@@ -4386,108 +5613,190 @@
       if (fch.jumpBuff > 0)   buffs.push(`🦦 Jump+ ${fch.jumpBuff.toFixed(0)}s`);
       if (fch.flameTimer > 0) buffs.push(`🔥 Spirit Fire ${fch.flameTimer.toFixed(1)}s`);
       if (gameStarted && !courseWon && !courseLost && buffs.length > 0) {
-        blEl.classList.remove("hidden");
-        blEl.textContent = buffs.join(" · ");
-      } else {
-        blEl.classList.add("hidden");
+        const blTxt = buffs.join(" · ");
+        if (prevHud.blShown !== true) { prevHud.blShown = true; DOM.hudBlessing.classList.remove("hidden"); }
+        if (prevHud.blTxt !== blTxt) { prevHud.blTxt = blTxt; DOM.hudBlessing.textContent = blTxt; }
+      } else if (prevHud.blShown !== false) {
+        prevHud.blShown = false;
+        DOM.hudBlessing.classList.add("hidden");
       }
     }
 
-    // Contextual Clickable Interaction Prompt Pill (Mirror Rotation, Animal Paw-Totem, or Animal Petting!)
-    const prWrap = document.getElementById("critter-prompt-wrap");
-    const prBtn = document.getElementById("btn-critter-interact");
-    if (prWrap && prBtn) {
-      let promptTxt = null;
+    // 11. Genshin Contextual Interaction Prompt — throttled to 10Hz (0.1s), golden keycap on desktop & Tap crest on touch!
+    promptScanAccum += dt > 0 ? dt : 0.2;
+    if (promptScanAccum >= 0.10 && DOM.critterWrap && DOM.critterBtn) {
+      promptScanAccum = 0;
+      let promptHtml = null;
       if (gameStarted && !courseWon && !courseLost) {
         const checkOrder = coop2P ? [[chars.girl, "T"], [chars.boy, ","]] : [[chars[activeChar], "T"]];
         for (const [ch, keyLbl] of checkOrder) {
+          const prefix = isCoarsePointer
+            ? `<span class="t-star">✦</span> Tap:`
+            : `<kbd class="t-kbd t-kbd-gold">${keyLbl}</kbd>`;
           const ex = findNearExtraInteract(ch);
           if (ex) {
-            if (ex.sub === "dial") promptTxt = `🌈 Press ${keyLbl} to Cycle Color Prism Dial (Match ${DIAL_NAMES[ex.ep.targetCol]} Beacon!)`;
-            else if (ex.sub === "m1" || ex.sub === "m2") promptTxt = `✴ Press ${keyLbl} to Rotate Twin Crystal Mirror 90° (Bounce beam into Prism!)`;
-            else if (ex.sub === "dance") promptTxt = `🎉 Press ${keyLbl} (or Jump 3×) to Cheer on the Companion Dance Stage!`;
+            if (ex.sub === "dial") promptHtml = `${prefix} Cycle Prism Dial (${DIAL_NAMES[ex.ep.targetCol]})`;
+            else if (ex.sub === "m1" || ex.sub === "m2") promptHtml = `${prefix} Rotate Twin Mirror 90°`;
+            else if (ex.sub === "dance") promptHtml = `${prefix} Cheer on Dance Stage`;
             break;
           }
           const mir = findNearMirror(ch, 2.7);
           if (mir) {
-            promptTxt = `🔦 Press ${keyLbl} to Rotate Crystal Mirror 90° (Aim beam into Prism!)`;
+            promptHtml = `${prefix} Rotate Crystal Mirror`;
             break;
           }
           const tm = findNearTotem(ch, 2.7);
           if (tm) {
             const hasFriend = critters.some((c) => c.befriended && Math.abs(c.baseY - tm.y) < 1.2 && Math.hypot(c.x - tm.x, c.z - tm.z) < 12.5);
-            promptTxt = hasFriend
-              ? `🐾 Press ${keyLbl} to Call Animal Companion onto the Paw Totem!`
-              : `🐾 Pet the nearby cute animal (${keyLbl}) first, then lead it onto this Paw Totem!`;
+            promptHtml = hasFriend
+              ? `${prefix} Call Companion to Totem`
+              : `${prefix} Befriend Animal for Totem`;
             break;
           }
           const cr = findNearCritter(ch, 3.6);
           if (cr) {
             const bt = BIOME_THEMES[cr.biome] || BIOME_THEMES.forest;
-            promptTxt = cr.befriended
-              ? `${bt.animalIcon} Press ${keyLbl} to Play with ${bt.animalName} (Refresh Blessing!)`
-              : `${bt.animalIcon} Press ${keyLbl} to Pet ${bt.animalName} (${bt.animalPower})`;
+            promptHtml = cr.befriended
+              ? `${prefix} Play with ${bt.animalName}`
+              : `${prefix} Pet ${bt.animalName} · ${bt.animalPower}`;
             break;
           }
-          // Teammate-Help Marking Callout when standing near a partner-locked Gate, Bridge, Lift, Fan, or Portal!
-          const whoNeeded = (col) => col === "pink" ? "Girl 🎀 (Pink Mark)" : (col === "blue" ? "Boy ⚓ (Blue Mark)" : "Both Sync ⚡ (Gold Mark)");
+          const whoNeeded = (col) => col === "pink" ? "Hana (Pink Mark)" : (col === "blue" ? "Ren (Blue Mark)" : "Both Sync (Gold Mark)");
           const nearGate = gates.find((g) => g.openT < 0.85 && Math.abs(ch.y - g.y) < 3.5 && Math.hypot(ch.x - g.x, ch.z - g.z) < 5.6);
           if (nearGate) {
-            promptTxt = `🔗 Teammate Mark — ${whoNeeded(nearGate.color)} can unlock this ${nearGate.isSideGate ? "Side Shortcut Vault Gate" : "Blocked Gate"}!`;
+            promptHtml = `<span class="t-star">✦</span> ${whoNeeded(nearGate.color)} unlocks this ${nearGate.isSideGate ? "Vault Gate" : "Gate"}`;
             break;
           }
           const nearPlat = platforms.find((p) => !p.fallen && p.linkId && ((p.prefab === "drawbridge" && p.ext < 0.65) || (p.prefab === "coop_lift" && p.liftT < 0.45)) && Math.abs(ch.y - p.y) < 4.5 && Math.hypot(ch.x - p.x, ch.z - p.z) < 7.2);
           if (nearPlat) {
-            promptTxt = `🔗 Teammate Mark — ${whoNeeded(nearPlat.color)} can activate this ${nearPlat.prefab === "drawbridge" ? "Retracted Drawbridge" : "Unpowered Lift"}!`;
+            promptHtml = `<span class="t-star">✦</span> ${whoNeeded(nearPlat.color)} powers this ${nearPlat.prefab === "drawbridge" ? "Drawbridge" : "Lift"}`;
             break;
           }
           const nearFan = fans.find((f) => (f.linkId || f.linkIds) && !f.active && Math.abs(ch.y - f.y) < 3.5 && Math.hypot(ch.x - f.x, ch.z - f.z) < 5.2);
           if (nearFan) {
-            promptTxt = `🔗 Teammate Mark — ${whoNeeded(nearFan.color)} can power this Wind Fan!`;
+            promptHtml = `<span class="t-star">✦</span> ${whoNeeded(nearFan.color)} powers this Wind Fan`;
             break;
           }
           const nearPt = portals.find((pt) => pt.linkId && !pt.active && Math.abs(ch.y - pt.a[1]) < 3.5 && Math.hypot(ch.x - pt.a[0], ch.z - pt.a[2]) < 5.2);
           if (nearPt) {
-            promptTxt = `🔗 Teammate Mark — ${whoNeeded(nearPt.color)} can open this Warp Portal!`;
+            promptHtml = `<span class="t-star">✦</span> ${whoNeeded(nearPt.color)} opens this Warp Portal`;
             break;
           }
         }
       }
-      if (promptTxt) {
-        prWrap.classList.remove("hidden");
-        prBtn.textContent = promptTxt;
-      } else {
-        prWrap.classList.add("hidden");
+      if (promptHtml) {
+        if (prevHud.promptShown !== true) { prevHud.promptShown = true; DOM.critterWrap.classList.remove("hidden"); }
+        if (prevHud.promptHtml !== promptHtml) { prevHud.promptHtml = promptHtml; DOM.critterBtn.innerHTML = promptHtml; }
+      } else if (prevHud.promptShown !== false) {
+        prevHud.promptShown = false;
+        DOM.critterWrap.classList.add("hidden");
       }
     }
   }
 
   // =========================================================================
-  // 8. INPUT HANDLING (SOLO-SWAP + 2P LOCAL CO-OP + MOUSE ORBIT + TOUCH)
+  // 8. INPUT HANDLING (SOLO-SWAP + 2P LOCAL + DUAL GAMEPADS + MOUSE + TOUCH)
   // =========================================================================
   const keys = {};
+
+  function isOverlayOpen(id) {
+    const el = document.getElementById(id);
+    return !!(el && !el.classList.contains("hidden"));
+  }
+  function isModalOpen() {
+    return isOverlayOpen("title-overlay") || isOverlayOpen("online-overlay")
+        || isOverlayOpen("lose-overlay") || isOverlayOpen("win-overlay");
+  }
+  function setDrawerOpen(open) {
+    if (!DOM.hudDrawer || !DOM.btnHudDrawer) return;
+    DOM.hudDrawer.classList.toggle("hidden", !open);
+    DOM.btnHudDrawer.classList.toggle("active-sky", open);
+    if (DOM.gameWrap) DOM.gameWrap.classList.toggle("drawer-open", open);
+    if (!open) syncHudLayout();
+  }
+  function clearHeldInputs() {
+    for (const k in keys) keys[k] = false;
+    touchDash = false;
+    joyX = 0; joyY = 0;
+    if (joyKnob) joyKnob.style.transform = "";
+    gpMoveP1X = 0; gpMoveP1Z = 0; gpRunP1 = false;
+    gpMoveP2X = 0; gpMoveP2Z = 0; gpRunP2 = false;
+    gpCamYawDelta = 0; gpCamPitchDelta = 0; gpPeekHeld = false;
+  }
+
+  window.addEventListener("blur", clearHeldInputs);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearHeldInputs();
+  });
+
+  // Never leave DOM focus trapped on HUD/drawer buttons (prevents 2P Enter jump re-clicking Menu/Restart!)
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("#game-wrap button") : null;
+    if (btn) btn.blur();
+  });
+
   window.addEventListener("keydown", (e) => {
-    const tag = document.activeElement && document.activeElement.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (!isEmbedGameVisible()) return;
     const k = e.code;
+    const onlineOpen = isOverlayOpen("online-overlay");
+    // Unified Escape handler: closes #online-overlay first (even from room-code input), else toggles HUD Drawer
+    if (k === "Escape") {
+      if (onlineOpen) {
+        document.getElementById("online-overlay").classList.add("hidden");
+        return;
+      }
+      if (gameStarted && !courseWon && !courseLost && DOM.hudDrawer) {
+        setDrawerOpen(DOM.hudDrawer.classList.contains("hidden"));
+      }
+      return;
+    }
+
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    const modalOpen = isModalOpen();
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(k)) e.preventDefault();
+    if (k === "Enter" && gameStarted && !courseWon && !courseLost && !modalOpen) e.preventDefault();
+
     if (!keys[k]) {
+      // Title screen start shortcut (blocked when #online-overlay is open)
       if (!gameStarted) {
-        if (k === "Enter" || k === "Space") {
-          const onlineOpen = !document.getElementById("online-overlay").classList.contains("hidden");
-          if (!onlineOpen) startGameRun(currentLevelIdx);
+        if ((k === "Enter" || k === "Space") && !onlineOpen) {
+          startGameRun(currentLevelIdx);
         }
         keys[k] = true;
         return;
       }
-      if (k === "KeyR") {
-        loadLevel(currentLevelIdx, false);
-        showToast(`Restarted ${currentBiome.name}`);
-      } else if (courseWon || courseLost) {
-        if (k === "Enter" || k === "Space") {
-          if (courseLost) retryFromCheckpoint();
+      // Block gameplay keys while #online-overlay modal is open
+      if (onlineOpen) {
+        keys[k] = true;
+        return;
+      }
+      // Win / Lose modal shortcuts
+      if (courseWon || courseLost) {
+        if (k === "KeyR") {
+          loadLevel(currentLevelIdx, false);
+          showToast(`Restarted ${currentBiome.name}`);
+        } else if (k === "Enter" || k === "Space") {
+          if (courseLost) retryFromCheckpoint(false);
           else loadLevel((currentLevelIdx + 1) % LEVELS.length, false);
         }
+        keys[k] = true;
+        return;
+      }
+      // Visual / Audio toggles (allowed even with HUD Drawer open!)
+      if (k === "KeyL") {
+        toggleShading();
+      } else if (k === "KeyO") {
+        toggleOutline();
+      } else if (k === "KeyM") {
+        toggleSound();
+      } else if (modalOpen) {
+        keys[k] = true;
+        return;
+      } else if (k === "KeyR") {
+        loadLevel(currentLevelIdx, false);
+        showToast(`Restarted ${currentBiome.name}`);
       } else if (k === "Space") {
         const ch = coop2P ? chars.girl : chars[activeChar];
         if (ch.anchored) { ch.anchored = false; SFX.anchorOff(); }
@@ -4496,33 +5805,40 @@
         const ch = coop2P ? chars.boy : chars[activeChar];
         if (ch.anchored) { ch.anchored = false; SFX.anchorOff(); }
         ch.jumpBuffer = 0.14;
-      } else if (k === "Tab" || k === "KeyC") {
+      } else if ((k === "Tab" || k === "KeyC") && !coop2P) {
         switchActiveChar();
       } else if (k === "KeyF") {
         triggerRoleAction(coop2P ? chars.girl : chars[activeChar]);
-      } else if (k === "Slash" || k === "Period") {
+      } else if (k === "Slash") {
         if (coop2P) triggerRoleAction(chars.boy);
       } else if (k === "KeyG") {
         triggerTetherPull(coop2P ? chars.girl : chars[activeChar]);
-      } else if (k === "KeyE") {
+      } else if (k === "Quote" || k === "Semicolon") {
+        if (coop2P) triggerTetherPull(chars.boy);
+      } else if (k === "KeyH") {
         triggerEmote(coop2P ? chars.girl : chars[activeChar]);
+      } else if (k === "Period") {
+        if (coop2P) triggerEmote(chars.boy);
+      } else if (k === "KeyP") {
+        triggerPing(coop2P ? chars.girl : chars[activeChar], null);
+      } else if (k === "Digit1") {
+        triggerPing(coop2P ? chars.girl : chars[activeChar], "LOOK_HERE");
+      } else if (k === "Digit2") {
+        triggerPing(coop2P ? chars.girl : chars[activeChar], "ANCHOR_NOW");
+      } else if (k === "Digit3") {
+        triggerPing(coop2P ? chars.girl : chars[activeChar], "SYNC_JUMP");
+      } else if (k === "Digit4") {
+        triggerPing(coop2P ? chars.girl : chars[activeChar], "HELP");
       } else if (k === "KeyT") {
         interactWithCritter(coop2P ? chars.girl : chars[activeChar]);
       } else if (k === "Comma" && coop2P) {
         interactWithCritter(chars.boy);
-      } else if (k === "Quote" || k === "Semicolon") {
-        if (coop2P) triggerTetherPull(chars.boy);
-      } else if (k === "KeyL") {
-        toggleShading();
-      } else if (k === "KeyO") {
-        toggleOutline();
-      } else if (k === "KeyM") {
-        toggleSound();
       }
     }
     keys[k] = true;
   });
   window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
   const btnCritterInteract = document.getElementById("btn-critter-interact");
   if (btnCritterInteract) {
     btnCritterInteract.addEventListener("click", () => {
@@ -4536,6 +5852,11 @@
 
   let dragging = false, lastX = 0, lastY = 0;
   canvas.addEventListener("pointerdown", (e) => {
+    if (e.button === 1 && gameStarted && !courseWon && !courseLost && !isModalOpen()) {
+      e.preventDefault();
+      triggerPing(coop2P ? chars.girl : chars[activeChar], null);
+      return;
+    }
     dragging = true; lastX = e.clientX; lastY = e.clientY;
     canvas.setPointerCapture(e.pointerId);
   });
@@ -4552,7 +5873,7 @@
     camDist = Math.max(5.0, Math.min(20.0, camDist * (1 + e.deltaY * 0.001)));
   }, { passive: false });
 
-  // Touch virtual joystick
+  // Touch virtual joystick (88x88 circular base, max travel 22px)
   let joyX = 0, joyY = 0, touchDash = false;
   const joyBase = document.getElementById("joy-base");
   const joyKnob = document.getElementById("joy-knob");
@@ -4563,12 +5884,12 @@
   joyBase.addEventListener("pointercancel", () => { joyPid = null; joyX = 0; joyY = 0; joyKnob.style.transform = ""; });
   function updateJoy(e) {
     const r = joyBase.getBoundingClientRect();
-    let dx = (e.clientX - (r.left + r.width/2)) / (r.width * 0.38);
-    let dy = (e.clientY - (r.top + r.height/2)) / (r.height * 0.38);
+    let dx = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.38);
+    let dy = (e.clientY - (r.top + r.height / 2)) / (r.height * 0.38);
     const len = Math.hypot(dx, dy);
     if (len > 1) { dx /= len; dy /= len; }
     joyX = dx; joyY = dy;
-    joyKnob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
+    joyKnob.style.transform = `translate(${dx * 22}px, ${dy * 22}px)`;
   }
   document.getElementById("touch-jump").addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -4578,8 +5899,11 @@
       ch.jumpBuffer = 0.14;
     }
   });
-  document.getElementById("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); touchDash = true; });
-  document.getElementById("touch-dash").addEventListener("pointerup", () => { touchDash = false; });
+  const touchDashEl = document.getElementById("touch-dash");
+  touchDashEl.addEventListener("pointerdown", (e) => { e.preventDefault(); touchDash = true; });
+  touchDashEl.addEventListener("pointerup", () => { touchDash = false; });
+  touchDashEl.addEventListener("pointercancel", () => { touchDash = false; });
+  touchDashEl.addEventListener("pointerleave", () => { touchDash = false; });
   document.getElementById("touch-swap").addEventListener("pointerdown", (e) => { e.preventDefault(); if (gameStarted && !courseWon && !courseLost) switchActiveChar(); });
   document.getElementById("touch-action").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerRoleAction(chars[activeChar]); });
   document.getElementById("touch-rescue").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerTetherPull(chars[activeChar]); });
@@ -4587,8 +5911,8 @@
   function toggleShading() {
     shadingMode = shadingMode === "unlit" ? "lit" : "unlit";
     const b = document.getElementById("btn-shading");
-    b.textContent = shadingMode === "unlit" ? "Unlit" : "Lit";
-    b.classList.toggle("active-sky", shadingMode === "unlit");
+    b.textContent = shadingMode === "lit" ? "✦ Cel Lit" : "Unlit";
+    b.classList.toggle("active-sky", shadingMode === "lit");
   }
   function toggleOutline() {
     showOutline = !showOutline;
@@ -4601,7 +5925,12 @@
 
   document.getElementById("btn-char-girl").addEventListener("click", () => switchActiveChar("girl"));
   document.getElementById("btn-char-boy").addEventListener("click", () => switchActiveChar("boy"));
-  document.getElementById("btn-coop").addEventListener("click", () => { coop2P = !coop2P; syncCharButtons(); showToast(coop2P ? "2P Co-op: WASD=Girl, Arrows+Enter=Boy" : "Solo Swap: WASD + Tab to switch"); });
+  document.getElementById("btn-coop").addEventListener("click", () => {
+    coop2P = !coop2P;
+    syncCharButtons();
+    syncHudLayout();
+    showToast(coop2P ? "2P Co-op: WASD=Hana, Arrows+Enter=Ren" : "Solo Swap: WASD + Tab to switch Hana & Ren");
+  });
   document.getElementById("btn-shading").addEventListener("click", toggleShading);
   document.getElementById("btn-outline").addEventListener("click", toggleOutline);
   document.getElementById("btn-sound").addEventListener("click", toggleSound);
@@ -4611,7 +5940,7 @@
   document.getElementById("btn-lose-title").addEventListener("click", showTitleScreen);
   document.getElementById("btn-lose-retry").addEventListener("click", () => loadLevel(currentLevelIdx, false));
   const cpBtnEl = document.getElementById("btn-lose-checkpoint");
-  if (cpBtnEl) cpBtnEl.addEventListener("click", retryFromCheckpoint);
+  if (cpBtnEl) cpBtnEl.addEventListener("click", () => retryFromCheckpoint(false));
   document.getElementById("btn-replay").addEventListener("click", () => loadLevel(currentLevelIdx, false));
   document.getElementById("btn-next-course").addEventListener("click", () => loadLevel((currentLevelIdx + 1) % LEVELS.length, false));
   document.querySelectorAll("[data-level]").forEach((b) => b.addEventListener("click", () => loadLevel(Number(b.dataset.level), false)));
@@ -4629,36 +5958,36 @@
     });
   });
   document.getElementById("btn-start-game").addEventListener("click", () => startGameRun(currentLevelIdx));
-  function toggleGameMode() {
-    gameMode = gameMode === "cozy" ? "arcade" : "cozy";
+  function setGameModeState(nextMode, fromRemote = false) {
+    gameMode = nextMode === "arcade" ? "arcade" : "cozy";
     const isCozy = gameMode === "cozy";
     for (const el of [document.getElementById("btn-gamemode"), document.getElementById("title-gamemode")]) {
       if (!el) continue;
-      el.textContent = isCozy ? "🌿 Cozy Co-op" : "⏱ Arcade Mode";
+      el.textContent = isCozy ? "✦ Cozy Co-op" : "✦ Arcade Mode";
       el.classList.toggle("active-emerald", isCozy);
       el.classList.toggle("active", !isCozy);
     }
-    showToast(isCozy
-      ? "🌿 Cozy Co-op Mode: Zero timer stress & instant playful respawns!"
-      : "⏱ Arcade Mode: 30:00 countdown, 5 shared hearts & S-Rank challenge!");
+    refreshTitleBadges();
+    syncHudLayout();
+    if (!fromRemote && netRole) {
+      sendNetEvent({ t: "ctrl", action: "mode", epoch: netRunEpoch, gm: gameMode });
+    }
     updateHud();
+  }
+  function toggleGameMode() {
+    const nextMode = gameMode === "cozy" ? "arcade" : "cozy";
+    setGameModeState(nextMode, false);
+    showToast(nextMode === "cozy"
+      ? "🌿 Cozy Co-op Mode: Zero timer stress & instant playful respawns!"
+      : "⏱ Arcade Mode: 30:00 countdown, 5 shared hearts & S+/S-Rank challenge!");
   }
   const btnGamemode = document.getElementById("btn-gamemode");
   if (btnGamemode) btnGamemode.addEventListener("click", toggleGameMode);
   const titleGamemode = document.getElementById("title-gamemode");
   if (titleGamemode) titleGamemode.addEventListener("click", toggleGameMode);
-  const btnHudDrawer = document.getElementById("btn-hud-drawer");
-  const hudDrawer = document.getElementById("hud-drawer");
-  if (btnHudDrawer && hudDrawer) {
-    btnHudDrawer.addEventListener("click", () => {
-      hudDrawer.classList.toggle("hidden");
-      btnHudDrawer.classList.toggle("active-sky", !hudDrawer.classList.contains("hidden"));
-    });
-    window.addEventListener("keydown", (e) => {
-      if (e.code === "Escape" && gameStarted) {
-        hudDrawer.classList.toggle("hidden");
-        btnHudDrawer.classList.toggle("active-sky", !hudDrawer.classList.contains("hidden"));
-      }
+  if (DOM.btnHudDrawer && DOM.hudDrawer) {
+    DOM.btnHudDrawer.addEventListener("click", () => {
+      setDrawerOpen(DOM.hudDrawer.classList.contains("hidden"));
     });
   }
   const btnShufflePuzzles = document.getElementById("btn-shuffle-puzzles");
@@ -4672,6 +6001,124 @@
       SFX.unlock();
       showToast(`🎲 Shuffled 30 Mechanics per Level (Deal #${puzzleSeed + 1}/${nDeals} of 360-Puzzle Codex)!`);
     });
+  }
+
+  // --- DUAL HTML5 GAMEPAD API POLLING (ZERO-GC PER FRAME: Pad 0 -> Active/Hana, Pad 1 -> Ren) ---
+  const gpPrevMasks = new Uint32Array(2);
+  const gpSlotIdx = new Int16Array([-1, -1]);
+  const gpStickOut = new Float32Array(2);
+  let gpMoveP1X = 0, gpMoveP1Z = 0, gpRunP1 = false;
+  let gpMoveP2X = 0, gpMoveP2Z = 0, gpRunP2 = false;
+  let gpCamYawDelta = 0, gpCamPitchDelta = 0, gpPeekHeld = false;
+
+  function gpDeadzone(rx, ry, dz = 0.18) {
+    const len = Math.hypot(rx, ry);
+    if (len <= dz || !Number.isFinite(len)) { gpStickOut[0] = 0; gpStickOut[1] = 0; return gpStickOut; }
+    const norm = Math.min(1.0, (len - dz) / (0.95 - dz));
+    const sc = norm / len;
+    gpStickOut[0] = rx * sc;
+    gpStickOut[1] = ry * sc;
+    return gpStickOut;
+  }
+  function gpBtnDown(pad, i) {
+    const b = pad.buttons && pad.buttons[i];
+    if (!b) return false;
+    return typeof b === "number" ? b > 0.45 : (!!b.pressed || b.value > 0.45);
+  }
+  function pollGamepads(dt) {
+    gpMoveP1X = 0; gpMoveP1Z = 0; gpRunP1 = false;
+    gpMoveP2X = 0; gpMoveP2Z = 0; gpRunP2 = false;
+    gpCamYawDelta = 0; gpCamPitchDelta = 0; gpPeekHeld = false;
+    if (typeof navigator === "undefined" || !navigator.getGamepads) return;
+    const pads = navigator.getGamepads();
+    if (!pads || !pads.length) return;
+
+    // Validate slot assignments & assign newly connected pads cleanly
+    for (let s = 0; s < 2; s++) {
+      const idx = gpSlotIdx[s];
+      if (idx >= 0 && (!pads[idx] || pads[idx].connected === false)) {
+        gpSlotIdx[s] = -1;
+        gpPrevMasks[s] = 0;
+      }
+    }
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i];
+      if (!p || p.connected === false) continue;
+      if (gpSlotIdx[0] === i || gpSlotIdx[1] === i) continue;
+      if (gpSlotIdx[0] === -1) { gpSlotIdx[0] = i; gpPrevMasks[0] = 0; }
+      else if (gpSlotIdx[1] === -1) { gpSlotIdx[1] = i; gpPrevMasks[1] = 0; }
+    }
+
+    const modalOpen = isModalOpen();
+    for (let s = 0; s < 2; s++) {
+      const idx = gpSlotIdx[s];
+      if (idx < 0) continue;
+      const pad = pads[idx];
+      if (!pad) continue;
+
+      let mask = 0;
+      for (let b = 0; b < 16; b++) if (gpBtnDown(pad, b)) mask |= (1 << b);
+      const prev = gpPrevMasks[s];
+      const rising = mask & ~prev;
+      gpPrevMasks[s] = mask;
+
+      // Start (9) toggles Menu Drawer or dismisses Online modal
+      if (rising & (1 << 9)) {
+        if (isOverlayOpen("online-overlay")) {
+          document.getElementById("online-overlay").classList.add("hidden");
+        } else if (!gameStarted) {
+          startGameRun(currentLevelIdx);
+        } else if (!courseWon && !courseLost && DOM.hudDrawer) {
+          setDrawerOpen(DOM.hudDrawer.classList.contains("hidden"));
+        }
+        continue;
+      }
+      // A (0) on Title/Win/Lose overlays confirms cleanly
+      if (rising & (1 << 0)) {
+        if (!gameStarted && !isOverlayOpen("online-overlay")) { startGameRun(currentLevelIdx); continue; }
+        if (courseLost) { retryFromCheckpoint(false); continue; }
+        if (courseWon) { loadLevel((currentLevelIdx + 1) % LEVELS.length, false); continue; }
+      }
+      if (!gameStarted || courseWon || courseLost || modalOpen) continue;
+
+      const ch = s === 0 ? (coop2P ? chars.girl : chars[activeChar]) : chars.boy;
+      const axes = pad.axes || [];
+      const ls = gpDeadzone(axes[0] || 0, axes[1] || 0);
+      let mx = ls[0], mz = ls[1];
+      if (mask & (1 << 14)) mx -= 1;
+      if (mask & (1 << 15)) mx += 1;
+      if (mask & (1 << 12)) mz -= 1;
+      if (mask & (1 << 13)) mz += 1;
+      const runHeld = (mask & (1 << 6)) !== 0; // LT = Sprint
+
+      if (s === 0) { gpMoveP1X = mx; gpMoveP1Z = mz; gpRunP1 = runHeld; }
+      else         { gpMoveP2X = mx; gpMoveP2Z = mz; gpRunP2 = runHeld; }
+
+      // Right-stick camera orbit
+      const rs = gpDeadzone(axes[2] || 0, axes[3] || 0);
+      if (rs[0] !== 0) gpCamYawDelta -= rs[0] * 2.5 * dt;
+      if (rs[1] !== 0) gpCamPitchDelta += rs[1] * 1.6 * dt;
+
+      // Select (8) = Partner Peek PiP
+      if (mask & (1 << 8)) gpPeekHeld = true;
+      // A (0) = Jump
+      if (rising & (1 << 0)) {
+        if (ch.anchored) { ch.anchored = false; SFX.anchorOff(); }
+        ch.jumpBuffer = 0.14;
+      }
+      // X (2) or RT (7) = Dash / Anchor
+      if (rising & ((1 << 2) | (1 << 7))) triggerRoleAction(ch);
+      // Y (3) or LB (4) = Tether Rescue / Pull
+      if (rising & ((1 << 3) | (1 << 4))) triggerTetherPull(ch);
+      // B (1) = Contextual Interact/Pet, else Wave Emote!
+      if (rising & (1 << 1)) {
+        if (!interactWithCritter(ch)) triggerEmote(ch);
+      }
+      // RB (5) = Smart 3D Ping
+      if (rising & (1 << 5)) triggerPing(ch, null);
+      // L3 (10) = Solo Swap
+      if ((rising & (1 << 10)) && !coop2P && s === 0) switchActiveChar();
+    }
   }
 
   // =========================================================================
@@ -4692,6 +6139,7 @@
 
   function stepCharacter(ch, inX, inZ, dashing, dt) {
     if (ch.invulnTimer > 0) ch.invulnTimer = Math.max(0, ch.invulnTimer - dt);
+    if (ch.hurtFlashTimer > 0) ch.hurtFlashTimer = Math.max(0, ch.hurtFlashTimer - dt);
     if (ch.dashCd > 0) ch.dashCd = Math.max(0, ch.dashCd - dt);
     if (ch.dashTimer > 0) ch.dashTimer = Math.max(0, ch.dashTimer - dt);
     if (ch.fanLockTimer > 0) ch.fanLockTimer = Math.max(0, ch.fanLockTimer - dt);
@@ -4724,25 +6172,38 @@
       ch.vx += moveX * 6.0 * dt;
       ch.vz += moveZ * 6.0 * dt;
       if (Math.random() < 0.75) {
-        spawnParticles(ch.x, ch.y + 0.65, ch.z, 1, chars.boy.anchored ? LINK_COLORS.gold : LINK_COLORS.pink, 1.4, 0.8);
+        pushParticle(
+          ch.x + (Math.random() - 0.5) * 0.28, ch.y + 0.65 + (Math.random() - 0.5) * 0.25, ch.z + (Math.random() - 0.5) * 0.28,
+          (Math.random() - 0.5) * 1.4, 0.35 + Math.random() * 0.55, (Math.random() - 0.5) * 1.4,
+          0.42, 0.26, chars.boy.anchored ? [1.0, 0.92, 0.62] : [1.0, 0.80, 0.89], 1.2, 0.35, "wisp"
+        );
       }
     } else if (ch.fanLockTimer > 0) {
       // Preserve Wind Fan vault arc with light mid-air steering
       ch.vx += moveX * 9.5 * dt;
       ch.vz += moveZ * 9.5 * dt;
       if (Math.random() < 0.55) {
-        spawnParticles(ch.x, ch.y + 0.4, ch.z, 1, [0.70, 0.96, 1.0], 1.3, 1.2);
+        pushParticle(
+          ch.x + (Math.random() - 0.5) * 0.32, ch.y + 0.4 + (Math.random() - 0.5) * 0.2, ch.z + (Math.random() - 0.5) * 0.32,
+          (Math.random() - 0.5) * 1.3, 0.6 + Math.random() * 0.9, (Math.random() - 0.5) * 1.3,
+          0.48, 0.26, [0.66, 0.98, 0.92], 0.8, 0.45, "wisp"
+        );
       }
     } else {
-      const speedMulBuff = ch.speedBuff > 0 ? 1.22 : 1.0;
+      const surgeSpdMul = synergy.surgeActive ? 1.18 : 1.0;
+      const speedMulBuff = Math.min(1.38, (ch.speedBuff > 0 ? 1.22 : 1.0) * surgeSpdMul);
       const maxSpeed = (isGirl ? (dashing ? 9.6 : 6.8) : (dashing ? 8.9 : 6.3)) * speedMulBuff;
       const airAccel = isGirl ? 22.0 : 17.5;
       const accel = ch.grounded ? platFriction : airAccel;
       const blend = Math.min(1, accel * dt);
       ch.vx += (moveX * maxSpeed - ch.vx) * blend;
       ch.vz += (moveZ * maxSpeed - ch.vz) * blend;
-      if (ch.speedBuff > 0 && ch.grounded && Math.hypot(ch.vx, ch.vz) > 2.5 && Math.random() < 0.25) {
-        spawnParticles(ch.x, ch.y + 0.25, ch.z, 1, [1.0, 0.72, 0.86], 1.2, 1.0);
+      if ((ch.speedBuff > 0 || synergy.surgeActive) && ch.grounded && Math.hypot(ch.vx, ch.vz) > 2.5 && Math.random() < 0.25) {
+        pushParticle(
+          ch.x + (Math.random() - 0.5) * 0.24, ch.y + 0.28, ch.z + (Math.random() - 0.5) * 0.24,
+          (Math.random() - 0.5) * 1.1, 0.45 + Math.random() * 0.65, (Math.random() - 0.5) * 1.1,
+          0.55, 0.22, synergy.surgeActive ? [1.0, 0.93, 0.66] : [1.0, 0.85, 0.92], 1.4, 0.55, "petal"
+        );
       }
     }
 
@@ -4775,7 +6236,8 @@
     if (ch.jumpBuffer > 0) ch.jumpBuffer = Math.max(0, ch.jumpBuffer - dt);
 
     if (gameStarted && !courseWon && !courseLost && ch.jumpBuffer > 0) {
-      const jumpMul = ch.jumpBuff > 0 ? 1.12 : 1.0;
+      const surgeJmpMul = synergy.surgeActive ? 1.12 : 1.0;
+      const jumpMul = Math.min(1.22, (ch.jumpBuff > 0 ? 1.12 : 1.0) * surgeJmpMul);
       if (ch.coyoteTimer > 0) {
         ch.vy = 10.8 * jumpMul; ch.grounded = false; ch.coyoteTimer = 0; ch.jumpsLeft = 1; ch.jumpBuffer = 0;
         ch.squashY = 1.22; ch.squashXZ = 0.86;
@@ -4785,7 +6247,8 @@
         ch.vy = 8.4 * jumpMul; ch.jumpsLeft = 0; ch.jumpBuffer = 0; ch.flipAngle = Math.PI * 2;
         ch.squashY = 1.20; ch.squashXZ = 0.86;
         SFX.doubleJump();
-        spawnParticles(ch.x, ch.y + 0.3, ch.z, 10, [1.0, 0.88, 0.40], 3.0, 1.8);
+        spawnParticles(ch.x, ch.y + 0.3, ch.z, 6, [0.84, 0.98, 0.94], 2.8, 1.7);
+        spawnParticles(ch.x, ch.y + 0.3, ch.z, 4, [1.0, 0.93, 0.66], 2.5, 2.0);
       }
     }
 
@@ -4889,8 +6352,11 @@
 
       // 0. Solid Natural Biome Canyon Walls & Organic Edge Barriers (blocks characters naturally inside the biome!)
       for (const nw of naturalWalls) {
+        if (nw.isVista) continue; // Distant skyline silhouettes never collide
         if (Math.abs(nw.z - ch.z) > nw.sz * 0.5 + 4 || Math.abs(nw.x - ch.x) > nw.sx * 0.5 + 4) continue;
-        resolveBox(nw.x, nw.y + nw.sy, nw.y, nw.z, nw.sx * 0.5, nw.sz * 0.5, false, null);
+        // Prevent players jumping onto out-of-bounds scenic foothills/corner bluffs while keeping visual silhouette low!
+        const colTopY = nw.y + nw.sy + (nw.isCanyon ? 18.0 : (nw.isCornerBluff ? 3.5 : 0.0));
+        resolveBox(nw.x, colTopY, nw.y, nw.z, nw.sx * 0.5, nw.sz * 0.5, false, null);
       }
 
       // 1. Solid Sky-High & Side-Winged Natural Biome Barriers on Closed Gates (IMPASSABLE!)
@@ -5028,17 +6494,18 @@
         if (hitC === "side" && !ch.anchored) {
           const dcx = cr.x - ch.x, dcz = cr.z - ch.z;
           const pushSpeed = ch.key === "boy" ? 5.4 : 3.8;
+          const dt60 = Math.min(2.0, dt * 60.0);
           if (Math.abs(dcx) > Math.abs(dcz)) {
             const dir = Math.sign(dcx) || 1;
             if (Math.sign(moveX) === dir || Math.abs(ch.vx) > 0.2) {
               cr.vx = dir * pushSpeed;
-              cr.x += dir * 0.04;
+              cr.x += dir * 0.04 * dt60;
             }
           } else {
             const dir = Math.sign(dcz) || 1;
             if (Math.sign(moveZ) === dir || Math.abs(ch.vz) > 0.2) {
               cr.vz = dir * pushSpeed;
-              cr.z += dir * 0.04;
+              cr.z += dir * 0.04 * dt60;
             }
           }
         }
@@ -5068,7 +6535,7 @@
         resolveBox(goalPos[0], goalPos[1] + 4.0, goalPos[1] + 3.35, goalPos[2], 2.9, 0.26, false, null);
       }
 
-      // Sweeping Biome Obstacles (Mushroom, Cactus Beetle, Ice Golem, Coral Crab — stunned by Charged Tether or Anchored Boy!)
+      // Sweeping Biome Obstacles (Mushroom, Cactus Beetle, Ice Golem, Coral Crab — stunned by Charged Tether or Anchored Ren!)
       const OBSTACLE_NAMES = {
         forest: "a grumpy Chestnut",
         desert: "a Jewel Beetle",
@@ -5085,9 +6552,10 @@
           if (ch.anchored) {
             bp.stunTimer = 3.8;
             SFX.stun();
+            recordSynergy("tether_bumper_stun");
             camShake = Math.max(camShake, 0.16);
             spawnParticles(bp.x, bp.y + 0.8, bp.z, 18, LINK_COLORS.blue, 4.2, 3.0);
-            showToast(`⚓ Anchor Shield deflected & stunned ${OBSTACLE_NAMES[bp.biome] || "the obstacle"}!`);
+            showToast(`⚓ Ren's Anchor Shield deflected & stunned ${OBSTACLE_NAMES[bp.biome] || "the obstacle"}!`);
             continue;
           }
           const dx = ch.x - bp.x, dz = ch.z - bp.z, d = Math.hypot(dx, dz) || 1;
@@ -5137,21 +6605,21 @@
         }
       }
 
-      // Paired Co-op Warp Portals (including the Sector 11 -> Sector 12 Grand Convergence Portals!)
+      // Paired Co-op Warp Portals (including bidirectional Sector 11 <-> Sector 12 Grand Convergence Portals!)
       if (gameStarted && !courseWon && !courseLost && ch.portalCd <= 0) {
         for (const pt of portals) {
           if (!pt.active) continue;
           const dA = Math.hypot(ch.x - pt.a[0], ch.z - pt.a[2]);
           const dB = Math.hypot(ch.x - pt.b[0], ch.z - pt.b[2]);
-          let dest = null, src = null;
+          let dest = null, src = null, goingBack = false;
           if (dA < 1.35 && Math.abs(ch.y - pt.a[1]) < 1.8) { src = pt.a; dest = pt.b; }
-          else if (!pt.oneWay && dB < 1.35 && Math.abs(ch.y - pt.b[1]) < 1.8) { src = pt.b; dest = pt.a; }
+          else if (!pt.oneWay && dB < 1.35 && Math.abs(ch.y - pt.b[1]) < 1.8) { src = pt.b; dest = pt.a; goingBack = true; }
           if (dest) {
             const crossRealm = Math.abs(dest[0] - ch.x) > 50.0;
             ch.x = dest[0]; ch.y = dest[1] + 0.35; ch.z = dest[2];
             ch.vx = 0; ch.vz = 0; ch.vy = 2.6;
             ch.grounded = false; ch.anchored = false; ch.jumpsLeft = 2;
-            ch.portalCd = 1.45;
+            ch.portalCd = 1.65;
             ch.squashY = 1.26; ch.squashXZ = 0.80;
             if (crossRealm) {
               ch.spawn = [dest[0], dest[1] + 0.1, dest[2]];
@@ -5164,7 +6632,8 @@
             const pCol = LINK_COLORS[pt.color] || LINK_COLORS.gold;
             spawnParticles(src[0], src[1] + 1.1, src[2], 18, pCol, 4.0, 3.2);
             spawnParticles(dest[0], dest[1] + 1.1, dest[2], 24, pCol, 4.6, 3.8);
-            if (pt.msg) showToast(`🌀 ${pt.msg}`);
+            const pMsg = goingBack ? (pt.backMsg || pt.msg) : pt.msg;
+            if (pMsg) showToast(`🌀 ${pMsg}`);
             break;
           }
         }
@@ -5198,12 +6667,12 @@
     if (ch.grounded && ch.onPlatform && !ch.onPlatform.crumble && !ch.onPlatform.fallen) {
       ch.lastSafePos = [ch.x, ch.y, ch.z];
     }
-    // If Anchored Boy's platform collapses underneath him, release Anchor cleanly
+    // If Anchored Ren's platform collapses underneath him, release Anchor cleanly
     if (ch.anchored && !ch.grounded) {
       ch.anchored = false;
     }
 
-    // Collectible Stars (X+Z culled for 60 FPS across 100+ stars)
+    // Collectible Stars (X+Z culled for 60 FPS across 250+ stars)
     if (gameStarted && !courseWon && !courseLost) {
       for (const s of stars) {
         if (s.collected || Math.abs(ch.z - s.z) > 3.5 || Math.abs(ch.x - s.x) > 3.5) continue;
@@ -5243,7 +6712,7 @@
       if (SFX[bt.trapSfx]) SFX[bt.trapSfx]();
       if (gameStarted && !courseWon && !courseLost) {
         if (ch.invulnTimer <= 0) {
-          damageTeam(ch, `${bt.trapIcon} ${ch.key === "girl" ? "Girl" : "Boy"} fell into the ${bt.trapName}!`, true);
+          damageTeam(ch, `${bt.trapIcon} ${CHAR_NAMES[ch.key]} fell into the ${bt.trapName}!`, true);
         }
         if (!courseLost) respawnChar(ch, false);
       } else {
@@ -5271,6 +6740,10 @@
 
   function updatePhysics(dt) {
     simTime += dt;
+    pollGamepads(dt);
+    updateSynergy(dt);
+    updatePingBeacons(dt);
+    updateStoryBeats(dt);
     if (camShake > 0) camShake = Math.max(0, camShake - dt * 1.9);
     if (earlySummitToastCd > 0) earlySummitToastCd = Math.max(0, earlySummitToastCd - dt);
     if (tautToastCd > 0) tautToastCd = Math.max(0, tautToastCd - dt);
@@ -5279,12 +6752,19 @@
     if (pipTimer > 0) pipTimer = Math.max(0, pipTimer - dt);
     if (emoteCd > 0) emoteCd = Math.max(0, emoteCd - dt);
     if (chars.boy.anchored) {
-      // Real-Time Kinetic Synergy: Boy's Heavy Anchor gives Girl continuous Tether Uplift (+jump height)!
+      // Real-Time Kinetic Synergy: Ren's Heavy Anchor gives Hana continuous Tether Uplift (+jump height)!
       chars.girl.jumpBuff = Math.max(chars.girl.jumpBuff, 0.35);
     }
 
-    // Cozy Co-op Mode (zero-stress stopwatch!) vs Arcade Mode (countdown timer)
+    // Cozy Co-op Mode (zero-stress stopwatch!) vs Arcade Mode (countdown timer) + Sector Splits & Story Beats
     if (gameStarted && !courseWon && !courseLost) {
+      runElapsed += dt;
+      const curSecInfo = getCurrentSectorInfo();
+      if (curSecInfo.sec > lastTrackedSector) {
+        recordSectorSplit(lastTrackedSector, runElapsed);
+        lastTrackedSector = curSecInfo.sec;
+        triggerStorySector(curSecInfo.sec);
+      }
       if (gameMode === "cozy") {
         cozyElapsed += dt;
       } else {
@@ -5325,17 +6805,20 @@
           } else {
             windState.phase = "calm";
             windState.timer = 6.2;
+            if (getCharBiome(chars.girl) === "desert" || getCharBiome(chars.boy) === "desert") {
+              triggerBanter("storm_survived");
+            }
           }
         }
         if (windState.phase === "gust" && Math.random() < 0.75) {
           const chD = getCharBiome(chars.girl) === "desert" ? chars.girl : chars.boy;
           const baseZ = chD.z + (Math.random() - 0.5) * 18;
           const baseY = chD.y + Math.random() * 4.5;
-          particles.push({
-            x: chD.x - windState.dir * 13.0, y: baseY, z: baseZ,
-            vx: windState.dir * 24.0, vy: 0.4, vz: (Math.random() - 0.5) * 2.0,
-            life: 0.65, maxLife: 0.65, scale: 0.55, col: [1.0, 0.80, 0.42],
-          });
+          pushParticle(
+            chD.x - windState.dir * 13.0, baseY, baseZ,
+            windState.dir * 24.0, 0.4, (Math.random() - 0.5) * 2.0,
+            0.65, 0.55, [1.0, 0.80, 0.42], 0.0, 0.4
+          );
         }
       }
 
@@ -5352,11 +6835,11 @@
         }
         if (updraftState.active && Math.random() < 0.65) {
           const ch = getCharBiome(chars.girl) === "ocean" ? chars.girl : chars.boy;
-          particles.push({
-            x: ch.x + (Math.random() - 0.5) * 7.0, y: ch.y - 1.0, z: ch.z + (Math.random() - 0.5) * 7.0,
-            vx: (Math.random() - 0.5) * 0.8, vy: 8.5, vz: (Math.random() - 0.5) * 0.8,
-            life: 0.75, maxLife: 0.75, scale: 0.48, col: [0.35, 0.94, 0.96],
-          });
+          pushParticle(
+            ch.x + (Math.random() - 0.5) * 7.0, ch.y - 1.0, ch.z + (Math.random() - 0.5) * 7.0,
+            (Math.random() - 0.5) * 0.8, 8.5, (Math.random() - 0.5) * 0.8,
+            0.75, 0.48, [0.35, 0.94, 0.96], 0.0, 0.5
+          );
         }
       }
     }
@@ -6352,6 +7835,9 @@
       }
     }
 
+    // Snapshot strictly local links BEFORE merging remoteLinkState (prevents Online 2P echoing!)
+    localLinkState = { ...nextLinks };
+
     // Merge remote peer's solved linkState in Online 2P (guarantees all 30 mechanics sync across realms!)
     for (const rk of Object.keys(remoteLinkState)) {
       if (remoteLinkState[rk]) nextLinks[rk] = true;
@@ -6364,6 +7850,7 @@
         starsCollected += 3;
         timeLeft += 15.0;
         SFX.crystalDone();
+        recordSynergy("bonus_shrine");
         triggerStringPulse(LINK_COLORS.gold);
         spawnParticles(bl.x, bl.y + 1.2, bl.z, 32, LINK_COLORS.gold, 5.0, 4.4);
         if (starsCollected >= starQuota && !quotaAnnounced) {
@@ -6395,15 +7882,11 @@
       if (fan.active) {
         fan.spin += dt * 13.5;
         if (Math.random() < 0.35) {
-          particles.push({
-            x: fan.x + (Math.random() - 0.5) * 1.4,
-            y: fan.y + 0.25,
-            z: fan.z + (Math.random() - 0.5) * 1.4,
-            vx: fan.vx * 0.22 + (Math.random() - 0.5) * 0.6,
-            vy: 6.8 + Math.random() * 2.5,
-            vz: fan.vz * 0.22 + (Math.random() - 0.5) * 0.6,
-            life: 0.45, maxLife: 0.45, scale: 0.36, col: [0.76, 0.96, 1.0],
-          });
+          pushParticle(
+            fan.x + (Math.random() - 0.5) * 1.4, fan.y + 0.25, fan.z + (Math.random() - 0.5) * 1.4,
+            fan.vx * 0.22 + (Math.random() - 0.5) * 0.6, 6.8 + Math.random() * 2.5, fan.vz * 0.22 + (Math.random() - 0.5) * 0.6,
+            0.45, 0.36, [0.76, 0.96, 1.0], 6.0, 0
+          );
         }
       }
     }
@@ -6412,13 +7895,11 @@
       if (pt.active && Math.random() < 0.22) {
         const end = Math.random() < 0.5 ? pt.a : pt.b;
         const a = Math.random() * Math.PI * 2;
-        particles.push({
-          x: end[0] + Math.cos(a) * 0.85,
-          y: end[1] + 1.25 + Math.sin(a) * 0.85,
-          z: end[2] + (Math.random() - 0.5) * 0.3,
-          vx: -Math.cos(a) * 0.8, vy: 0.6, vz: 0,
-          life: 0.42, maxLife: 0.42, scale: 0.30, col: LINK_COLORS[pt.color] || LINK_COLORS.gold,
-        });
+        pushParticle(
+          end[0] + Math.cos(a) * 0.85, end[1] + 1.25 + Math.sin(a) * 0.85, end[2] + (Math.random() - 0.5) * 0.3,
+          -Math.cos(a) * 0.8, 0.6, 0,
+          0.42, 0.30, LINK_COLORS[pt.color] || LINK_COLORS.gold, 2.5, 0
+        );
       }
     }
 
@@ -6605,24 +8086,31 @@
       }
     }
 
-    // Floating Biome Atmosphere Motes (Forest cherry blossom petals, Desert sun dust, Arctic snowflakes, Ocean bubbles!)
-    if (Math.random() < 0.48) {
-      const fch = chars[activeChar] || chars.girl;
+    // Floating Biome Atmosphere Motes (Forest sakura petals, Desert sand streaks, Arctic snow, Ocean bubbles!)
+    const split2P = coop2P && !isSameWorld();
+    if (Math.random() < (split2P ? 0.84 : 0.62)) {
+      const fch = split2P ? (Math.random() < 0.5 ? chars.girl : chars.boy) : (chars[activeChar] || chars.girl);
       const fb = getCharBiome(fch);
       const bt = BIOME_THEMES[fb] || BIOME_THEMES.forest;
       const isRise = fb === "ocean";
-      particles.push({
-        x: fch.x + (Math.random() - 0.5) * 20.0,
-        y: fch.y + (isRise ? -1.5 : 5.5 + Math.random() * 3.0),
-        z: fch.z + (Math.random() - 0.5) * 22.0,
-        vx: (fb === "desert" ? 2.4 : (Math.random() - 0.5) * 1.4),
-        vy: isRise ? (2.6 + Math.random() * 1.6) : (fb === "arctic" ? -0.4 : 0.8),
-        vz: (Math.random() - 0.5) * 1.2,
-        life: 1.0 + Math.random() * 0.6,
-        maxLife: 1.6,
-        scale: fb === "arctic" ? 0.24 : 0.28,
-        col: bt.atmoCol || [1, 1, 1],
-      });
+      const isDesert = fb === "desert";
+      const isArctic = fb === "arctic";
+      const windVx = isDesert ? (windState.phase === "gust" ? windState.dir * 6.8 : 2.6) : (Math.random() - 0.5) * 1.1;
+      const vy = isRise ? (1.6 + Math.random() * 1.4) : (isArctic ? -0.9 - Math.random() * 0.5 : (isDesert ? 0.35 : -0.35 + Math.random() * 0.5));
+      const grav = isRise ? -0.55 : (isArctic ? 0.45 : (isDesert ? 0.35 : 0.25));
+      const col = (fb === "forest" && Math.random() < 0.42) ? [1.0, 0.96, 0.78] : (bt.atmoCol || [1, 1, 1]);
+      pushParticle(
+        fch.x + (Math.random() - 0.5) * 22.0,
+        fch.y + (isRise ? -1.4 : 4.2 + Math.random() * 3.8),
+        fch.z + (Math.random() - 0.5) * 24.0,
+        windVx, vy, (Math.random() - 0.5) * 1.1,
+        1.8 + Math.random() * 1.2,
+        0.38 + Math.random() * 0.18,
+        col,
+        grav,
+        isDesert ? 0.45 : 1.15,
+        "petal"
+      );
     }
 
     // Ambient Natural Biome Trap Particles (swamp bubbles, quicksand puffs, frost mist, whirlpool foam!)
@@ -6632,73 +8120,84 @@
         if (Math.abs(hz.x - focus.x) < 28 && Math.abs(hz.z - focus.z) < 26) {
           const bt = BIOME_THEMES[hz.biome] || BIOME_THEMES.forest;
           const col = Math.random() < 0.55 ? bt.trapCol : bt.trapCol2;
-          particles.push({
-            x: focus.x + (Math.random() - 0.5) * 18.0,
-            y: hz.y + 0.15,
-            z: focus.z + (Math.random() - 0.5) * 20.0,
-            vx: (Math.random() - 0.5) * 0.8,
-            vy: 1.8 + Math.random() * 1.8,
-            vz: (Math.random() - 0.5) * 0.8,
-            life: 0.75 + Math.random() * 0.55,
-            maxLife: 1.3,
-            scale: 0.34 + Math.random() * 0.32,
-            col,
-          });
+          pushParticle(
+            focus.x + (Math.random() - 0.5) * 18.0, hz.y + 0.15, focus.z + (Math.random() - 0.5) * 20.0,
+            (Math.random() - 0.5) * 0.8, 1.8 + Math.random() * 1.8, (Math.random() - 0.5) * 0.8,
+            0.75 + Math.random() * 0.55, 0.34 + Math.random() * 0.32, col, 3.2, 0.4
+          );
           break;
         }
       }
     }
 
-    // Animate Bounce Pads & Particles
+    // Animate Bounce Pads & Capped Swap-and-Pop Particles (ZERO splice O(n) churn!)
     for (const b of bounces) if (b.anim > 0) b.anim = Math.max(0, b.anim - dt * 3.5);
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.life -= dt;
-      if (pt.life <= 0) { particles.splice(i, 1); continue; }
-      pt.vy -= 9.8 * dt;
-      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
+      if (pt.life <= 0) {
+        const last = particles.length - 1;
+        if (i !== last) particles[i] = particles[last];
+        particles.pop();
+        continue;
+      }
+      pt.vy -= (pt.grav !== undefined ? pt.grav : 9.8) * dt;
+      const swayX = pt.sway ? Math.sin(simTime * 2.8 + pt.phase) * pt.sway : 0;
+      pt.x += (pt.vx + swayX) * dt;
+      pt.y += pt.vy * dt;
+      pt.z += pt.vz * dt;
     }
     if (toastTimer > 0) {
       toastTimer -= dt;
-      if (toastTimer <= 0) document.getElementById("toast-banner").style.opacity = "0";
+      if (toastTimer <= 0 && DOM.toastBanner) DOM.toastBanner.style.opacity = "0";
     }
 
-    // Camera orbit keys (or slow ambient orbit on Title Screen)
+    // Camera orbit keys + Gamepad right-stick (or slow ambient orbit on Title Screen)
+    const modalOpen = isModalOpen();
     if (!gameStarted) {
       camYaw += dt * 0.22;
-    } else {
+    } else if (!modalOpen) {
       if (keys["KeyQ"]) camYaw += dt * 2.1;
       if (keys["KeyE"]) camYaw -= dt * 2.1;
+      if (gpCamYawDelta !== 0) camYaw += gpCamYawDelta;
+      if (gpCamPitchDelta !== 0) camPitch = Math.max(0.08, Math.min(1.10, camPitch + gpCamPitchDelta));
     }
 
-    // Gather inputs for Girl & Boy
+    // Gather inputs for Hana (Girl) & Ren (Boy) — Keyboard + Touch + Dual HTML5 Gamepads
     let gX = 0, gZ = 0, gDash = false;
     let bX = 0, bZ = 0, bDash = false;
-    if (gameStarted && !courseWon && !courseLost) {
+    if (gameStarted && !courseWon && !courseLost && !modalOpen) {
       if (coop2P) {
         if (keys["KeyA"]) gX -= 1; if (keys["KeyD"]) gX += 1;
         if (keys["KeyW"]) gZ -= 1; if (keys["KeyS"]) gZ += 1;
-        gDash = !!keys["ShiftLeft"];
+        gX += gpMoveP1X; gZ += gpMoveP1Z;
+        gDash = !!keys["ShiftLeft"] || gpRunP1;
         if (keys["ArrowLeft"]) bX -= 1; if (keys["ArrowRight"]) bX += 1;
         if (keys["ArrowUp"])   bZ -= 1; if (keys["ArrowDown"])  bZ += 1;
-        bDash = !!keys["ShiftRight"];
+        bX += gpMoveP2X; bZ += gpMoveP2Z;
+        bDash = !!keys["ShiftRight"] || gpRunP2;
       } else {
         let ax = 0, az = 0;
         if (keys["KeyA"] || keys["ArrowLeft"])  ax -= 1;
         if (keys["KeyD"] || keys["ArrowRight"]) ax += 1;
         if (keys["KeyW"] || keys["ArrowUp"])    az -= 1;
         if (keys["KeyS"] || keys["ArrowDown"])  az += 1;
-        ax += joyX; az += joyY;
-        const dsh = !!(keys["ShiftLeft"] || keys["ShiftRight"] || touchDash);
+        ax += joyX + gpMoveP1X;
+        az += joyY + gpMoveP1Z;
+        const dsh = !!(keys["ShiftLeft"] || keys["ShiftRight"] || touchDash || gpRunP1);
         if (activeChar === "girl") { gX = ax; gZ = az; gDash = dsh; }
         else { bX = ax; bZ = az; bDash = dsh; }
+        // Even in Solo Swap, a connected Pad 2 can move Ren directly!
+        if (gpMoveP2X !== 0 || gpMoveP2Z !== 0 || gpRunP2) {
+          bX += gpMoveP2X; bZ += gpMoveP2Z; bDash = bDash || gpRunP2;
+        }
       }
     }
 
     stepCharacter(chars.girl, gX, gZ, gDash, dt);
     stepCharacter(chars.boy,  bX, bZ, bDash, dt);
 
-    // Girl vs Boy solid separation (never clip into each other!)
+    // Hana vs Ren solid separation (never clip into each other!)
     const dx = chars.girl.x - chars.boy.x, dz = chars.girl.z - chars.boy.z;
     const minSep = PLAYER_R * 2.0;
     const d2 = dx*dx + dz*dz;
@@ -6734,30 +8233,36 @@
       spawnParticles(chars.girl.x, chars.girl.y + 1.2, chars.girl.z, 28, LINK_COLORS.pink, 4.5, 4.2);
       spawnParticles(chars.boy.x,  chars.boy.y  + 1.2, chars.boy.z,  28, LINK_COLORS.blue, 4.5, 4.2);
       spawnParticles(0, (chars.girl.y + chars.boy.y) * 0.5 + 1.5, (chars.girl.z + chars.boy.z) * 0.5, 32, LINK_COLORS.gold, 5.2, 4.6);
-      showToast(`✨ WORLDS REUNITED! You finally see each other in the ${BIOME_THEMES[currentBiome.endBiome].name} Temple!`);
+      showToast(`✨ WORLDS REUNITED! Hana & Ren finally meet in the ${BIOME_THEMES[currentBiome.endBiome].name} Temple!`);
+      triggerStorySector(12);
     }
 
     if (gameStarted && !courseWon && !courseLost) {
-      // Soft Elastic Stretch Limit: pulls leading partner gently back instead of instant death
+      // Soft Elastic Stretch Limit (framerate-independent dt*60 + never drags lagging partner forward off a cliff!)
       const stretchLim = sameW ? 27.5 : 38.0;
       if (tetherDist > stretchLim) {
         const excess = tetherDist - stretchLim;
+        const dt60 = Math.min(2.0, dt * 60.0);
         const pull = Math.min(18.0, excess * 14.0) * dt;
-        const lead = (!coop2P && !netRole) ? chars[activeChar] : (chars.girl.z < chars.boy.z ? chars.girl : chars.boy);
+        const leadingChar = chars.girl.z < chars.boy.z ? chars.girl : chars.boy;
+        const lead = sameW
+          ? ((!coop2P && !netRole) ? chars[activeChar] : leadingChar)
+          : leadingChar;
+        const canPullLead = sameW || coop2P || !!netRole || (lead === chars[activeChar]);
         const localKey = netRole ? (netRole === "host" ? "girl" : "boy") : null;
-        if (!lead.anchored && (!localKey || lead.key === localKey)) {
+        if (canPullLead && !lead.anchored && (!localKey || lead.key === localKey)) {
           const sign = lead.key === "girl" ? 1 : -1;
           if (sameW) {
             const nx = txVec / tetherDist, nz = tzVec / tetherDist;
             lead.vx += nx * sign * pull * 8.0;
             lead.vz += nz * sign * pull * 8.0;
-            lead.x  += nx * sign * Math.min(0.25, excess * 0.15);
-            lead.z  += nz * sign * Math.min(0.25, excess * 0.15);
+            lead.x  += nx * sign * Math.min(0.25, excess * 0.15) * dt60;
+            lead.z  += nz * sign * Math.min(0.25, excess * 0.15) * dt60;
           } else {
-            // Pull only along progression Z across unseen realms (never sideways off a cliff!)
+            // Pull ONLY the leading character gently back along Z (never dragging a trailing character forward!)
             const dzDir = Math.sign(chars.boy.z - chars.girl.z) || 0;
             lead.vz += dzDir * sign * pull * 7.5;
-            lead.z  += dzDir * sign * Math.min(0.22, excess * 0.14);
+            lead.z  += dzDir * sign * Math.min(0.22, excess * 0.14) * dt60;
           }
         }
         if (tautToastCd <= 0) {
@@ -6781,7 +8286,8 @@
           hitCr = pointSegDist3D(cr.x, cr.y, cr.z, ax, ay, az, bx, by, bz) < 1.85;
         }
         if (hitCr) {
-          cr.charge = Math.min(1.0, cr.charge + dt * (cr.echo ? 2.4 : (tetherCharged ? 1.85 : 1.05)));
+          const chargeMul = synergy.surgeActive ? 1.45 : 1.0;
+          cr.charge = Math.min(1.0, cr.charge + dt * (cr.echo ? 2.4 : (tetherCharged ? 1.85 : 1.05)) * chargeMul);
           if (Math.random() < 0.65) {
             spawnParticles(cr.x, cr.y, cr.z, 1, LINK_COLORS.gold, 2.2, 2.4);
           }
@@ -6789,10 +8295,12 @@
             cr.activated = true;
             crystalsActivated++;
             timeLeft += cr.bonusTime;
+            if (!cr.echo) starsCollected += 3; // Sector 12 Resonance Crystals also grant +3 Bonus ★!
             SFX.crystalDone();
+            recordSynergy("tether_crystal_slice");
             spawnParticles(cr.x, cr.y, cr.z, 26, LINK_COLORS.gold, 5.0, 4.4);
             spawnParticles(cr.x, cr.y, cr.z, 14, LINK_COLORS.blue, 4.2, 3.6);
-            showToast(`✦ ${cr.label}! +${cr.bonusTime}s Time & +300 Score!`);
+            showToast(`✦ ${cr.label}! +${cr.bonusTime}s Time & +350 Score!${!cr.echo ? " (+3 ★)" : ""}`);
           }
         } else if (cr.charge > 0) {
           cr.charge = Math.max(0, cr.charge - dt * 0.45);
@@ -6807,6 +8315,7 @@
           if (dBp < 1.45) {
             bp.stunTimer = 3.8;
             SFX.stun();
+            recordSynergy("tether_bumper_stun");
             spawnParticles(bp.x, bp.y + 0.7, bp.z, 18, [0.38, 0.92, 1.0], 4.2, 3.2);
             showToast("⚡ Bumper Stunned by Charged Red String (3.8s)!");
           }
@@ -6814,47 +8323,21 @@
       }
     }
 
-    // Check Dual Summit Goal Pads (Girl Pad = goalPos.x - 1.5, Boy Pad = goalPos.x + 1.5)
+    // Check Dual Summit Goal Pads (Hana Pad = goalPos.x - 1.5, Ren Pad = goalPos.x + 1.5)
     chars.girl.onGoalPad = Math.hypot(chars.girl.x - (goalPos[0] - 1.5), chars.girl.z - goalPos[2]) < 1.7 && Math.abs(chars.girl.y - goalPos[1]) < 1.8;
     chars.boy.onGoalPad  = Math.hypot(chars.boy.x  - (goalPos[0] + 1.5), chars.boy.z  - goalPos[2]) < 1.7 && Math.abs(chars.boy.y  - goalPos[1]) < 1.8;
 
     const quotaMet = gameMode === "cozy" || starsCollected >= starQuota;
     if (gameStarted && !courseWon && !courseLost && (chars.girl.onGoalPad || chars.boy.onGoalPad) && !quotaMet && earlySummitToastCd <= 0) {
       earlySummitToastCd = 2.6;
-      showToast(`Summit Locked! Collect ${starQuota - starsCollected} more ★ to unlock!`);
+      showToast(`Summit Locked! Collect ${starQuota - starsCollected} more ★ (or return through the Gold Portal) to unlock!`);
     }
 
     if (gameStarted && !courseWon && !courseLost && quotaMet && chars.girl.onGoalPad && chars.boy.onGoalPad) {
-      courseWon = true;
-      SFX.win();
-      spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 42, LINK_COLORS.gold, 5.5, 6.2);
-      spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.pink, 5.0, 5.5);
-      spawnParticles(goalPos[0], goalPos[1] + 2.6, goalPos[2], 32, LINK_COLORS.blue, 5.0, 5.5);
-
-      const starRatio = totalStars > 0 ? (starsCollected / totalStars) : 1;
-      const timeRatio = currentBiome.timeLimit > 0 ? (timeLeft / currentBiome.timeLimit) : 0;
-      const score = starsCollected * 120 + Math.round(timeLeft * 6) + hearts * 500 + crystalsActivated * 350 + animalsBefriended * 150;
-      const rank = (hearts >= 4 && starRatio >= 0.80 && timeRatio >= 0.35)
-        ? "S"
-        : (hearts >= 3 && starRatio >= 0.68 && timeRatio >= 0.20) ? "A"
-        : (starRatio >= 0.60) ? "B" : "C";
-      const rec = saveRecord(currentLevelIdx, score, rank);
-
-      document.getElementById("win-title").textContent = `${currentBiome.name} Cleared!`;
-      const rankEl = document.getElementById("win-rank");
-      rankEl.textContent = rank;
-      rankEl.className = `rank-badge rank-${rank}`;
-      document.getElementById("win-score").textContent = score.toLocaleString();
-      document.getElementById("win-best").textContent = rec.isNewBest
-        ? "New Best Record!"
-        : `Best: ${rec.bestScore.toLocaleString()} (Rank ${rec.bestRank})`;
-      document.getElementById("win-stars").textContent = `${starsCollected} / ${totalStars}`;
-      document.getElementById("win-time").textContent = formatTime(timeLeft);
-      document.getElementById("win-hearts").textContent = `${hearts} / ${MAX_HEARTS}`;
-      document.getElementById("win-overlay").classList.remove("hidden");
+      completeCourseVictory(false);
     }
 
-    // Camera follow (orbits Girl's starting terrace on Title Screen; tracks active character or reunited midpoint in gameplay)
+    // Camera follow (orbits Hana's starting terrace on Title Screen; tracks active character or reunited midpoint in gameplay)
     let tx, ty, tz;
     if (!gameStarted) {
       tx = chars.girl.x; ty = chars.girl.y + 2.0; tz = chars.girl.z - 4.0;
@@ -6871,7 +8354,7 @@
     camTargetY += (ty - camTargetY) * follow;
     camTargetZ += (tz - camTargetZ) * follow;
 
-    updateHud();
+    updateHud(dt);
   }
 
   // =========================================================================
@@ -6902,9 +8385,9 @@
 
     if (showOutline) {
       gl.cullFace(gl.FRONT);
-      gl.uniform1f(cLoc.uOutline, 0.0075);
+      gl.uniform1f(cLoc.uOutline, 0.0058);
       gl.uniform1i(cLoc.uShading, 2);
-      gl.uniform3fv(cLoc.uSolidColor, hurtFlash ? [1.0, 0.25, 0.35] : [0.07, 0.06, 0.055]);
+      gl.uniform3fv(cLoc.uSolidColor, hurtFlash ? _v3HurtOutline : _v3ChibiOutline);
       gl.drawElements(gl.TRIANGLES, mesh.iCount, gl.UNSIGNED_SHORT, 0);
       gl.cullFace(gl.BACK);
     }
@@ -6913,7 +8396,7 @@
     gl.polygonOffset(1.0, 1.0);
     if (hurtFlash) {
       gl.uniform1i(cLoc.uShading, 2);
-      gl.uniform3fv(cLoc.uSolidColor, [1.0, 0.56, 0.62]);
+      gl.uniform3fv(cLoc.uSolidColor, _v3HurtFlash);
     } else {
       gl.uniform1i(cLoc.uShading, shadingMode === "unlit" ? 4 : 0);
       gl.activeTexture(gl.TEXTURE0);
@@ -6924,8 +8407,9 @@
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 
-  function drawChibiProp(mesh, modelMat, tint = [1, 1, 1], outlineThick = 0.0085, flashCol = null) {
+  function drawChibiProp(mesh, modelMat, tint = _v3One, outlineThick = 0.0028, flashCol = null, isFoliage = 0.0) {
     gl.uniformMatrix4fv(pLoc.uModel, false, modelMat);
+    gl.uniform1f(pLoc.uIsFoliage, isFoliage);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bPos); gl.enableVertexAttribArray(pLoc.aPos); gl.vertexAttribPointer(pLoc.aPos, 3, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bNrm); gl.enableVertexAttribArray(pLoc.aNrm); gl.vertexAttribPointer(pLoc.aNrm, 3, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bCol); gl.enableVertexAttribArray(pLoc.aCol); gl.vertexAttribPointer(pLoc.aCol, 3, gl.FLOAT, false, 0, 0);
@@ -6935,7 +8419,7 @@
       gl.cullFace(gl.FRONT);
       gl.uniform1f(pLoc.uOutline, outlineThick);
       gl.uniform1i(pLoc.uShading, 2);
-      gl.uniform3fv(pLoc.uSolidColor, flashCol ? flashCol : [0.07, 0.06, 0.055]);
+      gl.uniform3fv(pLoc.uSolidColor, flashCol ? flashCol : _v3PropOutline);
       gl.drawElements(gl.TRIANGLES, mesh.iCount, gl.UNSIGNED_SHORT, 0);
       gl.cullFace(gl.BACK);
     }
@@ -7011,63 +8495,105 @@
     return u * u * (3 - 2 * u);
   }
 
-  // Per-character posed bone cache (computed once per frame so 2P split-screen never double-steps anims!)
+  // Per-character posed bone cache & per-viewport camera state (fixes B-06 split-screen/PiP pitch jitter!)
   const charPoseCache = { girl: null, boy: null };
+  const camStates = {
+    main: { pitchLift: 0 },
+    girl: { pitchLift: 0 },
+    boy:  { pitchLift: 0 },
+    pip:  { pitchLift: 0 },
+  };
+  const _v3Cam = new Float32Array(3);
+  const _v3Eye = new Float32Array(3);
+  const _v3Look = new Float32Array(3);
+  const _v3Up = new Float32Array([0, 1, 0]);
+  const _v3One = new Float32Array([1, 1, 1]);
+  const _v3ChibiOutline = new Float32Array([0.19, 0.13, 0.15]);
+  const _v3HurtOutline = new Float32Array([1.0, 0.25, 0.35]);
+  const _v3HurtFlash = new Float32Array([1.0, 0.56, 0.62]);
+  const _v3PropOutline = new Float32Array([0.24, 0.16, 0.18]);
+  const _v3TrapShadow = new Float32Array([1.0, 0.28, 0.24]);
+  const _v3TrapRing = new Float32Array([1.0, 0.36, 0.22]);
+  const BIOME_ID_MAP = { forest: 0.0, desert: 1.0, arctic: 2.0, ocean: 3.0 };
 
-  function renderViewport(vx, vy, vw, vh, targetX, targetY, targetZ, sky, hideCharKey, viewWorldX, isUnified2P, dt) {
+  function rayHitsAabb(ox, oy, oz, dx, dy, dz, minX, maxX, minY, maxY, minZ, maxZ, maxT) {
+    let tmin = 0.0, tmax = maxT;
+    if (Math.abs(dx) < 1e-6) { if (ox < minX || ox > maxX) return -1; }
+    else {
+      let t1 = (minX - ox) / dx, t2 = (maxX - ox) / dx;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tmin) tmin = t1;
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return -1;
+    }
+    if (Math.abs(dy) < 1e-6) { if (oy < minY || oy > maxY) return -1; }
+    else {
+      let t1 = (minY - oy) / dy, t2 = (maxY - oy) / dy;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tmin) tmin = t1;
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return -1;
+    }
+    if (Math.abs(dz) < 1e-6) { if (oz < minZ || oz > maxZ) return -1; }
+    else {
+      let t1 = (minZ - oz) / dz, t2 = (maxZ - oz) / dz;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tmin) tmin = t1;
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return -1;
+    }
+    return tmin;
+  }
+
+  function renderViewport(vx, vy, vw, vh, targetX, targetY, targetZ, sky, hideCharKey, viewWorldX, isUnified2P, dt, camState = camStates.main, viewBiome = "forest") {
     gl.viewport(vx, vy, vw, vh);
     gl.scissor(vx, vy, vw, vh);
     gl.clear(gl.DEPTH_BUFFER_BIT);
+    const atmoExt = BIOME_ATMO_EXT[viewBiome] || BIOME_ATMO_EXT.forest;
 
-    // --- PASS 1: PER-REALM SKY DOME ---
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.useProgram(skyProg);
-    gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
-    const skyPosLoc = gl.getAttribLocation(skyProg, "aPos");
-    gl.enableVertexAttribArray(skyPosLoc);
-    gl.vertexAttribPointer(skyPosLoc, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform1f(gl.getUniformLocation(skyProg, "uPitch"), camPitch);
-    gl.uniform1f(gl.getUniformLocation(skyProg, "uYaw"), camYaw);
-    gl.uniform3fv(gl.getUniformLocation(skyProg, "uSkyBot"), sky.bot);
-    gl.uniform3fv(gl.getUniformLocation(skyProg, "uSkyMid"), sky.mid);
-    gl.uniform3fv(gl.getUniformLocation(skyProg, "uSkyTop"), sky.top);
-    gl.uniform3fv(gl.getUniformLocation(skyProg, "uSunCol"), sky.sun);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    // Smart Camera Spring-Arm (lifts smoothly over nearby steps/walls instead of slamming into the character's head!)
+    // Smart Camera Spring-Arm (per-viewport pitchLift + checks both platforms & canyon naturalWalls!)
     const dyn2PDist = Math.max(13.5, Math.min(26.0, 9.5 + tetherDist * 0.72));
     const baseDist = !gameStarted ? 15.0 : (isUnified2P ? Math.max(camDist, dyn2PDist) : camDist);
     let effDist = baseDist;
     let clipRatio = 0.0;
-    const rawPitch = camPitch + camPitchLift;
+    const rawPitch = camPitch + camState.pitchLift;
     const dirX0 = Math.sin(camYaw) * Math.cos(rawPitch);
     const dirY0 = Math.sin(rawPitch);
     const dirZ0 = Math.cos(camYaw) * Math.cos(rawPitch);
     for (const p of platforms) {
       if (p.fallen || Math.abs(p.z - targetZ) > 32 || Math.abs(p.x - viewWorldX) > 75 || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
       const pad = 0.35;
-      const minX = p.x - p.sx*0.5 - pad, maxX = p.x + p.sx*0.5 + pad;
-      const minY = p.y - p.sy - pad,     maxY = p.y + pad*0.5;
-      const minZ = p.z - p.sz*0.5 - pad, maxZ = p.z + p.sz*0.5 + pad;
-      let tmin = 0.0, tmax = effDist, hit = true;
-      for (const [o, d, b0, b1] of [[targetX, dirX0, minX, maxX], [targetY, dirY0, minY, maxY], [targetZ, dirZ0, minZ, maxZ]]) {
-        if (Math.abs(d) < 1e-6) { if (o < b0 || o > b1) { hit = false; break; } }
-        else {
-          let t1 = (b0 - o) / d, t2 = (b1 - o) / d;
-          if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
-          tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
-          if (tmin > tmax) { hit = false; break; }
-        }
+      const tmin = rayHitsAabb(
+        targetX, targetY, targetZ, dirX0, dirY0, dirZ0,
+        p.x - p.sx * 0.5 - pad, p.x + p.sx * 0.5 + pad,
+        p.y - p.sy - pad, p.y + pad * 0.5,
+        p.z - p.sz * 0.5 - pad, p.z + p.sz * 0.5 + pad,
+        effDist
+      );
+      if (tmin > 0.45 && tmin < effDist) {
+        effDist = Math.max(4.4, tmin - 0.15);
+        clipRatio = Math.max(clipRatio, 1.0 - (effDist / baseDist));
       }
-      if (hit && tmin > 0.45 && tmin < effDist) {
+    }
+    for (const nw of naturalWalls) {
+      if (nw.isVista) continue; // Never pull camera in for distant vista peaks
+      if (Math.abs(nw.z - targetZ) > 28 || Math.abs(nw.x - viewWorldX) > 55) continue;
+      const pad = 0.28;
+      const tmin = rayHitsAabb(
+        targetX, targetY, targetZ, dirX0, dirY0, dirZ0,
+        nw.x - nw.sx * 0.5 - pad, nw.x + nw.sx * 0.5 + pad,
+        nw.y - pad, nw.y + nw.sy + pad,
+        nw.z - nw.sz * 0.5 - pad, nw.z + nw.sz * 0.5 + pad,
+        effDist
+      );
+      if (tmin > 0.45 && tmin < effDist) {
         effDist = Math.max(4.4, tmin - 0.15);
         clipRatio = Math.max(clipRatio, 1.0 - (effDist / baseDist));
       }
     }
     const wantLift = clipRatio > 0.05 ? Math.min(0.36, clipRatio * 0.55) : 0.0;
-    camPitchLift += (wantLift - camPitchLift) * Math.min(1, dt * 8.0);
-    const effPitch = Math.min(1.18, camPitch + camPitchLift);
+    camState.pitchLift += (wantLift - camState.pitchLift) * Math.min(1, dt * 8.0);
+    const effPitch = Math.min(1.18, camPitch + camState.pitchLift);
     const dirX = Math.sin(camYaw) * Math.cos(effPitch);
     const dirY = Math.sin(effPitch);
     const dirZ = Math.cos(camYaw) * Math.cos(effPitch);
@@ -7079,19 +8605,26 @@
     const camX = lookX + effDist * dirX;
     const camY = lookY + effDist * dirY;
     const camZ = lookZ + effDist * dirZ;
+    _v3Cam[0] = camX; _v3Cam[1] = camY; _v3Cam[2] = camZ;
+    _v3Eye[0] = camX; _v3Eye[1] = camY; _v3Eye[2] = camZ;
+    _v3Look[0] = lookX; _v3Look[1] = lookY; _v3Look[2] = lookZ;
     const effFov = (45 + fovKick) * Math.PI / 180;
-    const proj = mat4Perspective(effFov, vw / Math.max(1, vh), 0.1, 260.0);
-    const view = mat4LookAt([camX, camY, camZ], [lookX, lookY, lookZ], [0, 1, 0]);
+    const proj = mat4Perspective(effFov, vw / Math.max(1, vh), 0.1, 260.0, _mProj);
+    const view = mat4LookAt(_v3Eye, _v3Look, _v3Up, _mView);
 
     // --- PASS 2: 3D BIOME WORLD & PREFABS (STRICT REALM + VIEW-FRUSTUM CULLING!) ---
     const CULL_Z = 108.0;
     const CULL_X = 96.0; // Realms are 280m apart — guarantees ZERO cross-realm visibility even on wide S-curves!
     const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+    const aspectPad = (vw / Math.max(1, vh)) * Math.tan(effFov * 0.5) * 1.38;
     const inRealm = (x, z, r = 16.0) => {
       if (Math.abs(x - viewWorldX) > CULL_X || Math.abs(z - targetZ) > CULL_Z) return false;
-      // View-frustum behind-camera cull (cuts triangle count ~55% with zero popping!)
+      // Full horizontal + behind-camera view-frustum cull (cuts off-screen triangles >50% with zero popping!)
       const relX = x - camX, relZ = z - camZ;
-      return (relX * fwdX + relZ * fwdZ) > -r;
+      const fwd = relX * fwdX + relZ * fwdZ;
+      if (fwd < -r) return false;
+      const side = Math.abs(relX * (-fwdZ) + relZ * fwdX);
+      return side <= Math.max(0.0, fwd) * aspectPad + r;
     };
 
     gl.enable(gl.DEPTH_TEST);
@@ -7100,8 +8633,16 @@
     gl.useProgram(worldProg);
     gl.uniformMatrix4fv(wLoc.uProj, false, proj);
     gl.uniformMatrix4fv(wLoc.uView, false, view);
-    gl.uniform3fv(wLoc.uCamPos, [camX, camY, camZ]);
+    gl.uniform3fv(wLoc.uCamPos, _v3Cam);
     gl.uniform3fv(wLoc.uFogCol, sky.fog);
+    gl.uniform3fv(wLoc.uFogHorizonCol, atmoExt.fogHorizonCol);
+    gl.uniform4fv(wLoc.uFogParams, atmoExt.fogParams);
+    gl.uniform3fv(wLoc.uHemiSky, atmoExt.hemiSky);
+    gl.uniform3fv(wLoc.uHemiGnd, atmoExt.hemiGnd);
+    gl.uniform3fv(wLoc.uSunDir, atmoExt.sunDir);
+    gl.uniform3fv(wLoc.uSunCol, sky.sun);
+    gl.uniform1f(wLoc.uTime, simTime);
+    gl.uniform1f(wLoc.uBiomeId, BIOME_ID_MAP[viewBiome] || 0.0);
 
     // Grounded Natural Biome Trap Floors (Thorn Swamp / Quicksand Pit / Glacial Crevasse / Urchin Whirlpool!)
     for (const hz of hazardZones) {
@@ -7112,36 +8653,36 @@
         ? Math.sin(simTime * 2.0 + hz.z * 0.12) * 0.14
         : 0.0;
       const swirlX = hz.biome === "desert" ? Math.sin(simTime * 1.3 + hz.z * 0.09) * 0.28 : 0.0;
-      drawWorldMesh(m, mat4TRS(hz.x + swirlX, hz.y + waveY, hz.z, 0, 0, 0, hz.sx, 1.0, hz.sz));
+      drawWorldMesh(m, mat4TRS(hz.x + swirlX, hz.y + waveY, hz.z, 0, 0, 0, hz.sx, 1.0, hz.sz, _mTRS));
     }
     // Grounded Biome Cliff Pillars (anchors every terrain plateau down into the canyon floor — ZERO floating boxes!)
     for (const cp of cliffPillars) {
       if (!inRealm(cp.x, cp.z)) continue;
       const bt = BIOME_THEMES[cp.biome] || BIOME_THEMES.forest;
       const m = PREFABS[bt.cliff] || PREFABS.cliff_forest;
-      drawWorldMesh(m, mat4TRS(cp.x, cp.y, cp.z, 0, 0, 0, cp.sx, cp.sy, cp.sz));
+      drawWorldMesh(m, mat4TRS(cp.x, cp.y, cp.z, 0, 0, 0, cp.sx, cp.sy, cp.sz, _mTRS));
     }
     // Architectural Columns supporting overlapping 2nd-story rooftops!
     for (const rp of rooftopPillars) {
       if (!inRealm(rp.x, rp.z)) continue;
       const bt = BIOME_THEMES[rp.biome] || BIOME_THEMES.forest;
-      drawWorldMesh(PREFABS.rooftop_pillar, mat4TRS(rp.x, rp.y, rp.z, 0, 0, 0, 0.72, rp.sy, 0.72), bt.pillarTint || [1, 1, 1]);
+      drawWorldMesh(PREFABS.rooftop_pillar, mat4TRS(rp.x, rp.y, rp.z, 0, 0, 0, 0.72, rp.sy, 0.72, _mTRS), bt.pillarTint || _v3One);
     }
-    // Natural Biome Canyon Walls & Organic Ledge Barriers (mossy brambles, red-rock bluffs, ice ridges, coral reefs!)
+    // Natural Biome Terraced Foothills, Organic Ledge Barriers & Distant Horizon Vista Silhouettes!
     for (const nw of naturalWalls) {
-      if (!inRealm(nw.x, nw.z)) continue;
+      if (!inRealm(nw.x, nw.z, nw.isVista ? 28.0 : 16.0)) continue;
       const bt = BIOME_THEMES[nw.biome] || BIOME_THEMES.forest;
       const m = PREFABS[bt.ridge] || PREFABS.ridge_forest;
-      drawWorldMesh(m, mat4TRS(nw.x, nw.y, nw.z, 0, 0, 0, nw.sx, nw.sy, nw.sz));
+      drawWorldMesh(m, mat4TRS(nw.x, nw.y, nw.z, 0, 0, 0, nw.sx, nw.sy, nw.sz, _mTRS));
     }
 
     for (const p of platforms) {
       if (p.fallen || !inRealm(p.x, p.z) || (p.prefab === "drawbridge" && p.ext < 0.04)) continue;
       const m = PREFABS[p.prefab] || PREFABS.grass_island;
       const sz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
-      let tint = p.color ? LINK_COLORS[p.color] : [1, 1, 1];
-      if (p.crumble) tint = p.crumbleTimer > 0 ? [1.0, 0.36, 0.28] : [0.96, 0.88, 0.72];
-      drawWorldMesh(m, mat4TRS(p.x + (p.shakeX || 0), p.y, p.z, 0, 0, 0, p.sx, p.sy, sz), tint);
+      let tint = p.color ? LINK_COLORS[p.color] : _v3One;
+      if (p.crumble) tint = p.crumbleTimer > 0 ? [1.0, 0.36, 0.28] : [0.98, 0.90, 0.76];
+      drawWorldMesh(m, mat4TRS(p.x + (p.shakeX || 0), p.y, p.z, 0, 0, 0, p.sx, p.sy, sz, _mTRS), tint);
     }
     for (const lv of levers) {
       if (!inRealm(lv.x, lv.z)) continue;
@@ -7537,80 +9078,53 @@
       const hCol = cr.befriended ? [1.0, 0.36, 0.58] : [1.0, 0.84, 0.28];
       drawWorldMesh(PREFABS.critter_heart, mat4TRS(cr.x, cr.baseY + cr.hopY + 1.38 + hBob, cr.z, simTime * 2.2, 0, 0, hSc, hSc, hSc), hCol, 1.0, 0.85);
     }
-    for (const pt of particles) {
-      if (!inRealm(pt.x, pt.z)) continue;
-      const sc = pt.scale * Math.max(0.05, pt.life / pt.maxLife);
-      drawWorldMesh(PREFABS.particle, mat4TRS(pt.x, pt.y, pt.z, 0, 0, 0, sc, sc, sc), pt.col, 1.0, 1.0);
-    }
-
-    // Drop Shadows + Active Selection Ring (strictly skips hidden partner!)
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.depthMask(false);
-    for (const ch of [chars.girl, chars.boy]) {
-      if (ch.key === hideCharKey) continue;
-      if (ch.shadowY > -500) {
-        const h = Math.max(0, ch.y - ch.shadowY);
-        const rad = Math.max(0.24, 0.58 - h * 0.032);
-        const alpha = Math.max(0.14, 0.38 - h * 0.022);
-        const sCol = ch.overTrap ? [1.0, 0.28, 0.24] : [1, 1, 1];
-        drawWorldMesh(PREFABS.shadow, mat4TRS(ch.x, ch.shadowY + 0.015, ch.z, 0, 0, 0, rad, 1, rad), sCol, ch.overTrap ? 0.52 : alpha, 1.0);
-        if (ch.overTrap) {
-          const wPulse = 0.72 + Math.sin(simTime * 12.0) * 0.14;
-          drawWorldMesh(PREFABS.ring, mat4TRS(ch.x, ch.shadowY + 0.04, ch.z, simTime * 3.0, 0, 0, wPulse, 1, wPulse), [1.0, 0.36, 0.22], 0.85, 1.0);
-        }
-      }
-      if (gameStarted && !coop2P && ch.key === activeChar) {
-        const pulse = 1.0 + Math.sin(simTime * 5.0) * 0.08;
-        drawWorldMesh(PREFABS.ring, mat4TRS(ch.x, ch.y + 0.04, ch.z, 0, 0, 0, pulse, 1, pulse), ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 0.85, 1.0);
-      }
-    }
-    for (const cr of critters) {
-      if (!inRealm(cr.x, cr.z) || !WORLD_MESHES[cr.meshKey]) continue;
-      const rad = Math.max(0.28, (0.50 - cr.hopY * 0.20) * cr.s);
-      drawWorldMesh(PREFABS.shadow, mat4TRS(cr.x, cr.baseY + 0.014, cr.z, 0, 0, 0, rad, 1, rad), [1, 1, 1], 0.30, 1.0);
-    }
-    for (const bp of bumpers) {
-      if (!inRealm(bp.x, bp.z) || !WORLD_MESHES[bp.meshKey]) continue;
-      drawWorldMesh(PREFABS.shadow, mat4TRS(bp.x, bp.y + 0.014, bp.z, 0, 0, 0, 0.68, 1, 0.68), [1, 1, 1], 0.34, 1.0);
-    }
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
-
-    // --- PASS 2.5: SCULPTED CHIBI 3D ENVIRONMENTS, CUTE ANIMALS & BIOME OBSTACLES ---
+    // --- PASS 2.5: SCULPTED CHIBI 3D ENVIRONMENTS, CUTE ANIMALS & BIOME OBSTACLES (OPAQUE) ---
     gl.useProgram(propProg);
     gl.uniformMatrix4fv(pLoc.uProj, false, proj);
     gl.uniformMatrix4fv(pLoc.uView, false, view);
-    gl.uniform3fv(pLoc.uCamPos, [camX, camY, camZ]);
+    gl.uniform3fv(pLoc.uCamPos, _v3Cam);
     gl.uniform3fv(pLoc.uFogCol, sky.fog);
+    gl.uniform3fv(pLoc.uFogHorizonCol, atmoExt.fogHorizonCol);
+    gl.uniform4fv(pLoc.uFogParams, atmoExt.fogParams);
+    gl.uniform3fv(pLoc.uHemiSky, atmoExt.hemiSky);
+    gl.uniform3fv(pLoc.uHemiGnd, atmoExt.hemiGnd);
+    gl.uniform3fv(pLoc.uSunDir, atmoExt.sunDir);
+    gl.uniform3fv(pLoc.uSunCol, sky.sun);
 
     for (const pr of props) {
-      if (!inRealm(pr.x, pr.z)) continue;
+      if (!inRealm(pr.x, pr.z, 6.5)) continue;
+      const dProp = Math.hypot(pr.x - camX, pr.z - camZ);
+      if (dProp > 76.0) continue;
       const m = pr.meshKey && WORLD_MESHES[pr.meshKey];
       if (!m) continue;
       const sc = m.worldH * pr.s;
       const sway = (pr.meshKey === "forest_tree" || pr.meshKey === "arctic_pine" || pr.meshKey === "ocean_coral")
         ? Math.sin(simTime * 1.45 + pr.x * 0.7 + pr.z * 0.3) * 0.025
         : 0.0;
-      drawChibiProp(m, mat4TRS(pr.x, pr.y - 0.03, pr.z, pr.yaw || 0, 0, sway, sc, sc, sc), [1, 1, 1], 0.0052, null);
+      // Delicate distance-faded hairline outlines (zero black soot on sakura crowns!)
+      const isFoliage = (pr.meshKey === "forest_tree" || pr.meshKey === "arctic_pine" || pr.meshKey === "ocean_coral") ? 1.0 : 0.0;
+      const oThick = (isFoliage > 0.5 ? (dProp >= 18.0 ? 0.0 : 0.0024) : (dProp >= 22.0 ? 0.0 : 0.0036));
+      drawChibiProp(m, mat4TRS(pr.x, pr.y - 0.03, pr.z, pr.yaw || 0, 0, sway, sc, sc, sc, _mTRS), _v3One, oThick, null, isFoliage);
     }
     for (const cr of critters) {
-      if (!inRealm(cr.x, cr.z)) continue;
+      if (!inRealm(cr.x, cr.z, 4.0)) continue;
       const m = cr.meshKey && WORLD_MESHES[cr.meshKey];
       if (!m) continue;
       const sc = m.worldH * cr.s;
       const wiggle = cr.happyTimer > 0 ? Math.sin(cr.happyTimer * 28.0) * 0.16 : Math.sin(simTime * 2.2 + cr.phase) * 0.03;
       const spinAdd = cr.spinTimer > 0 ? (1.0 - cr.spinTimer / 0.92) * Math.PI * 2.0 : 0.0;
+      const dCr = Math.hypot(cr.x - camX, cr.z - camZ);
       drawChibiProp(
         m,
-        mat4TRS(cr.x, cr.baseY + cr.hopY - 0.01, cr.z, cr.yaw + spinAdd, 0, wiggle, sc * cr.squashXZ, sc * cr.squashY, sc * cr.squashXZ),
-        [1, 1, 1],
-        0.0092,
-        null
+        mat4TRS(cr.x, cr.baseY + cr.hopY - 0.01, cr.z, cr.yaw + spinAdd, 0, wiggle, sc * cr.squashXZ, sc * cr.squashY, sc * cr.squashXZ, _mTRS),
+        _v3One,
+        dCr >= 24.0 ? 0.0 : 0.0044,
+        null,
+        0.0
       );
     }
     for (const bp of bumpers) {
-      if (!inRealm(bp.x, bp.z)) continue;
+      if (!inRealm(bp.x, bp.z, 4.0)) continue;
       const m = bp.meshKey && WORLD_MESHES[bp.meshKey];
       if (!m) continue;
       const stunned = bp.stunTimer > 0;
@@ -7620,37 +9134,149 @@
       const hop = stunned ? 0.0 : Math.abs(Math.sin(t * 4.5 + (bp.phase || 0))) * 0.12;
       const sc = m.worldH;
       const stunFlash = stunned && (Math.floor(simTime * 14) % 2 === 0) ? [0.40, 0.94, 1.0] : null;
-      const tint = stunned ? [0.64, 0.94, 1.0] : [1.0, 1.0, 1.0];
+      const tint = stunned ? [0.64, 0.94, 1.0] : _v3One;
+      const dBp = Math.hypot(bp.x - camX, bp.z - camZ);
       drawChibiProp(
         m,
-        mat4TRS(bp.x + jx, bp.y + hop - 0.02, bp.z, bp.facingYaw || 0, 0, waddle, sc, sc, sc),
+        mat4TRS(bp.x + jx, bp.y + hop - 0.02, bp.z, bp.facingYaw || 0, 0, waddle, sc, sc, sc, _mTRS),
         tint,
-        0.0095,
-        stunFlash
+        dBp >= 24.0 ? 0.0 : 0.0050,
+        stunFlash,
+        0.0
       );
     }
 
-    // --- PASS 3: RIGGED CHIBI CHARACTERS (NEVER DRAWS THE UNSEEN PARTNER!) ---
+    // --- PASS 3: RIGGED CHIBI CHARACTERS (OPAQUE GENSHIN CEL-SHADED, NEVER DRAWS UNSEEN PARTNER!) ---
     gl.useProgram(chibiProg);
     gl.uniformMatrix4fv(cLoc.uProj, false, proj);
     gl.uniformMatrix4fv(cLoc.uView, false, view);
-    gl.uniform3fv(cLoc.uCamPos, [camX, camY, camZ]);
+    gl.uniform3fv(cLoc.uCamPos, _v3Cam);
     gl.uniform1i(cLoc.uTexLinear, isWebGL2 ? 1 : 0);
+    gl.uniform3fv(cLoc.uSunDir, atmoExt.sunDir);
+    gl.uniform3fv(cLoc.uSunCol, sky.sun);
+    gl.uniform3fv(cLoc.uHemiSky, atmoExt.hemiSky);
+    gl.uniform3fv(cLoc.uHemiGnd, atmoExt.hemiGnd);
+    gl.uniform3fv(cLoc.uFogCol, sky.fog);
+    gl.uniform3fv(cLoc.uFogHorizonCol, atmoExt.fogHorizonCol);
+    gl.uniform4fv(cLoc.uFogParams, atmoExt.fogParams);
 
     for (const ch of [chars.girl, chars.boy]) {
       if (ch.key === hideCharKey) continue;
       const pose = charPoseCache[ch.key];
       if (!pose) continue;
-      const hurtFlash = ch.invulnTimer > 0 && (Math.floor(ch.invulnTimer * 16) % 2 === 0);
+      // Dedicated hurtFlashTimer (ONLY triggered on real damage — never hot-pink on spawn!)
+      const hurtFlash = ch.hurtFlashTimer > 0 && (Math.floor(ch.hurtFlashTimer * 16) % 2 === 0);
       drawChibi(pose.mesh, pose.model, pose.bones, hurtFlash);
     }
+    // Prevent attrib state leakage on strict WebGL drivers before switching shaders
+    if (cLoc.aUv >= 0) gl.disableVertexAttribArray(cLoc.aUv);
+    if (cLoc.aOw >= 0) gl.disableVertexAttribArray(cLoc.aOw);
+    if (cLoc.aBIdx >= 0) gl.disableVertexAttribArray(cLoc.aBIdx);
+    if (cLoc.aBWgt >= 0) gl.disableVertexAttribArray(cLoc.aBWgt);
 
-    // --- PASS 4: TRANSLUCENT PARTNER-LOCK FORCEFIELDS & MAGICAL RED STRING OF FATE ---
+    // --- PASS 3.5: FULL EARLY-Z SKY DOME (LEQUAL at z=1.0 skips ALL terrain, tree, ruin & hero pixels!) ---
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    gl.useProgram(skyProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
+    gl.enableVertexAttribArray(skyLoc.aPos);
+    gl.vertexAttribPointer(skyLoc.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(skyLoc.uPitch, camPitch);
+    gl.uniform1f(skyLoc.uYaw, camYaw);
+    gl.uniform1f(skyLoc.uTime, simTime);
+    gl.uniform1f(skyLoc.uAurora, viewBiome === "arctic" ? 1.0 : 0.0);
+    gl.uniform3fv(skyLoc.uSkyBot, sky.bot);
+    gl.uniform3fv(skyLoc.uSkyMid, sky.mid);
+    gl.uniform3fv(skyLoc.uSkyTop, sky.top);
+    gl.uniform3fv(skyLoc.uSunCol, sky.sun);
+    gl.uniform3fv(skyLoc.uHorizonGlow, atmoExt.horizonGlow);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.depthFunc(gl.LESS);
+    gl.depthMask(true);
+    gl.enable(gl.CULL_FACE);
+
+    // --- PASS 4: TRANSLUCENT SHADOWS, LUMINOUS PARTICLES, FORCEFIELDS, 3D PING BEACONS & MAGICAL RED STRING ---
     gl.useProgram(worldProg);
     gl.uniformMatrix4fv(wLoc.uProj, false, proj);
     gl.uniformMatrix4fv(wLoc.uView, false, view);
-    gl.uniform3fv(wLoc.uCamPos, [camX, camY, camZ]);
+    gl.uniform3fv(wLoc.uCamPos, _v3Cam);
     gl.uniform3fv(wLoc.uFogCol, sky.fog);
+    gl.uniform3fv(wLoc.uFogHorizonCol, atmoExt.fogHorizonCol);
+    gl.uniform4fv(wLoc.uFogParams, atmoExt.fogParams);
+    gl.uniform3fv(wLoc.uHemiSky, atmoExt.hemiSky);
+    gl.uniform3fv(wLoc.uHemiGnd, atmoExt.hemiGnd);
+    gl.uniform3fv(wLoc.uSunDir, atmoExt.sunDir);
+    gl.uniform3fv(wLoc.uSunCol, sky.sun);
+    gl.uniform1f(wLoc.uTime, simTime);
+    gl.uniform1f(wLoc.uBiomeId, BIOME_ID_MAP[viewBiome] || 0.0);
+
+    // Crisp 2-Layer Grounded Contact Drop Shadows + Active Selection Ring + Soft Luminous Particles!
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    for (const ch of [chars.girl, chars.boy]) {
+      if (ch.key === hideCharKey) continue;
+      if (ch.shadowY > -500) {
+        const h = Math.max(0, ch.y - ch.shadowY);
+        const rad = Math.max(0.24, 0.58 - h * 0.032);
+        const sCol = ch.overTrap ? _v3TrapShadow : _v3One;
+        const penAlpha = ch.overTrap ? 0.36 : Math.max(0.10, 0.26 - h * 0.015);
+        const umbAlpha = ch.overTrap ? 0.58 : Math.max(0.22, 0.56 - h * 0.030);
+        // Outer soft penumbra + crisp inner contact umbra
+        drawWorldMesh(PREFABS.shadow, mat4TRS(ch.x, ch.shadowY + 0.022, ch.z, 0, 0, 0, rad * 1.06, 1, rad * 1.06, _mTRS), sCol, penAlpha, 1.0);
+        drawWorldMesh(PREFABS.shadow, mat4TRS(ch.x, ch.shadowY + 0.026, ch.z, 0, 0, 0, rad * 0.58, 1, rad * 0.58, _mTRS), sCol, umbAlpha, 1.0);
+        if (ch.overTrap) {
+          const wPulse = 0.72 + Math.sin(simTime * 12.0) * 0.14;
+          drawWorldMesh(PREFABS.ring, mat4TRS(ch.x, ch.shadowY + 0.04, ch.z, simTime * 3.0, 0, 0, wPulse, 1, wPulse, _mTRS), _v3TrapRing, 0.85, 1.0);
+        }
+      }
+      if (gameStarted && !coop2P && ch.key === activeChar) {
+        const pulse = 1.0 + Math.sin(simTime * 5.0) * 0.08;
+        drawWorldMesh(PREFABS.ring, mat4TRS(ch.x, ch.y + 0.04, ch.z, 0, 0, 0, pulse, 1, pulse, _mTRS), ch.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue, 0.85, 1.0);
+      }
+    }
+    for (const cr of critters) {
+      if (!inRealm(cr.x, cr.z, 4.0) || !WORLD_MESHES[cr.meshKey]) continue;
+      const rad = Math.max(0.28, (0.50 - cr.hopY * 0.20) * cr.s);
+      drawWorldMesh(PREFABS.shadow, mat4TRS(cr.x, cr.baseY + 0.020, cr.z, 0, 0, 0, rad * 1.06, 1, rad * 1.06, _mTRS), _v3One, 0.22, 1.0);
+      drawWorldMesh(PREFABS.shadow, mat4TRS(cr.x, cr.baseY + 0.024, cr.z, 0, 0, 0, rad * 0.58, 1, rad * 0.58, _mTRS), _v3One, 0.44, 1.0);
+    }
+    for (const bp of bumpers) {
+      if (!inRealm(bp.x, bp.z, 4.0) || !WORLD_MESHES[bp.meshKey]) continue;
+      drawWorldMesh(PREFABS.shadow, mat4TRS(bp.x, bp.y + 0.020, bp.z, 0, 0, 0, 0.72, 1, 0.72, _mTRS), _v3One, 0.22, 1.0);
+      drawWorldMesh(PREFABS.shadow, mat4TRS(bp.x, bp.y + 0.024, bp.z, 0, 0, 0, 0.42, 1, 0.42, _mTRS), _v3One, 0.44, 1.0);
+    }
+
+    // Soft-Faded Genshin Particles — Pass A: Ambient Biome Petals / Flakes (SRC_ALPHA, ONE_MINUS_SRC_ALPHA)
+    for (const pt of particles) {
+      if (pt.kind !== "petal" || !inRealm(pt.x, pt.z, 4.0)) continue;
+      const lifeT = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+      const alpha = Math.min(1, (1 - lifeT) * 5.0) * lifeT * 0.82;
+      if (alpha <= 0.01) continue;
+      const sc = pt.scale * (0.65 + 0.35 * lifeT);
+      const yaw = pt.phase + simTime * pt.spin;
+      const pitch = pt.phase * 0.7 + simTime * pt.spin * 0.6;
+      drawWorldMesh(PREFABS.petal_mote, mat4TRS(pt.x, pt.y, pt.z, yaw, pitch, 0, sc, sc, sc, _mTRS), pt.col, alpha, 1.0);
+    }
+    // Pass B: Luminous Elemental Sparks & Dash Wisps (Additive Glow: SRC_ALPHA, ONE)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    for (const pt of particles) {
+      if (pt.kind === "petal" || !inRealm(pt.x, pt.z, 4.0)) continue;
+      const lifeT = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+      const alpha = Math.min(1, (1 - lifeT) * 6.0) * (lifeT * lifeT) * 0.76;
+      if (alpha <= 0.01) continue;
+      const sc = pt.scale * (0.40 + 0.60 * lifeT);
+      const yaw = pt.phase + simTime * pt.spin;
+      const pitch = pt.phase * 0.5 + simTime * pt.spin * 0.4;
+      const sx = pt.kind === "wisp" ? sc * 0.85 : sc;
+      const sy = pt.kind === "wisp" ? sc * 1.25 : sc;
+      const sz = pt.kind === "wisp" ? sc * 0.85 : sc;
+      drawWorldMesh(PREFABS.particle, mat4TRS(pt.x, pt.y, pt.z, yaw, pitch, 0, sx, sy, sz, _mTRS), pt.col, alpha, 1.0);
+    }
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
 
     // Render Shimmering Impassable Partner-Lock Energy Curtains & Barrier Seal Cages
@@ -7665,18 +9291,18 @@
       if (g.openT >= 0.85 || !inRealm(g.x, g.z)) continue;
       const col = LINK_COLORS[g.color] || LINK_COLORS.pink;
       const h = 11.0 * (1.0 - g.openT);
-      drawWorldMesh(PREFABS.lock_curtain, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx + 2.4, h, 1.0), col, lockPulse, 0.92);
+      drawWorldMesh(PREFABS.lock_curtain, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx + 2.4, h, 1.0, _mTRS), col, lockPulse, 0.92);
     }
     // B. Forcefield Curtains on Retracted Partner-Linked Drawbridges & Unpowered Co-op Lifts (flush at ledge edge!)
     for (const p of platforms) {
       if (p.fallen || !inRealm(p.x, p.z)) continue;
       if (p.prefab === "drawbridge" && p.linkId && p.ext < 0.65) {
         const col = LINK_COLORS[p.color] || LINK_COLORS.gold;
-        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(p.x, p.y - 0.5, p.z + p.sz * 0.42, 0, 0, 0, p.sx + 4.4, 8.5, 1.0), col, lockPulse, 0.92);
+        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(p.x, p.y - 0.5, p.z + p.sz * 0.42, 0, 0, 0, p.sx + 4.4, 8.5, 1.0, _mTRS), col, lockPulse, 0.92);
       } else if (p.prefab === "coop_lift" && p.linkId && p.liftT < 0.45) {
         const col = LINK_COLORS[p.color] || LINK_COLORS.blue;
         const wallZ = p.z - p.sz * 0.5 - 0.15;
-        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(p.x, Math.min(p.baseY, p.baseY + p.liftY) - 0.5, wallZ, 0, 0, 0, 7.6, 9.5, 1.0), col, lockPulse, 0.92);
+        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(p.x, Math.min(p.baseY, p.baseY + p.liftY) - 0.5, wallZ, 0, 0, 0, 7.6, 9.5, 1.0, _mTRS), col, lockPulse, 0.92);
       }
     }
     // C. Forcefield Curtains on Unpowered Partner-Linked Wind Fans (flush at fan rim!)
@@ -7687,41 +9313,50 @@
       if (isS12Twin && drewS12FanWall) continue;
       if (isS12Twin) drewS12FanWall = true;
       const col = LINK_COLORS[fan.color] || LINK_COLORS.gold;
-      drawWorldMesh(PREFABS.lock_curtain, mat4TRS(isS12Twin ? 0.0 : fan.x, fan.y - 0.5, fan.z - 1.75, 0, 0, 0, isS12Twin ? 17.6 : 10.0, 9.0, 1.0), col, lockPulse, 0.92);
+      drawWorldMesh(PREFABS.lock_curtain, mat4TRS(isS12Twin ? 0.0 : fan.x, fan.y - 0.5, fan.z - 1.75, 0, 0, 0, isS12Twin ? 17.6 : 10.0, 9.0, 1.0, _mTRS), col, lockPulse, 0.92);
     }
     // D. Forcefield Curtains on Inactive Partner-Linked Warp Portals
     for (const pt of portals) {
       if (!pt.linkId || pt.active || !inRealm(pt.a[0], pt.a[2])) continue;
       const col = LINK_COLORS[pt.color] || LINK_COLORS.gold;
       if (Math.abs(pt.b[0] - pt.a[0]) > 3.5) {
-        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(pt.b[0] + 2.8, pt.a[1] + 0.2, pt.b[2], Math.PI * 0.5, 0, 0, 6.0, 8.2, 1.0), col, lockPulse, 0.92);
+        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(pt.b[0] + 2.8, pt.a[1] + 0.2, pt.b[2], Math.PI * 0.5, 0, 0, 6.0, 8.2, 1.0, _mTRS), col, lockPulse, 0.92);
       } else if (pt.b[2] < pt.a[2] - 8.0) {
-        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(pt.a[0], pt.a[1] - 0.5, pt.a[2] - 3.2, 0, 0, 0, 10.0, 10.5, 1.0), col, lockPulse, 0.92);
+        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(pt.a[0], pt.a[1] - 0.5, pt.a[2] - 3.2, 0, 0, 0, 10.0, 10.5, 1.0, _mTRS), col, lockPulse, 0.92);
       }
     }
     // E. Protective Crystal/Boulder Seal Cages over Levers & Crates guarded by an unbroken Cracked Barrier
     for (const lv of levers) {
       if (!lv.guardBarrier || lv.guardBarrier.broken || !inRealm(lv.x, lv.z)) continue;
       const col = LINK_COLORS[lv.guardBarrier.color] || LINK_COLORS.pink;
-      drawWorldMesh(PREFABS.lock_cage, mat4TRS(lv.x, lv.y, lv.z, 0, 0, 0, 1.9, 2.6, 1.9), col, lockPulse + 0.06, 0.92);
+      drawWorldMesh(PREFABS.lock_cage, mat4TRS(lv.x, lv.y, lv.z, 0, 0, 0, 1.9, 2.6, 1.9, _mTRS), col, lockPulse + 0.06, 0.92);
     }
     for (const cr of crates) {
       if (!cr.guardBarrier || cr.guardBarrier.broken || !inRealm(cr.x, cr.z)) continue;
       const col = LINK_COLORS[cr.guardBarrier.color] || LINK_COLORS.blue;
-      drawWorldMesh(PREFABS.lock_cage, mat4TRS(cr.x, cr.y, cr.z, 0, 0, 0, 1.8, 2.2, 1.8), col, lockPulse + 0.06, 0.92);
+      drawWorldMesh(PREFABS.lock_cage, mat4TRS(cr.x, cr.y, cr.z, 0, 0, 0, 1.8, 2.2, 1.8, _mTRS), col, lockPulse + 0.06, 0.92);
+    }
+
+    // E2. Harmonic Surge Golden Halo Aura beneath active characters when Surge is blazing!
+    if (synergy.surgeActive) {
+      for (const ch of [chars.girl, chars.boy]) {
+        if (ch.key === hideCharKey) continue;
+        const sr = 1.22 + Math.sin(simTime * 11.0) * 0.16;
+        drawWorldMesh(PREFABS.ring, mat4TRS(ch.x, ch.y + 0.08, ch.z, simTime * 4.5, 0, 0, sr, 1, sr, _mTRS), LINK_COLORS.gold, 0.78, 1.0);
+      }
     }
 
     gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 
-    // F. Unmistakable Floating 3D Teammate-Help Markings (Pink=Girl, Blue=Boy, Gold=Sync) on ALL partner-blocked obstacles!
+    // F. Unmistakable Floating 3D Teammate-Help Markings (Pink=Hana, Blue=Ren, Gold=Sync) on ALL partner-blocked obstacles!
     const drawPartnerMark = (x, y, z, color) => {
       const mPref = color === "pink" ? PREFABS.partner_mark_girl
                   : (color === "blue" ? PREFABS.partner_mark_boy : PREFABS.partner_mark_both);
       const bob = Math.sin(simTime * 3.4 + x * 0.5 + z * 0.2) * 0.24;
       const sc = 1.0 + Math.sin(simTime * 5.2 + z) * 0.06;
-      drawWorldMesh(mPref, mat4TRS(x, y + bob, z, simTime * 1.45, 0, 0, sc, sc, sc), [1, 1, 1], 1.0, 0.92);
+      drawWorldMesh(mPref, mat4TRS(x, y + bob, z, simTime * 1.45, 0, 0, sc, sc, sc, _mTRS), _v3One, 1.0, 0.92);
     };
     for (const g of gates) {
       if (g.openT >= 0.85 || !inRealm(g.x, g.z)) continue;
@@ -7744,16 +9379,47 @@
       drawPartnerMark(pt.a[0], pt.a[1] + 3.35, pt.a[2], pt.color);
     }
 
+    // G. 3D Co-op Ping Beacons (glowing pillar + pulsing base ring, visible in realm!)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    for (let i = 0; i < pingBeacons.length; i++) {
+      const b = pingBeacons[i];
+      if (!b.active) continue;
+      if (!inRealm(b.x, b.z, 32.0)) continue;
+      const def = PING_CALLOUTS[b.callout] || PING_CALLOUTS.LOOK_HERE;
+      const remRatio = Math.max(0, 1.0 - b.age / b.lifetime);
+      const fade = Math.min(1.0, remRatio * 3.0);
+      const bob = Math.sin(simTime * 6.5 + i) * 0.22;
+      drawWorldMesh(
+        PREFABS.ping_beacon,
+        mat4TRS(b.x, b.y + bob * 0.2, b.z, simTime * 2.4, 0, 0, 1.0, 1.0 + bob * 0.08, 1.0, _mTRS),
+        def.colorRgb,
+        0.82 * fade,
+        1.0
+      );
+      const ringSc = 0.85 + b.pulsePhase * 2.1;
+      drawWorldMesh(
+        PREFABS.ring,
+        mat4TRS(b.x, b.y + 0.09, b.z, simTime * 2.0, 0, 0, ringSc, 1.0, ringSc, _mTRS),
+        def.colorRgb,
+        (1.0 - b.pulsePhase) * 0.85 * fade,
+        1.0
+      );
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
     const STR_PAD = 0.032;
-    const knotCol = tetherCharged ? [1.0, 0.24, 0.26] : [0.96, 0.08, 0.14];
-    const thick = tetherTaut ? 1.25 : (tetherCharged ? 1.15 + Math.sin(simTime * 14.0) * 0.12 : 0.92);
+    const knotCol = synergy.surgeActive ? LINK_COLORS.gold : (tetherCharged ? [1.0, 0.24, 0.26] : [0.96, 0.08, 0.14]);
+    const thick = tetherTaut ? 1.25 : ((tetherCharged || synergy.surgeActive) ? 1.15 + Math.sin(simTime * 14.0) * 0.12 : 0.92);
 
     if (hideCharKey === null && chars.girl.fingerPos && chars.boy.fingerPos) {
       // === REUNITED IN SECTOR 12: FULL 32-SEGMENT FINGER-TO-FINGER RED STRING ===
       const [gx, gy, gz] = chars.girl.fingerPos;
       const [bx, by, bz] = chars.boy.fingerPos;
-      drawWorldMesh(PREFABS.red_knot, mat4TRS(gx, gy, gz, chars.girl.yaw, 0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
-      drawWorldMesh(PREFABS.red_knot, mat4TRS(bx, by, bz, chars.boy.yaw,  0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
+      drawWorldMesh(PREFABS.red_knot, mat4TRS(gx, gy, gz, chars.girl.yaw, 0, 0, 1.0, 1.0, 1.0, _mTRS), knotCol, 1.0, 0.45);
+      drawWorldMesh(PREFABS.red_knot, mat4TRS(bx, by, bz, chars.boy.yaw,  0, 0, 1.0, 1.0, 1.0, _mTRS), knotCol, 1.0, 0.45);
 
       const NSEG = 32;
       const sag = tetherTaut ? 0.04 : (tetherCharged ? 0.14 : Math.min(1.10, tetherDist * 0.068));
@@ -7866,15 +9532,16 @@
           segAlpha = sepAlpha + (1.0 - sepAlpha) * stringConnectBlend;
         }
         if (segAlpha < 0.015) continue;
-        if (!samePlatform && segAlpha > 0.14 && segAlpha < 0.34 && Math.random() < 0.035) {
-          particles.push({ x: mx, y: my, z: mz, vx: (Math.random() - 0.5) * 0.6, vy: 0.7 + Math.random() * 0.7, vz: (Math.random() - 0.5) * 0.6, life: 0.35 + Math.random() * 0.25, maxLife: 0.6, scale: 0.22, col: [1.0, 0.32, 0.42] });
-        }
         const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
         const slen = Math.hypot(dx, dy, dz) || 0.001, horiz = Math.hypot(dx, dz) || 0.0001;
         const yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, horiz);
         const fadeGlow = 1.0 - segAlpha;
         let col, unlitAmt;
-        if (tetherTaut) {
+        if (synergy.surgeActive) {
+          const fl = 0.5 + 0.5 * Math.sin(simTime * 14.0 - i * 0.55);
+          col = [1.0, 0.72 + fl * 0.24, 0.22 + fl * 0.24];
+          unlitAmt = 0.94;
+        } else if (tetherTaut) {
           const fl = 0.5 + 0.5 * Math.sin(simTime * 26.0 + i);
           col = [1.0, 0.06 + fl * 0.22 + fadeGlow * 0.22, 0.10 + fl * 0.12 + fadeGlow * 0.25];
           unlitAmt = 0.92;
@@ -7887,7 +9554,7 @@
           col = [0.92 + sheen * 0.08, 0.07 + sheen * 0.07 + fadeGlow * 0.25, 0.12 + sheen * 0.06 + fadeGlow * 0.28];
           unlitAmt = 0.55 + fadeGlow * 0.45;
         }
-        drawWorldMesh(PREFABS.tether_seg, mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08), col, segAlpha, unlitAmt);
+        drawWorldMesh(PREFABS.tether_seg, mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08, _mTRS), col, segAlpha, unlitAmt);
       }
       gl.depthMask(true);
       gl.disable(gl.BLEND);
@@ -7898,7 +9565,7 @@
       const otherChar = visChar.key === "girl" ? chars.boy : chars.girl;
       if (visChar.fingerPos) {
         const [fx, fy, fz] = visChar.fingerPos;
-        drawWorldMesh(PREFABS.red_knot, mat4TRS(fx, fy, fz, visChar.yaw, 0, 0, 1.0, 1.0, 1.0), knotCol, 1.0, 0.45);
+        drawWorldMesh(PREFABS.red_knot, mat4TRS(fx, fy, fz, visChar.yaw, 0, 0, 1.0, 1.0, 1.0, _mTRS), knotCol, 1.0, 0.45);
 
         const NSEG = 16;
         const dirSide = visChar.key === "girl" ? 1.0 : -1.0;
@@ -7955,25 +9622,24 @@
             segAlpha = smoothstep(1.45, 0.08, distF);
           }
           if (segAlpha < 0.015) continue;
-          if (segAlpha > 0.14 && segAlpha < 0.34 && Math.random() < 0.035) {
-            particles.push({ x: mx, y: my, z: mz, vx: (Math.random() - 0.5) * 0.6, vy: 0.7 + Math.random() * 0.7, vz: (Math.random() - 0.5) * 0.6, life: 0.35 + Math.random() * 0.25, maxLife: 0.6, scale: 0.22, col: [1.0, 0.32, 0.42] });
-          }
           const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
           const slen = Math.hypot(dx, dy, dz) || 0.001, horiz = Math.hypot(dx, dz) || 0.0001;
           const yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, horiz);
           const fadeGlow = 1.0 - segAlpha;
           const sheen = 0.5 + 0.5 * Math.sin(t * Math.PI * 3.0 - simTime * 2.5);
-          const col = tetherTaut
-            ? [1.0, 0.12 + fadeGlow * 0.24, 0.16 + fadeGlow * 0.25]
-            : (tetherCharged ? [1.0, 0.24 + sheen * 0.22 + fadeGlow * 0.20, 0.22 + fadeGlow * 0.24] : [0.92 + sheen * 0.08, 0.08 + sheen * 0.06 + fadeGlow * 0.25, 0.13 + sheen * 0.06 + fadeGlow * 0.28]);
-          drawWorldMesh(PREFABS.tether_seg, mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08), col, segAlpha, 0.62 + fadeGlow * 0.38);
+          const col = synergy.surgeActive
+            ? [1.0, 0.76 + sheen * 0.18, 0.24 + fadeGlow * 0.20]
+            : (tetherTaut
+              ? [1.0, 0.12 + fadeGlow * 0.24, 0.16 + fadeGlow * 0.25]
+              : (tetherCharged ? [1.0, 0.24 + sheen * 0.22 + fadeGlow * 0.20, 0.22 + fadeGlow * 0.24] : [0.92 + sheen * 0.08, 0.08 + sheen * 0.06 + fadeGlow * 0.25, 0.13 + sheen * 0.06 + fadeGlow * 0.28]));
+          drawWorldMesh(PREFABS.tether_seg, mat4TRS(mx, my, mz, yaw, pitch, 0, thick, thick, slen * 1.08, _mTRS), col, segAlpha, 0.62 + fadeGlow * 0.38);
         }
         // Diegetic Red String Telemetry Pulse (races from unseen partner into your hand on puzzle unlock / rescue!)
         if (stringPulseT > 0.02) {
           const pIdx = Math.max(0, Math.min(NSEG, Math.round(stringPulseT * NSEG)));
           const pp = pts[pIdx];
           const pSc = 0.55 + Math.sin(stringPulseT * Math.PI) * 0.45;
-          drawWorldMesh(PREFABS.energy_orb, mat4TRS(pp[0], pp[1], pp[2], simTime * 6.0, 0, 0, pSc, pSc, pSc), stringPulseCol, Math.min(1.0, stringPulseT * 2.0), 1.0);
+          drawWorldMesh(PREFABS.energy_orb, mat4TRS(pp[0], pp[1], pp[2], simTime * 6.0, 0, 0, pSc, pSc, pSc, _mTRS), stringPulseCol, Math.min(1.0, stringPulseT * 2.0), 1.0);
         }
         gl.depthMask(true);
         gl.disable(gl.BLEND);
@@ -7983,11 +9649,16 @@
 
   let lastT = performance.now();
   function frame(now) {
+    if (!isEmbedGameVisible()) {
+      lastT = now;
+      requestAnimationFrame(frame);
+      return;
+    }
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
     updatePhysics(dt);
 
-    // Pose BOTH characters ONCE per frame & extract exact animated fingertip coordinates!
+    // Pose BOTH characters ONCE per frame & extract exact animated fingertip coordinates (Zero-GC bone buffers!)
     for (const ch of [chars.girl, chars.boy]) {
       const speed = Math.hypot(ch.vx, ch.vz);
       let clip = "Idle", scale = 1.0;
@@ -7999,18 +9670,19 @@
       updateAnimController(ch.anim, clip, dt, scale);
 
       const mesh = chibiMeshes[ch.key];
-      const bones = new Float32Array(computeSkinMatrices(mesh, ch.anim));
+      const boneBuf = ch.key === "girl" ? _bonesBufGirl : _bonesBufBoy;
+      const bones = computeSkinMatrices(mesh, ch.anim, boneBuf);
       const flipLift = ch.flipAngle > 0.001 ? 0.98 * (1.0 - Math.cos(ch.flipAngle)) : 0.0;
-      const model = mat4TRS(ch.x, ch.y + flipLift, ch.z, ch.yaw, ch.flipAngle, 0, ch.squashXZ, ch.squashY, ch.squashXZ);
+      const modelBuf = ch.key === "girl" ? _modelBufGirl : _modelBufBoy;
+      const model = mat4TRS(ch.x, ch.y + flipLift, ch.z, ch.yaw, ch.flipAngle, 0, ch.squashXZ, ch.squashY, ch.squashXZ, modelBuf);
       const fBoneIdx = ch.key === "girl" ? 31 : 24;
       const fw = skinTmpWorld[fBoneIdx];
       if (fw) {
         const lx = fw[12], ly = fw[13], lz = fw[14];
-        ch.fingerPos = [
-          model[0]*lx + model[4]*ly + model[8]*lz  + model[12],
-          model[1]*lx + model[5]*ly + model[9]*lz  + model[13],
-          model[2]*lx + model[6]*ly + model[10]*lz + model[14],
-        ];
+        if (!ch.fingerPos) ch.fingerPos = [0, 0, 0];
+        ch.fingerPos[0] = model[0]*lx + model[4]*ly + model[8]*lz  + model[12];
+        ch.fingerPos[1] = model[1]*lx + model[5]*ly + model[9]*lz  + model[13];
+        ch.fingerPos[2] = model[2]*lx + model[6]*ly + model[10]*lz + model[14];
       }
       charPoseCache[ch.key] = { mesh, bones, model };
     }
@@ -8021,20 +9693,26 @@
 
     const sameW = isSameWorld();
     const useSplit = gameStarted && coop2P && !sameW;
-    const divEl = document.getElementById("split-divider");
-    if (divEl) divEl.classList.toggle("hidden", !useSplit);
+    if (DOM.splitDivider && prevHud.useSplit !== useSplit) {
+      prevHud.useSplit = useSplit;
+      DOM.splitDivider.classList.toggle("hidden", !useSplit);
+    }
 
     if (useSplit) {
-      // 2P LOCAL SPLIT-SCREEN WHILE IN SEPARATE UNSEEN REALMS!
-      // Left Half = Girl's World (Boy completely hidden), Right Half = Boy's World (Girl completely hidden)
+      // 2P LOCAL SPLIT-SCREEN WHILE IN SEPARATE UNSEEN REALMS (Independent per-viewport camStates!)
       const halfW = Math.floor(cw * 0.5);
       gl.enable(gl.SCISSOR_TEST);
-      renderViewport(0,     0, halfW,      ch, chars.girl.x, chars.girl.y + 1.5, chars.girl.z, getCharSky(chars.girl), "boy",  chars.girl.x, false, dt);
-      renderViewport(halfW, 0, cw - halfW, ch, chars.boy.x,  chars.boy.y  + 1.5, chars.boy.z,  getCharSky(chars.boy),  "girl", chars.boy.x,  false, dt);
+      renderViewport(0,     0, halfW,      ch, chars.girl.x, chars.girl.y + 1.5, chars.girl.z, getCharSky(chars.girl), "boy",  chars.girl.x, false, dt, camStates.girl, getCharBiome(chars.girl));
+      renderViewport(halfW, 0, cw - halfW, ch, chars.boy.x,  chars.boy.y  + 1.5, chars.boy.z,  getCharSky(chars.boy),  "girl", chars.boy.x,  false, dt, camStates.boy,  getCharBiome(chars.boy));
       gl.disable(gl.SCISSOR_TEST);
+      if (DOM.pipFrame && prevHud.pipShown !== false) {
+        prevHud.pipShown = false;
+        DOM.pipFrame.classList.add("hidden");
+      }
     } else {
       // FULL-SCREEN VIEWPORT: Solo-Swap, Online 2P, Title Screen, OR Reunited Sector 12!
       const focusChar = chars[gameStarted ? activeChar : "girl"];
+      const focusBiome = sameW ? currentBiome.endBiome : getCharBiome(focusChar);
       const targetSky = sameW ? (currentBiome.skyEnd || currentBiome.sky) : getCharSky(focusChar);
       const skyBlend = Math.min(1, dt * 4.5);
       for (const k of ["bot", "mid", "top", "sun", "fog"]) {
@@ -8044,11 +9722,10 @@
       }
       const hideKey = sameW ? null : (focusChar.key === "girl" ? "boy" : "girl");
       gl.enable(gl.SCISSOR_TEST);
-      renderViewport(0, 0, cw, ch, camTargetX, camTargetY, camTargetZ, curSky, hideKey, camTargetX, coop2P && sameW, dt);
+      renderViewport(0, 0, cw, ch, camTargetX, camTargetY, camTargetZ, curSky, hideKey, camTargetX, coop2P && sameW, dt, camStates.main, focusBiome);
 
-      // LIVE PICTURE-IN-PICTURE "PARTNER PEEK" (Hold V anytime, OR auto-pops 2.5s when partner unlocks/falls/waves!)
-      const showPip = gameStarted && !sameW && (keys.KeyV || pipTimer > 0);
-      const pipEl = document.getElementById("pip-frame");
+      // LIVE PICTURE-IN-PICTURE "PARTNER PEEK" (Hold V / Gamepad Select, OR auto-pops on partner unlocks/pings/waves!)
+      const showPip = gameStarted && !sameW && (keys.KeyV || gpPeekHeld || pipTimer > 0);
       if (showPip) {
         const pChar = focusChar.key === "girl" ? chars.boy : chars.girl;
         const pHide = focusChar.key;
@@ -8056,17 +9733,25 @@
         const ph = Math.max(110, Math.floor(ch * 0.26));
         const pad = Math.floor(14 * dpr);
         const px = cw - pw - pad;
-        const py = Math.floor(54 * dpr);
-        renderViewport(px, py, pw, ph, pChar.x, pChar.y + 1.5, pChar.z, getCharSky(pChar), pHide, pChar.x, false, dt);
-        if (pipEl) {
-          pipEl.classList.remove("hidden");
-          pipEl.style.width = `${Math.round(pw / dpr)}px`;
-          pipEl.style.height = `${Math.round(ph / dpr)}px`;
-          const lbl = document.getElementById("pip-label");
-          if (lbl) lbl.textContent = (pipTimer > 0 && pipLabel) ? pipLabel : (pChar.key === "girl" ? "👁 Girl's Realm (Hold V)" : "👁 Boy's Realm (Hold V)");
+        const py = Math.floor((isCoarsePointer ? 148 : 54) * dpr);
+        renderViewport(px, py, pw, ph, pChar.x, pChar.y + 1.5, pChar.z, getCharSky(pChar), pHide, pChar.x, false, dt, camStates.pip, getCharBiome(pChar));
+        if (DOM.pipFrame) {
+          if (prevHud.pipShown !== true) {
+            prevHud.pipShown = true;
+            DOM.pipFrame.classList.remove("hidden");
+          }
+          const wCss = `${Math.round(pw / dpr)}px`, hCss = `${Math.round(ph / dpr)}px`;
+          if (prevHud.pipW !== wCss) { prevHud.pipW = wCss; DOM.pipFrame.style.width = wCss; }
+          if (prevHud.pipH !== hCss) { prevHud.pipH = hCss; DOM.pipFrame.style.height = hCss; }
+          const nextLbl = (pipTimer > 0 && pipLabel) ? pipLabel : (pChar.key === "girl" ? "👁 Hana's Realm (Hold V)" : "👁 Ren's Realm (Hold V)");
+          if (DOM.pipLabel && prevHud.pipLbl !== nextLbl) {
+            prevHud.pipLbl = nextLbl;
+            DOM.pipLabel.textContent = nextLbl;
+          }
         }
-      } else if (pipEl) {
-        pipEl.classList.add("hidden");
+      } else if (DOM.pipFrame && prevHud.pipShown !== false) {
+        prevHud.pipShown = false;
+        DOM.pipFrame.classList.add("hidden");
       }
       gl.disable(gl.SCISSOR_TEST);
     }
@@ -8078,26 +9763,82 @@
   // =========================================================================
   // 11. ONLINE 2-PLAYER WEBRTC CO-OP (PeerJS Room Codes & Shareable Links)
   // =========================================================================
-  let netRole = null; // null | "host" (Girl) | "guest" (Boy)
+  let netRole = null; // null | "host" (Hana / Girl) | "guest" (Ren / Boy)
   let netPeer = null;
   let netConn = null;
   let netRoomCode = "";
   let netSendAccum = 0;
   let remoteTarget = null;
+  let peerJsPromise = null;
 
-  function loadPeerJS() {
-    if (window.Peer) return Promise.resolve();
+  const PEER_ICE_CONFIG = {
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" },
+      ],
+    },
+  };
+
+  function loadScriptOnce(url, timeoutMs = 8000) {
     return new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
-      s.onload = resolve;
-      s.onerror = () => reject(new Error("Could not load PeerJS signaling library."));
+      s.src = url;
+      s.async = true;
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        s.remove();
+        reject(new Error("PeerJS script load timed out."));
+      }, timeoutMs);
+      s.onload = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (window.Peer) resolve();
+        else { s.remove(); reject(new Error("PeerJS loaded without Peer global.")); }
+      };
+      s.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        s.remove();
+        reject(new Error("Could not load PeerJS signaling library."));
+      };
       document.head.appendChild(s);
     });
   }
 
+  function loadPeerJS() {
+    if (window.Peer) return Promise.resolve();
+    if (peerJsPromise) return peerJsPromise;
+    const cdns = [
+      "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+      "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+    ];
+    peerJsPromise = (async () => {
+      let lastErr = new Error("Could not load PeerJS signaling library.");
+      for (const url of cdns) {
+        try {
+          await loadScriptOnce(url);
+          if (window.Peer) return;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr;
+    })().catch((err) => {
+      peerJsPromise = null;
+      throw err;
+    });
+    return peerJsPromise;
+  }
+
   function setOnlineStatus(txt) {
-    document.getElementById("online-status").textContent = txt;
+    const el = document.getElementById("online-status");
+    if (el) el.textContent = txt;
   }
 
   function disconnectOnline() {
@@ -8105,12 +9846,15 @@
     if (netPeer) { try { netPeer.destroy(); } catch (e) {} netPeer = null; }
     netRole = null;
     remoteTarget = null;
+    remoteLinkState = {};
     document.getElementById("btn-online").textContent = "Online 2P";
     document.getElementById("btn-online").classList.remove("active-emerald");
     document.getElementById("online-room-box").classList.add("hidden");
     document.getElementById("online-actions").classList.remove("hidden");
     document.getElementById("btn-leave-room").classList.add("hidden");
-    setOnlineStatus("Host a room as Girl (Left) or join a friend's room as Boy (Right).");
+    setOnlineStatus("Host a room as Hana (Left) or join a friend's room as Ren (Right).");
+    syncCharButtons();
+    syncHudLayout();
   }
 
   function wireConnection(conn, role) {
@@ -8125,33 +9869,43 @@
     coop2P = false;
     gameStarted = true;
     document.getElementById("title-overlay").classList.add("hidden");
+    if (DOM.gameWrap) DOM.gameWrap.classList.remove("on-title");
     loadLevel(currentLevelIdx, false, true);
     syncCharButtons();
     const btn = document.getElementById("btn-online");
-    btn.textContent = role === "host" ? `Live: ${netRoomCode} (Girl)` : `Live: ${netRoomCode} (Boy)`;
+    btn.textContent = role === "host" ? `Live: ${netRoomCode} (Hana)` : `Live: ${netRoomCode} (Ren)`;
     btn.classList.add("active-emerald");
     document.getElementById("btn-leave-room").classList.remove("hidden");
     document.getElementById("online-overlay").classList.add("hidden");
-    showToast(role === "host" ? "Partner joined as Boy! Play together!" : "Connected as Boy! Help Girl reach the summit!");
+    showToast(role === "host" ? "Partner joined as Ren! Play together!" : "Connected as Ren! Help Hana reach the summit!");
     SFX.unlock();
 
-    // Host immediately syncs current chapter & 360-puzzle seed so both peers play identical puzzles
+    // Host immediately syncs current chapter, gameMode & 360-puzzle seed so both peers play identical rules
     if (role === "host") {
-      sendNetEvent({ t: "ctrl", action: "init", epoch: netRunEpoch, lv: currentLevelIdx, seed: puzzleSeed });
+      sendNetEvent({ t: "ctrl", action: "init", epoch: netRunEpoch, lv: currentLevelIdx, seed: puzzleSeed, gm: gameMode });
     }
 
     conn.on("data", (msg) => {
       if (!msg || typeof msg !== "object") return;
       const msgEpoch = typeof msg.epoch === "number" ? msg.epoch : 0;
 
-      // 1. Reliable Control RPCs (init / restart / resume) — monotonically advances netRunEpoch!
+      // 1. Reliable Control RPCs (init / restart / resume / mode) — monotonically advances netRunEpoch!
       if (msg.t === "ctrl") {
         if (msg.action === "init") {
+          if (msg.gm && (msg.gm === "cozy" || msg.gm === "arcade") && msg.gm !== gameMode) {
+            setGameModeState(msg.gm, true);
+          }
           if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
             rebuildLevels(msg.seed);
           }
           netRunEpoch = Math.max(netRunEpoch, msgEpoch || 1);
           loadLevel(typeof msg.lv === "number" ? msg.lv : currentLevelIdx, false, true);
+          return;
+        }
+        if (msg.action === "mode") {
+          if (msg.gm && (msg.gm === "cozy" || msg.gm === "arcade")) {
+            setGameModeState(msg.gm, true);
+          }
           return;
         }
         if (msgEpoch < netRunEpoch) return;
@@ -8166,6 +9920,9 @@
             updateHud();
           }
         } else if (msg.action === "restart") {
+          if (msg.gm && (msg.gm === "cozy" || msg.gm === "arcade") && msg.gm !== gameMode) {
+            setGameModeState(msg.gm, true);
+          }
           if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
             rebuildLevels(msg.seed);
           }
@@ -8178,6 +9935,17 @@
 
       // Discard stale packets from an older runEpoch (permanently eliminates the 0-heart zombie loop!)
       if (msgEpoch < netRunEpoch) return;
+
+      // 1b. Victory RPC (ensures both Host & Guest celebrate Summit clear simultaneously!)
+      if (msg.t === "win") {
+        if (!courseWon && !courseLost) {
+          if (typeof msg.stars === "number") starsCollected = Math.max(starsCollected, msg.stars);
+          if (typeof msg.tm === "number") timeLeft = msg.tm;
+          if (typeof msg.ce === "number") cozyElapsed = msg.ce;
+          completeCourseVictory(true);
+        }
+        return;
+      }
 
       // 2. Deduplicated Damage RPC (each peer is authoritative for its own local character's falls/hits!)
       if (msg.t === "dmg") {
@@ -8211,7 +9979,7 @@
         return;
       }
 
-      // 4b. Expressive Partner Wave / High-Five Emote RPC (E key)
+      // 4b. Expressive Partner Wave / High-Five Emote RPC (H / . key)
       if (msg.t === "emote") {
         const src = chars[msg.charKey];
         if (src) triggerEmote(src, true);
@@ -8222,18 +9990,31 @@
       if (msg.t === "tug") {
         const localCh = chars[netRole === "host" ? "girl" : "boy"];
         const tugCol = msg.fromKey === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue;
+        const fromName = CHAR_NAMES[msg.fromKey] || "Partner";
         SFX.swap();
         triggerStringPulse(tugCol);
-        triggerPipPeek(`🎀 ${msg.fromKey === "girl" ? "Girl" : "Boy"} tugged the string!`, 2.0);
+        triggerPipPeek(`🎀 ${fromName} tugged the string!`, 2.0);
         if (localCh.grounded && !localCh.anchored) { localCh.vy = 4.6; localCh.grounded = false; }
         localCh.squashY = 1.18; localCh.squashXZ = 0.86;
         spawnParticles(localCh.x, localCh.y + 1.0, localCh.z, 12, tugCol, 2.8, 2.4);
-        showToast(`🎀 ${msg.fromKey === "girl" ? "Girl" : "Boy"} playfully tugged the Red String!`);
+        showToast(`🎀 ${fromName} playfully tugged the Red String!`);
+        return;
+      }
+
+      // 4d. 3D Co-op Ping Beacon RPC (P / 1-4 / Middle-Click / Gamepad RB)
+      if (msg.t === "ping" || msg.type === "ping") {
+        if (msg.eid && netSeenEvents.has(msg.eid)) return;
+        if (msg.eid) netSeenEvents.add(msg.eid);
+        const src = chars[msg.sender] || chars[netRole === "host" ? "boy" : "girl"];
+        triggerPing(src, msg.callout || "LOOK_HERE", true, Array.isArray(msg.pos) ? msg.pos : null);
         return;
       }
 
       // 5. High-frequency State Sync (25 Hz)
       if (msg.t === "state") {
+        if (netRole === "guest" && msg.gm && (msg.gm === "cozy" || msg.gm === "arcade") && msg.gm !== gameMode) {
+          setGameModeState(msg.gm, true);
+        }
         if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
           rebuildLevels(msg.seed);
           loadLevel(typeof msg.lv === "number" ? msg.lv : currentLevelIdx, false, true);
@@ -8247,19 +10028,29 @@
         if (netRole === "guest" && typeof msg.tm === "number") {
           timeLeft = msg.tm;
         }
-        // Only accept lose transition for the CURRENT epoch!
-        if (msgEpoch === netRunEpoch && msg.lost && !courseLost && !courseWon) {
+        // Sync Summit Victory state if RPC was missed
+        if (msgEpoch === netRunEpoch && msg.won && !courseWon && !courseLost) {
+          completeCourseVictory(true);
+          return;
+        }
+        // Only accept lose transition for the CURRENT epoch (and never in Cozy Mode!)
+        if (msgEpoch === netRunEpoch && msg.lost && gameMode !== "cozy" && !courseLost && !courseWon) {
           hearts = 0;
           triggerLose(msg.lt || "Run Failed", msg.lr || "Your co-op run ended!");
         }
-        // Merge remote realm's solved linkState keys (syncs ALL 30 mechanics + auto-pops PiP Partner Peek!)
+        // Authoritative replacement of remote-owned link keys (fixes monotonic stuck levers/plates/timers!)
         if (Array.isArray(msg.links)) {
+          const nextRemote = {};
+          let newlyUnlocked = false;
           for (const lk of msg.links) {
-            if (lk && !remoteLinkState[lk]) {
-              remoteLinkState[lk] = true;
-              triggerStringPulse(netRole === "host" ? LINK_COLORS.blue : LINK_COLORS.pink);
-              triggerPipPeek(`✨ ${netRole === "host" ? "Boy" : "Girl"} unlocked your path!`, 2.6);
-            }
+            if (!lk) continue;
+            nextRemote[lk] = true;
+            if (!remoteLinkState[lk]) newlyUnlocked = true;
+          }
+          remoteLinkState = nextRemote;
+          if (newlyUnlocked) {
+            triggerStringPulse(netRole === "host" ? LINK_COLORS.blue : LINK_COLORS.pink);
+            triggerPipPeek(`✨ ${netRole === "host" ? "Ren" : "Hana"} unlocked your path!`, 2.6);
           }
         }
         if (msg.levers) {
@@ -8289,13 +10080,17 @@
             }
           });
         }
-        if (msg.crates && netRole === "guest") {
+        // Partitioned Crate Sync Authority: Host owns Hana's realm (baseX < -40) & Sector 12 (|baseX| <= 40);
+        // Guest owns Ren's realm (baseX > 40). Each peer ONLY lerps remote-owned crates!
+        if (msg.crates) {
           msg.crates.forEach((cpos, i) => {
-            if (crates[i] && cpos) {
-              crates[i].x += (cpos[0] - crates[i].x) * 0.45;
-              crates[i].y += (cpos[1] - crates[i].y) * 0.45;
-              crates[i].z += (cpos[2] - crates[i].z) * 0.45;
-            }
+            const cr = crates[i];
+            if (!cr || !cpos) return;
+            const remoteOwns = netRole === "guest" ? (cr.baseX <= 40) : (cr.baseX > 40);
+            if (!remoteOwns) return;
+            cr.x += (cpos[0] - cr.x) * 0.45;
+            cr.y += (cpos[1] - cr.y) * 0.45;
+            cr.z += (cpos[2] - cr.z) * 0.45;
           });
         }
         if (msg.stars) {
@@ -8336,13 +10131,13 @@
       disconnectOnline();
       const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       netRoomCode = Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
-      netPeer = new Peer("chibi-skybound-" + netRoomCode);
+      netPeer = new Peer("chibi-skybound-" + netRoomCode, PEER_ICE_CONFIG);
       netPeer.on("open", () => {
         document.getElementById("online-code-display").textContent = netRoomCode;
         document.getElementById("online-room-box").classList.remove("hidden");
         document.getElementById("online-actions").classList.add("hidden");
         document.getElementById("btn-leave-room").classList.remove("hidden");
-        setOnlineStatus("Waiting for Partner (Boy) to join with code " + netRoomCode + "...");
+        setOnlineStatus("Waiting for Partner (Ren) to join with code " + netRoomCode + "...");
       });
       netPeer.on("connection", (conn) => {
         conn.on("open", () => wireConnection(conn, "host"));
@@ -8361,7 +10156,7 @@
       await loadPeerJS();
       disconnectOnline();
       netRoomCode = code;
-      netPeer = new Peer();
+      netPeer = new Peer(PEER_ICE_CONFIG);
       netPeer.on("open", () => {
         const conn = netPeer.connect("chibi-skybound-" + code, { reliable: true });
         conn.on("open", () => wireConnection(conn, "guest"));
@@ -8410,14 +10205,17 @@
       if (netSendAccum >= 0.04) {
         netSendAccum = 0;
         const lc = chars[localKey];
-        const activeLinks = Object.keys(linkState).filter((k) => !!linkState[k]);
+        // Broadcast ONLY locally-triggered links (never echoing remoteLinkState back!)
+        const activeLocalLinks = Object.keys(localLinkState).filter((k) => !!localLinkState[k]);
         netConn.send({
           t: "state",
           epoch: netRunEpoch,
           seed: puzzleSeed,
           lv: currentLevelIdx,
+          gm: gameMode,
           h: hearts,
           tm: +timeLeft.toFixed(2),
+          won: courseWon,
           lost: courseLost,
           lt: loseTitle,
           lr: loseReason,
@@ -8426,7 +10224,7 @@
             vx: +lc.vx.toFixed(2), vy: +lc.vy.toFixed(2), vz: +lc.vz.toFixed(2),
             yaw: +lc.yaw.toFixed(3), g: lc.grounded, d: lc.dashing, f: +lc.flipAngle.toFixed(2), e: +lc.emoteTimer.toFixed(2), a: lc.anchored, ot: !!lc.overTrap,
           },
-          links: activeLinks,
+          links: activeLocalLinks,
           levers: levers.map((l) => l.active),
           barriers: barriers.map((b) => b.broken),
           timers: timedSwitches.map((s) => +s.timer.toFixed(1)),
@@ -8451,26 +10249,235 @@
   document.getElementById("btn-leave-room").addEventListener("click", disconnectOnline);
   document.getElementById("btn-copy-link").addEventListener("click", () => {
     const url = `${location.origin}${location.pathname}?room=${netRoomCode}`;
-    navigator.clipboard?.writeText(url);
-    showToast("Invite link copied! Send it to your partner.");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(
+        () => showToast("Invite link copied! Send it to your partner."),
+        () => showToast(`Share code ${netRoomCode}: ${url}`)
+      );
+    } else {
+      showToast(`Share code ${netRoomCode}: ${url}`);
+    }
   });
 
-  // Auto-join if opened with ?room=XXXX
+  // Dynamic HUD Banner Layout Sync (prevents mobile & desktop top-bar overlap!)
+  if (typeof ResizeObserver !== "undefined" && DOM.hudTop) {
+    const ro = new ResizeObserver(() => syncHudLayout());
+    ro.observe(DOM.hudTop);
+  }
+  window.addEventListener("resize", syncHudLayout);
+
+  // =========================================================================
+  // 12. REAL-TIME VILLAGE HOT-RELOAD & ZERO-RELOAD LIVE-PATCH BRIDGE
+  // =========================================================================
+  const HOT_RESUME_KEY = "chibi_hot_resume_v1";
+  function captureHotState(buildTag = "") {
+    const snap = {
+      ts: Date.now(),
+      buildTag,
+      gameStarted,
+      currentLevelIdx,
+      puzzleSeed,
+      gameMode,
+      coop2P,
+      activeChar,
+      hearts,
+      starsCollected,
+      timeLeft,
+      cozyElapsed,
+      camYaw,
+      camPitch,
+      girl: { x: chars.girl.x, y: chars.girl.y, z: chars.girl.z, yaw: chars.girl.yaw, spawn: chars.girl.spawn.slice() },
+      boy: { x: chars.boy.x, y: chars.boy.y, z: chars.boy.z, yaw: chars.boy.yaw, spawn: chars.boy.spawn.slice() },
+      collectedStars: stars.map((s) => !!s.collected),
+    };
+    try { localStorage.setItem(HOT_RESUME_KEY, JSON.stringify(snap)); } catch (e) {}
+    return snap;
+  }
+
+  function applyHotPatch(patch) {
+    if (!patch || typeof patch !== "object") return false;
+    if (patch.shadingMode === "lit" || patch.shadingMode === "unlit") {
+      shadingMode = patch.shadingMode;
+      const bSh = document.getElementById("btn-shading");
+      if (bSh) {
+        bSh.textContent = shadingMode === "lit" ? "✦ Cel Lit" : "Unlit";
+        bSh.classList.toggle("active-sky", shadingMode === "lit");
+      }
+    }
+    if (typeof patch.showOutline === "boolean") {
+      showOutline = patch.showOutline;
+      const bOut = document.getElementById("btn-outline");
+      if (bOut) bOut.classList.toggle("active-sky", showOutline);
+    }
+    if (patch.gameMode === "cozy" || patch.gameMode === "arcade") {
+      setGameModeState(patch.gameMode, true);
+    }
+    if (typeof patch.coop2P === "boolean" && !netRole && coop2P !== patch.coop2P) {
+      coop2P = patch.coop2P;
+      if (DOM.splitDivider) DOM.splitDivider.classList.toggle("hidden", !coop2P);
+      const bCoop = document.getElementById("btn-coop");
+      if (bCoop) {
+        bCoop.textContent = coop2P ? "2P Co-op" : "Solo Swap";
+        bCoop.classList.toggle("active-emerald", coop2P);
+      }
+      syncTitleModeButtons();
+      syncCharButtons();
+    }
+    if (patch.biomeAtmo && typeof patch.biomeAtmo === "object") {
+      for (const bm of Object.keys(patch.biomeAtmo)) {
+        if (BIOME_ATMO_EXT[bm] && typeof patch.biomeAtmo[bm] === "object") {
+          Object.assign(BIOME_ATMO_EXT[bm], patch.biomeAtmo[bm]);
+        }
+      }
+    }
+    if (patch.triggerSurge && gameStarted) {
+      recordSynergy("live_patch_surge");
+      synergy.surgeActive = true;
+      synergy.surgeTimer = 7.5;
+      synergy.decayTimer = 8.0;
+      const ac = chars[activeChar] || chars.girl;
+      spawnParticles(ac.x, ac.y + 1.2, ac.z, 22, [1.0, 0.85, 0.3], 4.2, 3.8);
+      triggerStringPulse([1.0, 0.85, 0.3]);
+    }
+    if (patch.storyAnnouncement && patch.storyAnnouncement.text) {
+      showStoryBeat(patch.storyAnnouncement.speaker || "narrator", patch.storyAnnouncement.text, 5.0, true);
+    }
+    if (patch.toast) {
+      showToast(patch.toast);
+      SFX.star(6);
+    }
+    updateHud(0);
+    return true;
+  }
+
+  function restoreHotStateIfPresent() {
+    let raw = null;
+    try { raw = localStorage.getItem(HOT_RESUME_KEY); } catch (e) {}
+    if (!raw) return false;
+    try { localStorage.removeItem(HOT_RESUME_KEY); } catch (e) {}
+    try {
+      const snap = JSON.parse(raw);
+      if (!snap || (Date.now() - snap.ts) > 30000) return false;
+      if (typeof snap.puzzleSeed === "number" && snap.puzzleSeed !== puzzleSeed) {
+        rebuildLevels(snap.puzzleSeed);
+      }
+      if (snap.gameMode === "cozy" || snap.gameMode === "arcade") {
+        setGameModeState(snap.gameMode, true);
+      }
+      if (typeof snap.coop2P === "boolean") {
+        coop2P = snap.coop2P;
+        if (DOM.splitDivider) DOM.splitDivider.classList.toggle("hidden", !coop2P);
+        const bCoop = document.getElementById("btn-coop");
+        if (bCoop) {
+          bCoop.textContent = coop2P ? "2P Co-op" : "Solo Swap";
+          bCoop.classList.toggle("active-emerald", coop2P);
+        }
+      }
+      if (snap.gameStarted) {
+        startGameRun(typeof snap.currentLevelIdx === "number" ? snap.currentLevelIdx : 0);
+        if (snap.activeChar === "girl" || snap.activeChar === "boy") {
+          activeChar = snap.activeChar;
+          syncCharButtons();
+        }
+        if (snap.girl) {
+          chars.girl.x = snap.girl.x; chars.girl.y = snap.girl.y; chars.girl.z = snap.girl.z;
+          chars.girl.yaw = snap.girl.yaw; chars.girl.vx = 0; chars.girl.vy = 0; chars.girl.vz = 0;
+          if (Array.isArray(snap.girl.spawn)) chars.girl.spawn = snap.girl.spawn.slice();
+        }
+        if (snap.boy) {
+          chars.boy.x = snap.boy.x; chars.boy.y = snap.boy.y; chars.boy.z = snap.boy.z;
+          chars.boy.yaw = snap.boy.yaw; chars.boy.vx = 0; chars.boy.vy = 0; chars.boy.vz = 0;
+          if (Array.isArray(snap.boy.spawn)) chars.boy.spawn = snap.boy.spawn.slice();
+        }
+        if (typeof snap.hearts === "number") hearts = Math.max(1, Math.min(MAX_HEARTS, snap.hearts));
+        if (typeof snap.timeLeft === "number") timeLeft = snap.timeLeft;
+        if (typeof snap.cozyElapsed === "number") cozyElapsed = snap.cozyElapsed;
+        if (typeof snap.camYaw === "number") camYaw = snap.camYaw;
+        if (typeof snap.camPitch === "number") camPitch = snap.camPitch;
+        if (Array.isArray(snap.collectedStars)) {
+          let count = 0;
+          for (let i = 0; i < stars.length && i < snap.collectedStars.length; i++) {
+            stars[i].collected = !!snap.collectedStars[i];
+            if (stars[i].collected) count++;
+          }
+          starsCollected = Math.max(count, typeof snap.starsCollected === "number" ? snap.starsCollected : count);
+        }
+        const ac = chars[activeChar] || chars.girl;
+        camTargetX = ac.x; camTargetY = ac.y + 1.5; camTargetZ = ac.z;
+        spawnParticles(ac.x, ac.y + 1.2, ac.z, 20, [0.35, 0.96, 0.72], 3.8, 3.2);
+        showToast(`⚡ Live Build ${snap.buildTag || ""} Applied — Position & Run Preserved!`.replace(/\s+/g, " "));
+        updateHud(0);
+        return true;
+      }
+    } catch (e) {
+      console.warn("Hot-resume restore skipped:", e);
+    }
+    return false;
+  }
+
+  window.__chibiHotSwap = {
+    captureState: captureHotState,
+    applyHotPatch,
+    getTelemetry: () => ({
+      gameStarted,
+      levelIdx: currentLevelIdx,
+      gameMode,
+      coop2P,
+      activeChar,
+      starsCollected,
+      hearts,
+      girl: [+chars.girl.x.toFixed(2), +chars.girl.y.toFixed(2), +chars.girl.z.toFixed(2)],
+      boy: [+chars.boy.x.toFixed(2), +chars.boy.y.toFixed(2), +chars.boy.z.toFixed(2)],
+    }),
+  };
+
+  window.addEventListener("message", (ev) => {
+    const d = ev && ev.data;
+    if (!d || typeof d !== "object") return;
+    if (d.type === "chibi_capture_state") {
+      const snap = captureHotState(d.buildTag || "");
+      try { window.parent.postMessage({ type: "chibi_state_captured", reqId: d.reqId, snap }, "*"); } catch (e) {}
+    } else if (d.type === "chibi_hot_patch") {
+      applyHotPatch(d.patch);
+      try { window.parent.postMessage({ type: "chibi_hot_patch_applied", version: d.version }, "*"); } catch (e) {}
+    }
+  });
+
+  // Auto-join if opened with ?room=XXXX (or restore live hot-reload snapshot)
   const urlRoom = new URLSearchParams(location.search).get("room");
   loadLevel(0, true);
+  {
+    const bShInit = document.getElementById("btn-shading");
+    if (bShInit) {
+      bShInit.textContent = shadingMode === "lit" ? "✦ Cel Lit" : "Unlit";
+      bShInit.classList.toggle("active-sky", shadingMode === "lit");
+    }
+  }
   refreshTitleBadges();
+  syncHudLayout();
+  if (!urlRoom) restoreHotStateIfPresent();
   if (urlRoom) {
     document.getElementById("online-overlay").classList.remove("hidden");
     document.getElementById("join-code-input").value = urlRoom.toUpperCase();
     joinOnlineRoom(urlRoom);
   }
+  window.__chibiHotSwap.syncLayout = syncHudLayout;
   const loadingEl = document.getElementById("loading-overlay");
   loadingEl.style.opacity = "0";
   loadingEl.style.pointerEvents = "none";
   setTimeout(() => loadingEl.classList.add("hidden"), 300);
   requestAnimationFrame(frame);
-})().catch((err) => {
-  console.error("Chibi Skybound Co-op startup error:", err);
-  const sub = document.getElementById("loading-sub");
-  if (sub) sub.textContent = "Error: " + (err && err.message ? err.message : String(err));
-});
+}
+window.__bootEmbeddedChibiGame = function () {
+  if (window.__chibiBooted) return Promise.resolve();
+  window.__chibiBooted = true;
+  return __bootChibiSkybound().catch((err) => {
+    window.__chibiBooted = false;
+    console.error("Chibi Skybound Co-op startup error:", err);
+    const sub = document.getElementById("loading-sub");
+    if (sub) sub.textContent = "Error: " + (err && err.message ? err.message : String(err));
+  });
+};
+if (typeof window === "undefined" || !window.__CHIBI_EMBED_HOST__) {
+  window.__bootEmbeddedChibiGame();
+}

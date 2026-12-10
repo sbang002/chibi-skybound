@@ -1,0 +1,13 @@
+Channel,Scenario,Price_or_RPM,Est_Units_or_Plays,Gross_Revenue_USD,Platform_Fee_Pct,Platform_Fee_USD,Refund_VAT_Processing_USD,Upfront_Fixed_Costs_USD,Net_Profit_USD,Dev_Hours_Required,Net_Per_Hour_USD,Verdict
+Free_Web_GitHub_Pages_Itch_PWYW,Bear,$4.00 avg tip (0.6% conv),2500 plays (15 tips),60.00,10.0,6.00,7.44,3.00,43.56,14,3.11,GO
+Free_Web_GitHub_Pages_Itch_PWYW,Base,$5.00 avg tip (1.0% conv),25000 plays (250 tips),1250.00,10.0,125.00,136.25,3.00,985.75,16,61.61,GO
+Free_Web_GitHub_Pages_Itch_PWYW,Bull,$5.00 avg tip (1.4% conv),150000 plays (2100 tips),10500.00,10.0,1050.00,1144.50,53.00,8252.50,20,412.63,GO
+Web_Portal_HTML5_Poki_CrazyGames,Bear,$3.00 gross RPM (per 1k plays),80000 plays,240.00,50.0,120.00,12.00,150.00,-42.00,45,-0.93,GO
+Web_Portal_HTML5_Poki_CrazyGames,Base,$5.00 gross RPM (per 1k plays),1200000 plays,6000.00,50.0,3000.00,300.00,200.00,2500.00,50,50.00,GO
+Web_Portal_HTML5_Poki_CrazyGames,Bull,$7.50 gross RPM (per 1k plays),8000000 plays,60000.00,50.0,30000.00,3000.00,300.00,26700.00,60,445.00,GO
+Steam_Paid_Unity_Friends_Pass,Bear,$12.99 list ($10.00 real ASP),300 units,3000.00,30.0,738.00,540.00,900.00,822.00,280,2.94,CONDITIONAL
+Steam_Paid_Unity_Friends_Pass,Base,$12.99 list ($10.00 real ASP),3500 units,35000.00,30.0,8715.00,5950.00,1400.00,18935.00,280,67.63,CONDITIONAL
+Steam_Paid_Unity_Friends_Pass,Bull,$12.99 list ($10.00 real ASP),18000 units,180000.00,30.0,45360.00,28800.00,2400.00,103440.00,320,323.25,CONDITIONAL
+Mobile_App_Store_F2P_IAP,Bear,$0.09 ARPU (1.5% conv x $6.00),2000 installs,180.00,15.0,27.00,21.60,1624.00,-1492.60,520,-2.87,KILL
+Mobile_App_Store_F2P_IAP,Base,$0.20 ARPU (2.5% conv x $8.00),15000 installs,3000.00,15.0,450.00,360.00,6124.00,-3934.00,580,-6.78,KILL
+Mobile_App_Store_F2P_IAP,Bull,$0.30 ARPU (3.5% conv x $8.57),100000 installs,30000.00,15.0,4500.00,3600.00,17624.00,4276.00,680,6.29,KILL

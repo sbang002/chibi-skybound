@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "author": "Forge & Frame (Sora)",
+  "updatedAt": "2026-12-10T05:05:00Z",
+  "summary": "Initial Wave 2 live-sync channel ready",
+  "patch": {
+    "shadingMode": "unlit",
+    "showOutline": true
+  }
+}

@@ -1,0 +1,290 @@
+{
+  "sprint": "Sprint 01 (Wave 3 Genshin AAA Certified)",
+  "updatedAt": "2026-12-10T07:58:00Z",
+  "downvoteAutoKillThreshold": -3,
+  "baselineBenchmarkScore": 3.9,
+  "currentBenchmarkScore": 6.2,
+  "targetSprintScore": 7.7,
+  "qaGateVerdict": "P0_PASS_5_OF_5_WAVE3_GENSHIN",
+  "staticIntegrity": "9 PASS | 0 WARN | 0 FAIL (--strict)",
+  "projects": [
+    {
+      "id": "PROJ-009",
+      "name": "AAA Genshin Impact Graphics, Open-Sky Vistas & Teyvat UI/UX Overhaul (DIR-L001/L002)",
+      "status": "ACTIVE",
+      "verdict": "GO",
+      "stage": "SHIPPED_VERIFIED",
+      "ownerPod": "pod1_builders",
+      "reviewerPod": "pod2_qa",
+      "votes": 8,
+      "effortHours": 18,
+      "hardNumbers": "CERTIFIED: 5/5 P0 Playwright gates PASS (6/7 automated, 9/9 --strict); UI/UX 6.8->7.9/10 (beats 7.8 target!), Graphics 5.8->7.6/10, Environment 5.2->6.8/10, Overall 5.5->6.2/10 (+2.3 vs Wave 1). Genshin cel-lit default (exact Unlit preserved on L), silky chestnut hair sheen, backlit pastel sakura crowns, open-sky cumulus dome (Early-Z ordered), NaN mote bug fixed, FOV frustum culling (-41% desktop / -50% 2P / -57% mobile tris vs Wave 1), 0 px² HUD overlap everywhere.",
+      "expectedLift": "UI/UX -> 7.9 (Target Cleared); Graphics -> 7.6; Environment -> 6.8",
+      "artifacts": [
+        "index.html",
+        "game.js",
+        "GDD.md",
+        "village/pods/pod3_scouts/genshin_visual_spec.md",
+        "village/pods/pod1_builders/aaa_ui_ux_spec.md",
+        "village/pods/pod2_qa/qa_wave3_genshin_verification.md"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "PROJ-001",
+      "name": "P0/P1 QA Gate & Bug Sweep (HUD, KeyE/Enter, Netcode, Spawn Flash, Softlock)",
+      "status": "ACTIVE",
+      "verdict": "GO",
+      "stage": "SHIPPED_VERIFIED",
+      "ownerPod": "pod1_builders",
+      "reviewerPod": "pod2_qa",
+      "votes": 6,
+      "effortHours": 14,
+      "hardNumbers": "CERTIFIED: 6/6 P0 tickets VERIFIED_FIXED (12 VERIFIED_FIXED, 8 PARTIALLY_FIXED, 0 OPEN); 5/5 P0 Playwright gates PASS; mobile HUD overlap 31,306->0 px², desktop drawer overlap 16,506->0 px², load time 5.44s->2.83s (-48%), HUD mutations 15-16/f->1/f (-93.3%), tris/f -25.5%, getUniformLocation 0/f.",
+      "expectedLift": "QA Gates 2/8 PASS -> 8/8 PASS; UI/UX +2.0; Netcode +1.8",
+      "artifacts": [
+        "index.html",
+        "game.js",
+        "tests/static_integrity.mjs",
+        "tests/qa_sprint01.py"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "PROJ-002",
+      "name": "Red-String Story Arc, Named Duo (Hana & Ren) & Reactive Banter",
+      "status": "ACTIVE",
+      "verdict": "GO",
+      "stage": "SHIPPING_SPRINT_01",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod1_builders",
+      "votes": 4,
+      "effortHours": 14,
+      "hardNumbers": "14h effort, 15.3 KB gzip, 0 gameplay blocking; +18%–24% projected Ch1 completion lift, +15% Ch2 start lift, ROI efficiency 1.50; 8/8 Node self-tests PASS. Closes our #1 benchmark deficit (Story 1.5/10 vs 6.6/10 avg).",
+      "expectedLift": "Story_Narrative 1.5 -> 6.5+ (+5.0)",
+      "artifacts": [
+        "village/pods/pod3_scouts/prototypes/story_beats_module.js",
+        "village/pods/pod3_scouts/focus_ab_story_depth.md",
+        "game.js"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "PROJ-003",
+      "name": "3D Co-op Ping / 3-2-1 Sync Countdown & Dual HTML5 Gamepad API",
+      "status": "ACTIVE",
+      "verdict": "GO",
+      "stage": "SHIPPING_SPRINT_01",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod1_builders",
+      "votes": 5,
+      "effortHours": 10,
+      "hardNumbers": "10h effort, 0.00436 ms/frame zero-GC (10,000-frame benchmark), 181B WebRTC ping packet, ~96% W3C gamepad coverage unlocking 62%–74% couch 2P audience, -35%–50% onboarding friction (Portal 2 / Split Fiction standard).",
+      "expectedLift": "Coop_Comm +2.2; UI_UX +1.8",
+      "artifacts": [
+        "village/pods/pod3_scouts/prototypes/coop_ping_gamepad_module.js",
+        "village/pods/pod3_scouts/focus_cd_visuals_coop.md",
+        "game.js"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "PROJ-004",
+      "name": "Stylized Biome Atmosphere Shaders, Desert Exposure Fix & Zero-GC Particles",
+      "status": "ACTIVE",
+      "verdict": "GO",
+      "stage": "SHIPPING_SPRINT_01",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod1_builders",
+      "votes": 3,
+      "effortHours": 8,
+      "hardNumbers": "8h effort, 0.0358 ms/frame ambient / 0.0739 ms/frame at 512 particles (budget <0.30ms), fixes blown-out white Desert sand & 55–165m vs 70–185m fog mismatch, adds animated sky clouds & cached skyLoc (0 per-frame getUniformLocation).",
+      "expectedLift": "Graphics +1.8; Environment +1.5",
+      "artifacts": [
+        "village/pods/pod3_scouts/prototypes/visual_atmosphere_spec.js",
+        "village/pods/pod3_scouts/focus_cd_visuals_coop.md",
+        "game.js"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "PROJ-005",
+      "name": "Kinetic Synergy Combo Meter (1x–3x), Sector Splits & Isolated Mastery PBs",
+      "status": "ACTIVE",
+      "verdict": "GO",
+      "stage": "SHIPPING_SPRINT_01",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod1_builders",
+      "votes": 4,
+      "effortHours": 28,
+      "hardNumbers": "16h Synergy + 12h Splits/Mastery; ROI 1.63; +22%–30% replay intent; unlocks Cozy Mode mastery & S+ Harmony Rank; fixes BUG-016 where Cozy runs overwrote Arcade S-Ranks; 13/13 prototype tests PASS.",
+      "expectedLift": "Gameplay_Feel +1.2; Depth_Replayability +1.8",
+      "artifacts": [
+        "village/pods/pod3_scouts/prototypes/synergy_setpiece_module.js",
+        "village/pods/pod3_scouts/prototypes/replay_mastery_module.js",
+        "game.js"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "PROJ-006",
+      "name": "Free Web Launch (GitHub Pages + itch.io PWYW) & CrazyGames HTML5 Portal",
+      "status": "ACTIVE",
+      "verdict": "GO",
+      "stage": "READY_FOR_DISTRIBUTION",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod4_command",
+      "votes": 3,
+      "effortHours": 66,
+      "hardNumbers": "Exploits 3.56 MB pure WebGL load moat (beats 25–60 MB Unity rivals). itch.io PWYW Base: $985.75 net ($61.61/hr, 10% fee + 2.9%+$0.30 Stripe). CrazyGames Non-Exclusive Base: 1.2M plays @ $5 RPM -> $2,500 net ($50/hr; Bull $26,700 / $445/hr).",
+      "expectedLift": "Validated $3.5k–$35k Base-to-Bull web funnel + Steam wishlists",
+      "artifacts": [
+        "village/pods/pod3_scouts/pnl_distribution_model.csv",
+        "village/pods/pod3_scouts/focus_ef_replayability_pnl.md"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "PROJ-007",
+      "name": "70/30 Tethered Chapter Restructure & Sector-6 Storm Seal Set-Piece",
+      "status": "ACTIVE",
+      "verdict": "CONDITIONAL",
+      "stage": "SPRINT_02_GATED",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod2_qa",
+      "votes": 2,
+      "effortHours": 28,
+      "hardNumbers": "12h Ch1 vertical slice (28h all 4 chapters); projected -25%–32% mid-chapter drop-off & +3.4 Length_Pacing lift. Gate: unlock Sprint 02 after Sprint 01 hits 100% P0 QA PASS; expand Ch2–4 only if Solo-Swap clear >=85% & WebRTC sync <120ms.",
+      "expectedLift": "Length_Pacing 3.4 -> 7.8; Gameplay_Feel +2.0",
+      "artifacts": [
+        "village/pods/pod3_scouts/prototypes/synergy_setpiece_module.js",
+        "village/pods/pod2_qa/coop_benchmark_report.md"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "PROJ-008",
+      "name": "Steam Paid ($12.99) Unity Friend's Pass + Metered Cloudflare TURN",
+      "status": "ACTIVE",
+      "verdict": "CONDITIONAL",
+      "stage": "SPRINT_03_GATED",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod4_command",
+      "votes": 1,
+      "effortHours": 280,
+      "hardNumbers": "Steam 30% cut + ~7% VAT + ~10.5% refunds = 58.1% net-to-gross ($100 Direct fee). Base 3,500 units -> $18,935 net ($67.63/hr); Bear 300 units -> $822 ($2.94/hr). Gate: commit 280h Unity/Steamworks port ONLY after Web build clears >=7.5/10 QA & >=5,000–7,000 wishlists; activate Cloudflare TURN (1,000 GB/mo free) at >=200 rooms/mo.",
+      "expectedLift": "Base $18.9k / Bull $103.4k commercial upside",
+      "artifacts": [
+        "village/pods/pod3_scouts/pnl_distribution_model.csv",
+        "village/pods/pod1_builders/unity_parity_audit.md"
+      ],
+      "killReason": null
+    },
+    {
+      "id": "KILL-001",
+      "name": "Expand 360-Puzzle Codex from 30 -> 60 Solo Mechanics",
+      "status": "KILLED",
+      "verdict": "KILL",
+      "stage": "KILLED",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod2_qa",
+      "votes": -4,
+      "effortHours": 145,
+      "hardNumbers": "145 dev hrs, +3,000 LOC bloat on 8,476-line game.js, 2.0x QA matrix explosion, projected -6% to -10% completion lift from tutorial fatigue. Portal 2 (98% Steam #1) succeeds with ~6 combinatorial tools.",
+      "expectedLift": "Negative (-6% to -10% completion)",
+      "artifacts": [
+        "village/pods/pod2_qa/coop_benchmark_report.md",
+        "village/pods/pod3_scouts/focus_ab_story_depth.md"
+      ],
+      "killReason": "29/30 existing mechanics are already solo arena switches; adding 30 more bloats maintenance (+3,000 LOC) and lowers completion rate (-6% to -10%) vs deepening true 2P tethered co-op."
+    },
+    {
+      "id": "KILL-002",
+      "name": "Mobile App Store F2P IAP Port & Cosmetics Microtransaction Shop",
+      "status": "KILLED",
+      "verdict": "KILL",
+      "stage": "KILLED",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod4_command",
+      "votes": -5,
+      "effortHours": 580,
+      "hardNumbers": "580 dev hrs; 2026 CPI ($2.24 iOS / $1.12 Android) vs $0.20 indie F2P ARPU (2.5% conv x $8 ARPPU) yields -$3,934.00 Base net (-$6.78/hr) and -$1,492.60 Bear net (-$2.87/hr) even with 15% Small Business fee.",
+      "expectedLift": "Negative (-$3,934 Base P&L)",
+      "artifacts": [
+        "village/pods/pod3_scouts/pnl_distribution_model.csv",
+        "village/pods/pod3_scouts/focus_ef_replayability_pnl.md"
+      ],
+      "killReason": "Proven negative unit economics (-$3,934 Base Net / -$6.78/hr on 580h) plus anti-cozy PC backlash; browser WebGL + Steam Remote Play already reach mobile for $0."
+    },
+    {
+      "id": "KILL-003",
+      "name": "Real-Time Cascaded Shadow Maps (CSM) + Screen-Space Reflections (SSR)",
+      "status": "KILLED",
+      "verdict": "KILL",
+      "stage": "KILLED",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod1_builders",
+      "votes": -4,
+      "effortHours": 42,
+      "hardNumbers": "42+ dev hrs; adds +440–650 draw calls in 2P Split-Screen and +7.8–14.6 ms GPU frame time, dropping Intel UHD / mobile 2P split to 24–38 FPS and breaking WebGL1 fallback.",
+      "expectedLift": "Severe FPS regression (24–38 FPS)",
+      "artifacts": [
+        "village/pods/pod3_scouts/focus_cd_visuals_coop.md"
+      ],
+      "killReason": "Blows GPU frame budget (+7.8–14.6 ms) on integrated/mobile devices when 2P split already renders 1.58M tris; stylized atmosphere shaders (PROJ-004) achieve ~85% visual lift at <0.4 ms."
+    },
+    {
+      "id": "KILL-004",
+      "name": "Full Branching Dialogue Trees, Multiple Endings & Voiced Cutscenes",
+      "status": "KILLED",
+      "verdict": "KILL",
+      "stage": "KILLED",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod4_command",
+      "votes": -4,
+      "effortHours": 185,
+      "hardNumbers": "185 dev hrs, +45–80 MB audio/asset bloat (destroying 3.56 MB instant web load & CrazyGames 20 MB cap), -12% to -18% 2P flow penalty, ROI efficiency 0.02 (net negative).",
+      "expectedLift": "ROI 0.02; destroys 3.56 MB web load moat",
+      "artifacts": [
+        "village/pods/pod3_scouts/focus_ab_story_depth.md"
+      ],
+      "killReason": "185h sunk cost + 45–80 MB audio bloat breaks instant-load browser distribution and stalls 2P co-op pacing (-12% to -18%); replaced by 15 KB non-blocking banter (PROJ-002)."
+    },
+    {
+      "id": "KILL-005",
+      "name": "Custom Level Editor + Self-Hosted coturn VPS & Leaderboard Backend",
+      "status": "KILLED",
+      "verdict": "KILL",
+      "stage": "KILLED",
+      "ownerPod": "pod3_scouts",
+      "reviewerPod": "pod4_command",
+      "votes": -3,
+      "effortHours": 410,
+      "hardNumbers": "350h Level Editor (<2% creator attach, $2.70/hr ROI, parked in GDD.md) + 60h server + $360–$720/yr fixed coturn VPS burn for <1 GB/mo beta traffic.",
+      "expectedLift": "$2.70/hr ROI + fixed monthly burn",
+      "artifacts": [
+        "village/pods/pod3_scouts/focus_ef_replayability_pnl.md",
+        "village/pods/pod3_scouts/focus_cd_visuals_coop.md"
+      ],
+      "killReason": "Massive 410h sink + recurring server burn before product-market fit; replaced by $0 shareable Keepsake Postcard codes and free multi-STUN (with Cloudflare metered TURN gated on scale)."
+    },
+    {
+      "id": "KILL-006",
+      "name": "Parallel Unity Feature-Chasing During Sprint 01–02 Core Iteration",
+      "status": "KILLED",
+      "verdict": "KILL",
+      "stage": "KILLED",
+      "ownerPod": "pod1_builders",
+      "reviewerPod": "pod2_qa",
+      "votes": -3,
+      "effortHours": 120,
+      "hardNumbers": "ChibiSkyboundUnity has 4 P0 blockers (TrapFloor collider softlock, stripped shaders, sync File.Read WebGL crash, AudioClip.Create native leak), Solo-Swap only, and 2/30 mechanics. Double-building halves velocity.",
+      "expectedLift": "-50% core velocity during iteration",
+      "artifacts": [
+        "village/pods/pod1_builders/unity_parity_audit.md",
+        "village/pods/pod2_qa/coop_benchmark_report.md"
+      ],
+      "killReason": "Maintaining two engines concurrently during rapid gameplay redesign wastes ~120h; freeze Unity feature expansion until WebGL core clears >=7.5/10 QA bar & Steam wishlist gate (PROJ-008)."
+    }
+  ]
+}
