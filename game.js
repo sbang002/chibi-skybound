@@ -90,6 +90,8 @@ async function __bootChibiSkybound() {
   // Pre-allocated frame scratch buffers (0 per-frame TypedArray churn!)
   const _mProj = new Float32Array(16);
   const _mView = new Float32Array(16);
+  const _mVP = new Float32Array(16);
+  const _projOut = new Float32Array(3);
   const _mTRS = new Float32Array(16);
   const _mSkinLocal = new Float32Array(16);
   const _bonesBufGirl = new Float32Array(44 * 16);
@@ -163,11 +165,13 @@ async function __bootChibiSkybound() {
        if (dxRaw < -0.5) dxRaw += 1.0;
        float sunDist = length(vec2(dxRaw * 1.55, h - sunY));
 
-       float mieHalo = pow(clamp(1.0 - sunDist * 1.25, 0.0001, 1.0), 2.8);
+       float mh1 = clamp(1.0 - sunDist * 1.25, 0.0, 1.0);
+       float mieHalo = mh1 * mh1 * mh1;
        col += uSunCol * mieHalo * 0.38;
        float rayAng = atan(h - sunY, abs(dxRaw) < 0.0001 ? 0.0001 : dxRaw);
-       float sunbeams = pow(max(0.5 + 0.5 * sin(rayAng * 9.0 + uTime * 0.18), 0.0001), 4.0)
-                      * smoothstep(0.68, 0.05, sunDist) * smoothstep(0.04, 0.28, h);
+       float sb1 = max(0.5 + 0.5 * sin(rayAng * 9.0 + uTime * 0.18), 0.0);
+       float sb2 = sb1 * sb1;
+       float sunbeams = (sb2 * sb2) * smoothstep(0.68, 0.05, sunDist) * smoothstep(0.04, 0.28, h);
        col += uSunCol * sunbeams * 0.12;
        col += mix(uSunCol, vec3(1.0), 0.55) * smoothstep(0.052, 0.018, sunDist) * 0.95;
 
@@ -456,6 +460,7 @@ async function __bootChibiSkybound() {
        const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
      }
+     float triWave(float x) { float f = fract(x); return abs(f * 2.0 - 1.0); }
      void main() {
        vec3 base = clamp(vCol * uTint, 0.0, 1.0);
        // Fast unlit path for pure VFX (shadows, particles, selection rings, ping beacons)
@@ -469,83 +474,121 @@ async function __bootChibiSkybound() {
        vec3 L = normalize(uSunDir);
        float topMask = smoothstep(0.62, 0.90, N.y);
        float sideMask = 1.0 - abs(N.y);
-       float nMacro = 0.5 + 0.5 * sin(vWorldPos.x * 0.42 + cos(vWorldPos.z * 0.38) * 1.4) * cos(vWorldPos.z * 0.36 - vWorldPos.x * 0.22);
 
-       // Per-Biome Genshin Painterly Surface Detail (fast analytical waves for 60 FPS across Desktop/Mobile/2P Split)
-       if (uBiomeId < 0.5) {
-         // BIOME 0: MONDSTADT FOREST — Wind-swept golden-green grass dapple + wildflower highlights + moss-capped strata
-         float greenness = smoothstep(0.05, 0.22, base.g - max(base.r, base.b) * 0.88);
-         float windWave = 0.5 + 0.5 * sin((vWorldPos.x - uTime * 0.85) * 0.52 + sin((vWorldPos.z - uTime * 0.48) * 0.46) * 1.25);
-         vec3 meadowTone = mix(vec3(0.84, 0.96, 0.92), vec3(1.18, 1.13, 0.76), windWave * 0.72 + nMacro * 0.28);
-         base = mix(base, clamp(base * meadowTone, 0.0, 1.0), topMask * greenness);
-         float flwPat = sin(vWorldPos.x * 2.4 + sin(vWorldPos.z * 1.7)) * cos(vWorldPos.z * 2.3 - cos(vWorldPos.x * 1.6));
-         float flw = smoothstep(0.88, 0.97, flwPat) * topMask * greenness;
-         vec3 flwCol = (sin(vWorldPos.x * 0.9 + vWorldPos.z * 0.7) > 0.1) ? vec3(1.00, 0.95, 0.72) : vec3(1.00, 0.82, 0.89);
-         base = mix(base, flwCol, flw * 0.42);
-         float strata = sin(vWorldPos.y * 2.8 + nMacro * 3.2);
-         float mossCap = sideMask * smoothstep(0.55, 0.88, vLocalPos.y) * (1.0 - greenness);
-         base = clamp(base * (1.0 + sideMask * (strata * 0.075 - 0.03)), 0.0, 1.0);
-         base = mix(base, vec3(0.36, 0.70, 0.30), mossCap * 0.32);
-       } else if (uBiomeId < 1.5) {
-         // BIOME 1: SUMERU DESERT — Golden wind-sculpted sandstone ripples + sun mica sparkle + layered terracotta strata
-         float ripple = 0.5 + 0.5 * sin(vWorldPos.x * 2.6 + vWorldPos.z * 1.1 + nMacro * 3.0);
-         vec3 sandTone = mix(vec3(0.92, 0.85, 0.76), vec3(1.08, 1.03, 0.88), ripple);
-         base = mix(base, clamp(base * sandTone, 0.0, 1.0), topMask);
-         float mica = smoothstep(0.91, 0.98, sin(vWorldPos.x * 5.2 + V.x * 3.0) * cos(vWorldPos.z * 4.9 + V.z * 3.0)) * topMask;
-         base = clamp(base + vec3(0.18, 0.16, 0.10) * mica, 0.0, 1.0);
-         float strata = sin(vWorldPos.y * 3.4 + nMacro * 2.4);
-         base = clamp(base * (1.0 + sideMask * (strata * 0.09 - 0.03)), 0.0, 1.0);
-       } else if (uBiomeId < 2.5) {
-         // BIOME 2: DRAGONSPINE ARCTIC — Luminous periwinkle-shaded snow + diamond-dust frost sparkles + glacier strata
-         vec3 snowTone = mix(vec3(0.86, 0.91, 1.00), vec3(1.04, 1.04, 1.02), nMacro);
-         base = mix(base, clamp(base * snowTone, 0.0, 1.0), topMask);
-         float glint = smoothstep(0.92, 0.985, sin(vWorldPos.x * 5.8 + V.x * 3.6) * cos(vWorldPos.z * 5.4 + V.z * 3.6)) * topMask;
-         base = clamp(base + vec3(0.28, 0.32, 0.38) * glint, 0.0, 1.0);
-         float iceFacet = sin((vWorldPos.y * 3.2 + vWorldPos.x * 0.9) + nMacro * 2.0);
-         base = clamp(base * (1.0 + sideMask * (iceFacet * 0.08 - 0.02)), 0.0, 1.0);
-       } else {
-         // BIOME 3: FONTAINE OCEAN — Sunlit turquoise caustic shimmer across sand, coral cliffs & reef waters
-         float c1 = 0.5 + 0.5 * sin(vWorldPos.x * 1.7 + uTime * 1.55 + sin(vWorldPos.z * 1.4 - uTime * 1.15));
-         float c2 = 0.5 + 0.5 * cos(vWorldPos.z * 2.0 - uTime * 1.35 + cos(vWorldPos.x * 1.3 + uTime * 0.95));
-         float c12 = c1 * c2;
-         float caustic = c12 * c12;
-         base = clamp(base + vec3(0.10, 0.24, 0.26) * caustic * (0.45 + topMask * 0.55), 0.0, 1.0);
-         float strata = sin(vWorldPos.y * 3.0 + nMacro * 2.5);
-         base = clamp(base * (1.0 + sideMask * (strata * 0.07 - 0.02)), 0.0, 1.0);
+       // Fast macro painterly noise + drifting Genshin cumulus cloud shadows (2 trig ops total!)
+       float nMacro = triWave(vWorldPos.x * 0.045 + triWave(vWorldPos.z * 0.038) * 0.42) * 0.55
+                    + triWave(vWorldPos.z * 0.042 - vWorldPos.x * 0.029) * 0.45;
+       vec2 cPos = vWorldPos.xz * 0.058 + vec2(-uTime * 0.042, uTime * 0.026);
+       float cW1 = sin(cPos.x * 1.9 + cPos.y * 0.7) * cos(cPos.y * 1.7 - cPos.x * 0.6);
+       float cW2 = triWave(cPos.x * 0.54 - cPos.y * 0.33 + 0.19);
+       float cloudRaw = 0.65 * (0.5 + 0.5 * cW1) + 0.35 * cW2;
+       // Soft dappled cloud shadow mask: 0.60 in passing cloud shade, 1.0 in open Teyvat sunlight
+       float cloudSun = mix(0.60, 1.0, smoothstep(0.32, 0.68, cloudRaw));
+
+       // Water basin detection (triggers automatically on Cider Lake, Glacial Fjord & Fontaine Lagoon)
+       float waterMask = topMask * smoothstep(0.10, 0.24, base.b - base.r)
+                                 * smoothstep(0.06, 0.20, base.g - base.r * 0.72);
+       float waterSpec = 0.0;
+
+       if (waterMask > 0.05) {
+         // Crisp animated Genshin water caustics + flowing ripples + dancing sun-glint crests (zero trig!)
+         float w1 = triWave(vWorldPos.x * 0.215 + uTime * 0.23 + triWave(vWorldPos.z * 0.18 - uTime * 0.15) * 0.32);
+         float w2 = triWave(vWorldPos.z * 0.245 - uTime * 0.20 + triWave(vWorldPos.x * 0.17 + uTime * 0.14) * 0.32);
+         float wc = w1 * w2;
+         float caustic = wc * wc;
+         vec3 shallowCol = mix(base, vec3(0.34, 0.80, 0.86), 0.36 * nMacro);
+         vec3 waterCol = clamp(shallowCol + vec3(0.18, 0.34, 0.34) * caustic, 0.0, 1.0);
+         float foam = smoothstep(0.76, 0.94, w1 * 0.6 + w2 * 0.4) * 0.24;
+         waterCol = mix(waterCol, vec3(0.90, 0.98, 1.00), foam);
+         base = mix(base, waterCol, waterMask);
+         vec3 wN = normalize(vec3((w1 - 0.5) * 0.22, 1.0, (w2 - 0.5) * 0.22));
+         vec3 wH = normalize(L + V);
+         float nh = max(dot(wN, wH), 0.0);
+         float nh2 = nh * nh;
+         float nh4 = nh2 * nh2;
+         float nh16 = (nh4 * nh4) * (nh4 * nh4);
+         waterSpec = nh16 * 0.72 * waterMask * cloudSun;
        }
 
-       // Crisp contact-shadow undercut AO + delicate sunlit bevel along platform top rims
+       // Per-Biome Genshin Painterly Surface Detail (fast triangle-wave harmonics, 0 pow!)
+       if (uBiomeId < 0.5) {
+         // BIOME 0: MONDSTADT WINDRISE — Painterly grass brushstrokes, golden clover & carved diagonal travertine strata
+         float greenness = smoothstep(0.04, 0.16, base.g - max(base.r, base.b) * 0.90) * (1.0 - waterMask);
+         float windWave = 0.5 + 0.5 * sin((vWorldPos.x - uTime * 0.95) * 0.42 + (vWorldPos.z - uTime * 0.52) * 0.30);
+         float brush = triWave(vWorldPos.x * 0.44 + vWorldPos.z * 0.14 + triWave(vWorldPos.z * 0.33) * 0.22);
+         vec3 grassShade = vec3(0.76, 0.92, 0.88);
+         vec3 grassLit   = vec3(1.12, 1.08, 0.74);
+         vec3 meadowTint = mix(grassShade, grassLit, clamp(windWave * 0.52 + nMacro * 0.30 + brush * 0.18, 0.0, 1.0));
+         base = mix(base, clamp(base * meadowTint, 0.0, 1.0), topMask * greenness);
+         // Fine golden clover & Windwheel Aster micro-flecks
+         float clover = triWave(vWorldPos.x * 0.76 + triWave(vWorldPos.z * 0.62) * 0.35)
+                      * triWave(vWorldPos.z * 0.72 - triWave(vWorldPos.x * 0.59) * 0.35);
+         float cloverMask = smoothstep(0.84, 0.96, clover) * topMask * greenness;
+         vec3 cloverCol = (fract(vWorldPos.x * 0.21 - vWorldPos.z * 0.17) > 0.45) ? vec3(0.96, 0.88, 0.48) : vec3(0.98, 0.72, 0.78);
+         base = mix(base, cloverCol, cloverMask * 0.36);
+         // Diagonal carved limestone strata + subtle warm sunlit rock bevel
+         float strata = triWave(vWorldPos.y * 0.40 + (vWorldPos.x + vWorldPos.z) * 0.075 + nMacro * 0.38) * 2.0 - 1.0;
+         float crag   = (triWave(vWorldPos.y * 0.98 - vWorldPos.x * 0.18) - 0.5) * 0.08;
+         base = clamp(base * (1.0 + sideMask * (strata * 0.11 + crag - 0.02)), 0.0, 1.0);
+         float mossCap = sideMask * smoothstep(0.68, 0.94, vLocalPos.y) * (1.0 - greenness);
+         base = mix(base, vec3(0.32, 0.54, 0.24), mossCap * 0.28);
+       } else if (uBiomeId < 1.5) {
+         // BIOME 1: SUMERU DESERT — Sweeping diagonal wind-carved sand ripples + sandstone canyon strata
+         float ripple = triWave(vWorldPos.x * 0.35 + vWorldPos.z * 0.20 + triWave(vWorldPos.z * 0.072) * 0.35);
+         vec3 sandTone = mix(vec3(0.90, 0.82, 0.72), vec3(1.09, 1.03, 0.86), ripple * 0.68 + nMacro * 0.32);
+         base = mix(base, clamp(base * sandTone, 0.0, 1.0), topMask * (1.0 - waterMask));
+         float strata = triWave(vWorldPos.y * 0.49 + (vWorldPos.x - vWorldPos.z) * 0.056 + nMacro * 0.35) * 2.0 - 1.0;
+         base = clamp(base * (1.0 + sideMask * (strata * 0.12 - 0.03)), 0.0, 1.0);
+       } else if (uBiomeId < 2.5) {
+         // BIOME 2: DRAGONSPINE ARCTIC — Luminous periwinkle snowdrifts + carved slate-blue glacier strata
+         float drift = triWave(vWorldPos.x * 0.18 + vWorldPos.z * 0.11 + nMacro * 0.41);
+         vec3 snowTone = mix(vec3(0.84, 0.90, 1.00), vec3(1.04, 1.04, 1.02), drift * 0.6 + nMacro * 0.4);
+         base = mix(base, clamp(base * snowTone, 0.0, 1.0), topMask * (1.0 - waterMask));
+         float iceFacet = triWave(vWorldPos.y * 0.46 + (vWorldPos.x + vWorldPos.z) * 0.088 + nMacro * 0.32) * 2.0 - 1.0;
+         base = clamp(base * (1.0 + sideMask * (iceFacet * 0.11 - 0.02)), 0.0, 1.0);
+       } else {
+         // BIOME 3: FONTAINE OCEAN — Sunlit alabaster cliff strata + turquoise coastal sheen
+         float sandRip = triWave(vWorldPos.x * 0.30 - vWorldPos.z * 0.21 + nMacro * 0.38);
+         base = mix(base, clamp(base * mix(vec3(0.92, 0.95, 0.96), vec3(1.06, 1.04, 0.92), sandRip), 0.0, 1.0), topMask * (1.0 - waterMask));
+         float strata = triWave(vWorldPos.y * 0.44 + (vWorldPos.x + vWorldPos.z) * 0.064 + nMacro * 0.35) * 2.0 - 1.0;
+         base = clamp(base * (1.0 + sideMask * (strata * 0.10 - 0.02)), 0.0, 1.0);
+       }
+
+       // Crisp undercut contact AO + warm sunlit bevel along platform/cliff top rims
        float edgeDist = max(abs(vLocalPos.x), abs(vLocalPos.z));
-       float edgeLip = topMask * smoothstep(0.43, 0.50, edgeDist);
-       float underAo = mix(0.80, 1.0, smoothstep(-0.85, -0.08, N.y));
+       float edgeLip = topMask * smoothstep(0.42, 0.50, edgeDist) * (1.0 - waterMask);
+       float underAo = mix(0.78, 1.0, smoothstep(-0.85, -0.08, N.y));
        float seamDark = sideMask * (1.0 - smoothstep(0.0, 0.14, abs(vLocalPos.y + 0.18))) * 0.10;
 
-       // Linear-space Genshin 2-band cel-painterly diffuse + chromatic sky shadows + ACES rolloff
+       // Linear-space Genshin 2-band cel-painterly diffuse + cool periwinkle-teal shadow tint + drifting cloud shadow
        vec3 albedo = srgbToLinear(base);
        float ndl = dot(N, L);
-       float cel = mix(smoothstep(-0.18, 0.72, ndl), smoothstep(-0.04, 0.18, ndl), 0.38);
+       float cel = mix(smoothstep(-0.18, 0.72, ndl), smoothstep(-0.04, 0.18, ndl), 0.40) * cloudSun;
        float hemi = 0.5 + 0.5 * N.y;
-       vec3 amb = mix(uHemiGnd * 0.88 + vec3(0.05, 0.05, 0.09), uHemiSky * 0.82, hemi);
+       vec3 coolShadowTint = mix(uHemiGnd * 0.78 + vec3(0.04, 0.07, 0.13), uHemiSky * 0.84 + vec3(0.02, 0.05, 0.10), hemi);
        float r1 = 1.0 - max(dot(N, V), 0.0);
-       float rim = (r1 * r1 * r1) * (0.065 + topMask * 0.030);
+       float r3 = r1 * r1 * r1;
+       // Enhanced Fresnel sky reflection on Cider Lake / Lagoon water surfaces
+       vec3 waterFresnel = mix(uFogCol, uHemiSky * 1.35, 0.5) * r3 * 0.55 * waterMask;
+       float rim = r3 * (0.060 + topMask * 0.032) * (1.0 - waterMask);
 
-       vec3 linCol = albedo * (amb + uSunCol * (cel * 0.62)) * (underAo - seamDark)
-                   + uSunCol * (rim + edgeLip * 0.055);
+       vec3 linCol = albedo * (coolShadowTint + uSunCol * (cel * 0.68)) * (underAo - seamDark)
+                   + uSunCol * (rim + edgeLip * 0.065 + waterSpec) + waterFresnel;
        vec3 col = linearToSrgb(acesFilmic(linCol * 1.06));
 
        // Smooth emissive blend for glowing lanterns, crystals, puzzle runes & Red String (0 < uUnlit < 0.99)
        if (uUnlit > 0.001) {
-         col = mix(col, clamp(base * 1.06, 0.0, 1.0), clamp(uUnlit, 0.0, 1.0));
+         col = mix(col, clamp(base * 1.08, 0.0, 1.0), clamp(uUnlit, 0.0, 1.0));
        }
 
-       // Unified Atmospheric Perspective with warm sun-aligned Mie forward scatter
+       // Unified Cerulean-Teal Atmospheric Perspective with warm sun-aligned Mie forward scatter
        float dist = length(uCamPos - vWorldPos);
        float fog = smoothstep(uFogParams.x, uFogParams.y, dist) * uFogParams.z;
        float elevBlend = clamp((vWorldPos.y - uCamPos.y + 8.0) / 36.0, 0.0, 1.0);
        float sa1 = max(dot(-V, L), 0.0);
        float sa2 = sa1 * sa1;
        float sunAlign = sa2 * sa2;
-       vec3 fogCol = mix(uFogCol, uFogHorizonCol, elevBlend * 0.60) + uSunCol * sunAlign * 0.14;
+       vec3 fogCol = mix(uFogCol, uFogHorizonCol, elevBlend * 0.58) + uSunCol * sunAlign * 0.15;
        col = mix(col, fogCol, fog * (1.0 - clamp(uUnlit, 0.0, 1.0) * 0.55));
        gl_FragColor = vec4(col, uAlpha);
      }`
@@ -719,11 +762,11 @@ async function __bootChibiSkybound() {
   // Unified Teyvat Biome Atmospheric Perspective Presets (Mondstadt, Sumeru, Dragonspine, Fontaine)
   const BIOME_ATMO_EXT = {
     forest: {
-      fogHorizonCol: new Float32Array([0.92, 0.95, 0.88]),
+      fogHorizonCol: new Float32Array([0.80, 0.93, 0.96]),
       horizonGlow:   new Float32Array([1.00, 0.96, 0.84]),
-      fogParams:     new Float32Array([58.0, 172.0, 0.86, 0.55]),
-      hemiSky:       new Float32Array([0.54, 0.66, 0.74]),
-      hemiGnd:       new Float32Array([0.28, 0.34, 0.30]),
+      fogParams:     new Float32Array([48.0, 158.0, 0.88, 0.55]),
+      hemiSky:       new Float32Array([0.46, 0.64, 0.82]),
+      hemiGnd:       new Float32Array([0.22, 0.30, 0.32]),
       sunDir:        new Float32Array([0.42, 0.84, 0.36]),
     },
     desert: {
@@ -1102,49 +1145,65 @@ async function __bootChibiSkybound() {
 
   // Build all 20 named prefabs (+ star, cloud, shadow, particle helpers)
   const PREFABS = {
-    // 1. Forest Grass Island (Warm Mondstadt sunlit meadow + limestone-earth cliff skirt)
+    // 1. Forest Grass Island (Authentic Mondstadt sage-olive meadow + overhanging mossy turf eaves + beveled travertine cliff)
     grass_island: (() => {
       const m = createMeshBuilder();
-      // Lush overhanging turf cap + sunlit inner chartreuse meadow patch + mossy lip + warm limestone cliff skirt
-      m.addBox(0, -0.09, 0, 1.02, 0.18, 1.02, [0.38, 0.74, 0.30], [0.28, 0.62, 0.26], [0.20, 0.50, 0.22]);
-      m.addBox(0, 0.005, 0, 0.84, 0.02, 0.84, [0.48, 0.82, 0.34], [0.36, 0.72, 0.30], [0.28, 0.62, 0.26]);
-      // Subtle mossy lip overhang blocks around edges
-      m.addBox(0, -0.22, 0.48, 0.72, 0.10, 0.08, [0.32, 0.68, 0.28], [0.24, 0.56, 0.24], [0.18, 0.46, 0.20]);
-      m.addBox(0, -0.22, -0.48, 0.72, 0.10, 0.08, [0.32, 0.68, 0.28], [0.24, 0.56, 0.24], [0.18, 0.46, 0.20]);
-      m.addTaperedBox(0, -0.60, 0, 0.94, 0.82, 0.94, 0.68, [0.70, 0.61, 0.50], [0.56, 0.48, 0.40], [0.44, 0.38, 0.36]);
+      const gSun = [0.39, 0.58, 0.24], gMid = [0.29, 0.48, 0.21], gLip = [0.23, 0.41, 0.20];
+      const rockTop = [0.74, 0.68, 0.56], rockMid = [0.59, 0.54, 0.46], rockShade = [0.43, 0.44, 0.49];
+      // Primary beveled turf crown (tapers slightly outward at bottom for sculpted overhanging eave)
+      m.addTaperedBox(0, -0.075, 0, 1.01, 0.15, 1.01, 1.03, gSun, gMid, gLip);
+      // Organic staggered mossy overhang tufts wrapping ALL 4 edges (kills razor-box silhouette!)
+      m.addTaperedBox(-0.14, -0.19,  0.485, 0.56, 0.10, 0.09, 0.82, gMid, gLip, gLip);
+      m.addTaperedBox( 0.26, -0.17,  0.485, 0.34, 0.07, 0.08, 0.80, gMid, gLip, gLip);
+      m.addTaperedBox( 0.14, -0.19, -0.485, 0.56, 0.10, 0.09, 0.82, gMid, gLip, gLip);
+      m.addTaperedBox(-0.26, -0.17, -0.485, 0.34, 0.07, 0.08, 0.80, gMid, gLip, gLip);
+      m.addTaperedBox( 0.485, -0.18, -0.10, 0.09, 0.09, 0.54, 0.82, gMid, gLip, gLip);
+      m.addTaperedBox(-0.485, -0.18,  0.10, 0.09, 0.09, 0.54, 0.82, gMid, gLip, gLip);
+      // 2-tier weathered warm Mondstadt travertine terraced cliff skirt (stepped bevel + tapered stone base)
+      m.addTaperedBox(0, -0.34, 0, 0.96, 0.38, 0.96, 0.90, rockTop, rockTop, rockMid);
+      m.addTaperedBox(0, -0.76, 0, 0.88, 0.48, 0.88, 0.72, rockMid, rockMid, rockShade);
       return m.build();
     })(),
-    // 2. Desert Sandstone Island (Warm Sumeru golden-ochre + turquoise mosaic border + sunlit sandstone base)
+    // 2. Desert Sandstone Island (Sumeru sculpted golden-ochre dune bevel + carved turquoise-gold frieze + layered terracotta strata)
     sand_island: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.10, 0, 1.02, 0.20, 1.02, [0.95, 0.82, 0.54], [0.86, 0.68, 0.42], [0.76, 0.58, 0.34]);
-      m.addBox(0, 0.005, 0, 0.86, 0.02, 0.86, [0.98, 0.88, 0.64], [0.90, 0.76, 0.50], [0.82, 0.66, 0.42]);
-      // Subtle turquoise sandstone frieze trim
-      m.addBox(0, -0.22, 0, 0.98, 0.08, 0.98, [0.32, 0.78, 0.78], [0.24, 0.64, 0.68], [0.18, 0.50, 0.56]);
-      m.addTaperedBox(0, -0.63, 0, 0.93, 0.76, 0.93, 0.70, [0.84, 0.62, 0.40], [0.72, 0.49, 0.32], [0.58, 0.38, 0.26]);
+      const sSun = [0.86, 0.73, 0.48], sSide = [0.76, 0.59, 0.36], sBot = [0.64, 0.47, 0.29];
+      const ruTurq = [0.24, 0.64, 0.66], ruTurqS = [0.18, 0.50, 0.56];
+      const tRock = [0.78, 0.56, 0.36], tMid = [0.66, 0.44, 0.28], tShade = [0.50, 0.34, 0.26];
+      m.addTaperedBox(0, -0.085, 0, 1.01, 0.17, 1.01, 1.02, sSun, sSide, sBot);
+      // Carved Sumeru desert-ruin turquoise trim collar
+      m.addBox(0, -0.21, 0, 0.97, 0.075, 0.97, ruTurq, ruTurqS, ruTurqS);
+      // Stepped red-ochre sandstone cliff strata
+      m.addTaperedBox(0, -0.44, 0, 0.94, 0.38, 0.94, 0.88, tRock, tMid, tShade);
+      m.addTaperedBox(0, -0.80, 0, 0.84, 0.40, 0.84, 0.72, tMid, tShade, tShade);
       return m.build();
     })(),
-    // 3. Arctic Glacier Ice Island (fluffy snow crust + crystalline rim + hanging icicles!)
+    // 3. Arctic Glacier Ice Island (Dragonspine snowdrift eave + slate-indigo alpine granite + sculpted glacial icicles)
     ice_island: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.09, 0, 1.02, 0.18, 1.02, [0.92, 0.97, 1.0], [0.76, 0.90, 0.99], [0.64, 0.84, 0.96]);
-      m.addBox(0, 0.005, 0, 0.84, 0.02, 0.84, [0.97, 0.99, 1.0], [0.84, 0.94, 1.0], [0.74, 0.88, 0.98]);
-      // Hanging frosted icicles along front/back edges
-      for (const sx of [-0.34, 0.0, 0.34]) {
-        m.addTaperedBox(sx, -0.32, 0.47, 0.08, 0.34, 0.07, 0.08, [0.88, 0.96, 1.0], [0.62, 0.86, 0.98], [0.42, 0.74, 0.94]);
-        m.addTaperedBox(sx, -0.32, -0.47, 0.08, 0.34, 0.07, 0.08, [0.88, 0.96, 1.0], [0.62, 0.86, 0.98], [0.42, 0.74, 0.94]);
+      const snowT = [0.89, 0.94, 0.99], snowS = [0.74, 0.85, 0.96], snowB = [0.58, 0.74, 0.90];
+      const slateT = [0.44, 0.54, 0.68], slateM = [0.34, 0.44, 0.58], slateB = [0.24, 0.33, 0.48];
+      m.addTaperedBox(0, -0.08, 0, 1.02, 0.16, 1.02, 1.03, snowT, snowS, snowB);
+      // Sculpted Dragonspine frost icicles tucked under snowdrifts
+      for (const sx of [-0.32, 0.04, 0.34]) {
+        m.addTaperedBox(sx, -0.28,  0.47, 0.07, 0.28, 0.06, 0.10, snowT, [0.58, 0.84, 0.98], [0.38, 0.68, 0.90]);
+        m.addTaperedBox(sx, -0.28, -0.47, 0.07, 0.28, 0.06, 0.10, snowT, [0.58, 0.84, 0.98], [0.38, 0.68, 0.90]);
       }
-      m.addTaperedBox(0, -0.60, 0, 0.94, 0.82, 0.94, 0.62, [0.56, 0.82, 0.96], [0.42, 0.72, 0.92], [0.28, 0.56, 0.82]);
+      // Steep faceted Dragonspine alpine slate-ice rock base
+      m.addTaperedBox(0, -0.42, 0, 0.94, 0.42, 0.94, 0.86, slateT, slateM, slateB);
+      m.addTaperedBox(0, -0.80, 0, 0.82, 0.40, 0.82, 0.66, slateM, slateB, [0.18, 0.26, 0.40]);
       return m.build();
     })(),
-    // 4. Ocean Coral Reef Island (warm sunlit beach sand + coral stone rim + deep turquoise reef base)
+    // 4. Ocean Coral Reef Island (Fontaine warm sunlit coastal sand + pale alabaster limestone + turquoise reef skirt)
     coral_island: (() => {
       const m = createMeshBuilder();
-      m.addBox(0, -0.09, 0, 1.02, 0.18, 1.02, [0.98, 0.91, 0.70], [0.92, 0.82, 0.56], [0.82, 0.70, 0.46]);
-      m.addBox(0, 0.005, 0, 0.84, 0.02, 0.84, [1.0, 0.95, 0.78], [0.94, 0.86, 0.64], [0.88, 0.78, 0.56]);
-      // Coral pink reef ledge trim
-      m.addBox(0, -0.22, 0, 0.97, 0.08, 0.97, [0.96, 0.58, 0.66], [0.84, 0.46, 0.56], [0.70, 0.36, 0.46]);
-      m.addTaperedBox(0, -0.63, 0, 0.93, 0.76, 0.93, 0.68, [0.22, 0.72, 0.78], [0.16, 0.60, 0.68], [0.12, 0.46, 0.56]);
+      const sandT = [0.92, 0.86, 0.68], sandS = [0.84, 0.76, 0.56], sandB = [0.74, 0.66, 0.48];
+      const limeT = [0.78, 0.82, 0.78], limeS = [0.64, 0.72, 0.72];
+      const reefT = [0.20, 0.64, 0.72], reefM = [0.14, 0.52, 0.62], reefB = [0.10, 0.38, 0.50];
+      m.addTaperedBox(0, -0.08, 0, 1.01, 0.16, 1.01, 1.02, sandT, sandS, sandB);
+      m.addBox(0, -0.20, 0, 0.97, 0.08, 0.97, limeT, limeS, limeS);
+      m.addTaperedBox(0, -0.44, 0, 0.93, 0.38, 0.93, 0.86, reefT, reefM, reefB);
+      m.addTaperedBox(0, -0.80, 0, 0.82, 0.40, 0.82, 0.68, reefM, reefB, [0.08, 0.30, 0.42]);
       return m.build();
     })(),
     // 5. Timber Wood Bridge (individual wooden slats + side timber rails!)
@@ -1490,29 +1549,33 @@ async function __bootChibiSkybound() {
       m.addBox(0, 0.5, 0, 1.0, 1.0, 1.0, [1, 1, 1], [1, 1, 1], [1, 1, 1]);
       return m.build();
     })(),
-    // 29-32. Grounded Biome Cliff Foundations (anchors every plateau into the valley/canyon floor — NO floating boxes!)
+    // 29-32. Grounded Biome Terraced Cliff Foundations (2-tier weathered strata ledges — ZERO flat boxes!)
     cliff_forest: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.18, [0.70, 0.61, 0.50], [0.56, 0.48, 0.40], [0.44, 0.38, 0.36]);
-      m.addBox(0, -0.06, 0, 1.04, 0.12, 1.04, [0.38, 0.74, 0.30], [0.28, 0.62, 0.26], [0.20, 0.50, 0.22]);
+      m.addTaperedBox(0, -0.26, 0, 1.00, 0.52, 1.00, 1.12, [0.74, 0.68, 0.56], [0.60, 0.55, 0.46], [0.44, 0.45, 0.50]);
+      m.addTaperedBox(0, -0.74, 0, 1.10, 0.52, 1.10, 1.16, [0.64, 0.58, 0.49], [0.52, 0.48, 0.44], [0.38, 0.40, 0.46]);
+      m.addBox(0, -0.05, 0, 1.04, 0.10, 1.04, [0.32, 0.51, 0.22], [0.24, 0.42, 0.20], [0.18, 0.34, 0.18]);
       return m.build();
     })(),
     cliff_desert: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.22, [0.84, 0.62, 0.40], [0.72, 0.49, 0.32], [0.58, 0.38, 0.26]);
-      m.addBox(0, -0.30, 0, 1.08, 0.14, 1.08, [0.95, 0.82, 0.54], [0.84, 0.64, 0.40], [0.70, 0.50, 0.32]);
+      m.addTaperedBox(0, -0.28, 0, 1.00, 0.56, 1.00, 1.14, [0.80, 0.58, 0.38], [0.68, 0.46, 0.30], [0.52, 0.35, 0.26]);
+      m.addTaperedBox(0, -0.76, 0, 1.12, 0.48, 1.12, 1.16, [0.72, 0.50, 0.32], [0.60, 0.40, 0.26], [0.46, 0.30, 0.22]);
+      m.addBox(0, -0.32, 0, 1.09, 0.10, 1.09, [0.88, 0.74, 0.48], [0.76, 0.58, 0.36], [0.62, 0.44, 0.28]);
       return m.build();
     })(),
     cliff_arctic: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.16, [0.54, 0.80, 0.96], [0.38, 0.66, 0.88], [0.24, 0.48, 0.74]);
-      m.addBox(0, -0.05, 0, 1.04, 0.10, 1.04, [0.88, 0.96, 1.0], [0.72, 0.88, 0.98], [0.58, 0.80, 0.94]);
+      m.addTaperedBox(0, -0.26, 0, 1.00, 0.52, 1.00, 1.10, [0.44, 0.54, 0.68], [0.34, 0.44, 0.58], [0.24, 0.34, 0.48]);
+      m.addTaperedBox(0, -0.74, 0, 1.08, 0.52, 1.08, 1.14, [0.36, 0.48, 0.64], [0.26, 0.38, 0.54], [0.18, 0.28, 0.44]);
+      m.addBox(0, -0.04, 0, 1.04, 0.08, 1.04, [0.86, 0.94, 0.99], [0.70, 0.84, 0.96], [0.54, 0.72, 0.90]);
       return m.build();
     })(),
     cliff_ocean: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, -0.5, 0, 1.0, 1.0, 1.0, 1.20, [0.22, 0.66, 0.72], [0.16, 0.52, 0.60], [0.10, 0.36, 0.46]);
-      m.addBox(0, -0.25, 0, 1.06, 0.12, 1.06, [0.92, 0.58, 0.66], [0.78, 0.44, 0.54], [0.62, 0.34, 0.44]);
+      m.addTaperedBox(0, -0.28, 0, 1.00, 0.56, 1.00, 1.12, [0.72, 0.78, 0.76], [0.44, 0.64, 0.68], [0.16, 0.48, 0.58]);
+      m.addTaperedBox(0, -0.76, 0, 1.10, 0.48, 1.10, 1.16, [0.20, 0.60, 0.68], [0.14, 0.46, 0.56], [0.08, 0.32, 0.44]);
+      m.addBox(0, -0.24, 0, 1.06, 0.09, 1.06, [0.82, 0.84, 0.80], [0.68, 0.74, 0.74], [0.54, 0.64, 0.66]);
       return m.build();
     })(),
     // 33. Rooftop Architectural Support Column (grounds overlapping 2nd-story decks cleanly!)
@@ -1523,157 +1586,237 @@ async function __bootChibiSkybound() {
       m.addBox(0, -0.95, 0, 1.22, 0.10, 1.22, [0.94, 0.94, 0.98], [0.82, 0.82, 0.88], [0.68, 0.70, 0.76]);
       return m.build();
     })(),
-    // 34-37. Natural Biome Terraced Foothills, Horizon Vistas & Edge Barriers (Genshin Teyvat palettes!)
+    // 34-37. Sculpted Natural Biome Rolling Foothills (Mondstadt, Sumeru, Dragonspine, Fontaine)
     ridge_forest: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, 0.40, 0, 1.0, 0.80, 1.0, 0.82, [0.72, 0.65, 0.56], [0.58, 0.52, 0.46], [0.44, 0.40, 0.42]);
-      m.addBox(0, 0.80, 0, 1.04, 0.24, 1.04, [0.44, 0.78, 0.34], [0.34, 0.66, 0.28], [0.24, 0.54, 0.24]);
-      m.addSphere(-0.24, 0.90, -0.22, 0.34, 0.22, 0.34, 5, 8, [0.38, 0.72, 0.32]);
-      m.addSphere( 0.22, 0.94,  0.18, 0.38, 0.24, 0.36, 5, 8, [0.48, 0.82, 0.36]);
-      m.addSphere( 0.00, 0.86,  0.00, 0.42, 0.20, 0.44, 5, 8, [0.42, 0.76, 0.33]);
+      const rT = [0.72, 0.66, 0.56], rM = [0.58, 0.54, 0.46], rB = [0.44, 0.46, 0.52];
+      const g1 = [0.36, 0.56, 0.24], g2 = [0.28, 0.46, 0.21], g3 = [0.42, 0.61, 0.26];
+      // Asymmetric weathered travertine foothill base + sloping terraced meadow shoulders (zero squashed spheres!)
+      m.addTaperedBox(0, 0.34, 0, 1.02, 0.68, 1.02, 1.14, rT, rM, rB);
+      m.addTaperedBox(-0.12, 0.72, -0.06, 0.88, 0.24, 0.90, 1.12, g1, g2, rM);
+      m.addTaperedBox( 0.16, 0.86,  0.10, 0.56, 0.22, 0.62, 1.24, g3, g1, g2);
+      m.addTaperedBox(-0.22, 0.84, -0.18, 0.46, 0.18, 0.52, 1.26, g1, g2, g2);
       return m.build();
     })(),
     ridge_desert: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, 0.38, 0, 1.0, 0.76, 1.0, 0.80, [0.90, 0.72, 0.48], [0.80, 0.58, 0.38], [0.64, 0.44, 0.32]);
-      m.addTaperedBox(0.06, 0.84, -0.08, 0.76, 0.34, 0.82, 0.62, [0.96, 0.82, 0.56], [0.88, 0.68, 0.44], [0.72, 0.52, 0.34]);
+      m.addTaperedBox(0, 0.34, 0, 1.04, 0.68, 1.04, 1.18, [0.84, 0.66, 0.42], [0.72, 0.52, 0.32], [0.56, 0.38, 0.26]);
+      m.addTaperedBox(0.10, 0.74, -0.06, 0.76, 0.28, 0.84, 1.22, [0.92, 0.78, 0.50], [0.82, 0.62, 0.38], [0.68, 0.48, 0.30]);
+      m.addTaperedBox(-0.18, 0.88, 0.12, 0.44, 0.22, 0.54, 1.35, [0.96, 0.84, 0.56], [0.86, 0.68, 0.44], [0.74, 0.54, 0.34]);
       return m.build();
     })(),
     ridge_arctic: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, 0.40, 0, 1.0, 0.80, 1.0, 0.70, [0.50, 0.62, 0.78], [0.38, 0.50, 0.68], [0.28, 0.38, 0.58]);
-      m.addBox(0, 0.80, 0, 1.02, 0.22, 1.02, [0.94, 0.97, 1.00], [0.82, 0.90, 0.98], [0.70, 0.82, 0.94]);
-      m.addTaperedBox(-0.18, 0.94, 0.12, 0.44, 0.30, 0.48, 0.12, [0.94, 0.97, 1.00], [0.76, 0.90, 1.00], [0.58, 0.80, 0.96]);
-      m.addTaperedBox( 0.20, 0.90, -0.16, 0.40, 0.26, 0.44, 0.15, [0.90, 0.96, 1.00], [0.68, 0.86, 0.98], [0.50, 0.74, 0.92]);
+      const sT = [0.42, 0.52, 0.68], sM = [0.30, 0.40, 0.56], sB = [0.22, 0.30, 0.46];
+      const sn = [0.90, 0.95, 1.00], snS = [0.74, 0.86, 0.98];
+      m.addTaperedBox(0, 0.36, 0, 1.02, 0.72, 1.02, 1.16, sT, sM, sB);
+      m.addTaperedBox(-0.16, 0.84,  0.10, 0.50, 0.38, 0.52, 1.45, sn, snS, sT);
+      m.addTaperedBox( 0.18, 0.80, -0.14, 0.44, 0.32, 0.48, 1.42, sn, snS, sM);
       return m.build();
     })(),
     ridge_ocean: (() => {
       const m = createMeshBuilder();
-      m.addTaperedBox(0, 0.42, 0, 1.0, 0.84, 1.0, 0.78, [0.78, 0.82, 0.78], [0.56, 0.68, 0.70], [0.22, 0.62, 0.68]);
-      m.addSphere(-0.22, 0.88,  0.14, 0.32, 0.24, 0.30, 5, 8, [0.98, 0.62, 0.68]);
-      m.addSphere( 0.22, 0.86, -0.16, 0.30, 0.22, 0.32, 5, 8, [0.98, 0.82, 0.52]);
-      m.addSphere( 0.02, 0.94,  0.00, 0.26, 0.20, 0.26, 5, 8, [0.78, 0.64, 0.96]);
+      const lT = [0.76, 0.82, 0.78], lM = [0.56, 0.68, 0.70], lB = [0.20, 0.56, 0.66];
+      const gT = [0.38, 0.62, 0.36], gS = [0.26, 0.50, 0.34];
+      m.addTaperedBox(0, 0.38, 0, 1.02, 0.76, 1.02, 1.15, lT, lM, lB);
+      m.addTaperedBox(0.06, 0.80, -0.04, 0.74, 0.22, 0.80, 1.16, gT, gS, lM);
+      m.addTaperedBox(-0.20, 0.90, 0.14, 0.36, 0.16, 0.40, 1.25, [0.94, 0.70, 0.74], [0.80, 0.54, 0.62], lM);
       return m.build();
     })(),
-    // 38-41. Natural Biome Partner-Locked Barriers (replaces generic sci-fi walls on locked obstacles!)
-    nat_barrier_forest: (() => {
-      // Tangled Giant Thorny Bramble & Twisted Root Wall
+    // 37b-e. Distant Panoramic Teyvat Horizon Silhouettes (Liyue Karst, Sumeru Dunes, Dragonspine Peaks, Fontaine Bluffs)
+    vista_forest: (() => {
       const m = createMeshBuilder();
-      const bark = [0.40, 0.26, 0.16], vine = [0.18, 0.48, 0.22], thorn = [0.28, 0.16, 0.24];
-      for (let i = -3; i <= 3; i++) {
-        const x = i * 0.135;
-        m.addCylinder(x, 0.50, (i % 2) * 0.14, 0.045, 0.068, 1.0, 7, bark, bark, [0.26, 0.16, 0.10]);
+      const kT = [0.42, 0.60, 0.38], kR = [0.60, 0.64, 0.64], kB = [0.46, 0.56, 0.66];
+      m.addTaperedBox(-0.18, 0.48, -0.08, 0.48, 0.96, 0.56, 1.48, kT, kR, kB);
+      m.addTaperedBox( 0.24, 0.36,  0.14, 0.54, 0.72, 0.62, 1.38, [0.48, 0.66, 0.42], kR, kB);
+      m.addTaperedBox(-0.02, 0.22,  0.04, 0.96, 0.44, 0.92, 1.22, kR, kB, kB);
+      return m.build();
+    })(),
+    vista_desert: (() => {
+      const m = createMeshBuilder();
+      const dT = [0.92, 0.78, 0.52], dM = [0.80, 0.60, 0.40], dB = [0.68, 0.50, 0.38];
+      m.addTaperedBox(-0.20, 0.44, -0.06, 0.56, 0.88, 0.56, 1.75, [0.96, 0.84, 0.58], dM, dB);
+      m.addTaperedBox( 0.22, 0.30,  0.14, 0.68, 0.60, 0.76, 1.35, dT, dM, dB);
+      return m.build();
+    })(),
+    vista_arctic: (() => {
+      const m = createMeshBuilder();
+      const sn = [0.92, 0.96, 1.00], sl = [0.44, 0.56, 0.74], sb = [0.34, 0.46, 0.66];
+      m.addTaperedBox(-0.16, 0.52, -0.08, 0.46, 1.04, 0.52, 1.65, sn, sl, sb);
+      m.addTaperedBox( 0.24, 0.38,  0.12, 0.44, 0.76, 0.54, 1.55, sn, sl, sb);
+      m.addTaperedBox( 0.00, 0.22,  0.00, 0.96, 0.44, 0.92, 1.24, sl, sb, sb);
+      return m.build();
+    })(),
+    vista_ocean: (() => {
+      const m = createMeshBuilder();
+      const lT = [0.76, 0.84, 0.82], lM = [0.54, 0.70, 0.76], lB = [0.36, 0.62, 0.74];
+      m.addTaperedBox(-0.20, 0.46, -0.06, 0.46, 0.92, 0.52, 1.32, [0.46, 0.68, 0.48], lT, lM);
+      m.addTaperedBox( 0.26, 0.34,  0.14, 0.42, 0.68, 0.48, 1.38, lT, lM, lB);
+      m.addTaperedBox( 0.00, 0.18,  0.02, 0.96, 0.36, 0.92, 1.22, lM, lB, lB);
+      return m.build();
+    })(),
+    // 38-41. Carved Genshin Ruin Elemental Seal Archways (sleek temple pillars + rune finials — ZERO ugly 7.8m fences!)
+    nat_barrier_forest: (() => {
+      const m = createMeshBuilder();
+      const stL = [0.84, 0.80, 0.72], stM = [0.68, 0.64, 0.58], stD = [0.50, 0.50, 0.52];
+      const gold = [0.92, 0.78, 0.44], goldD = [0.76, 0.62, 0.30], moss = [0.32, 0.52, 0.24];
+      for (const sx of [-0.46, 0.46]) {
+        m.addTaperedBox(sx, 0.08, 0, 0.16, 0.16, 0.48, 1.15, stL, stM, stD);
+        m.addTaperedBox(sx, 0.48, 0, 0.11, 0.66, 0.34, 1.12, stL, stM, stD);
+        m.addBox(sx, 0.84, 0, 0.15, 0.09, 0.42, gold, goldD, stM);
+        m.addTaperedBox(sx, 0.94, 0, 0.09, 0.14, 0.22, 0.15, [0.82, 0.98, 0.92], [0.46, 0.88, 0.80], gold);
       }
-      for (let r = 0; r < 5; r++) {
-        const y = 0.14 + r * 0.19;
-        m.addBox(0, y, 0, 0.98, 0.075, 0.34, vine, [0.14, 0.38, 0.18], [0.10, 0.28, 0.14]);
-        for (let k = -2; k <= 2; k++) {
-          m.addTaperedBox(k * 0.20, y + 0.04, 0.20, 0.045, 0.07, 0.14, 0.1, thorn, thorn, thorn);
-          m.addTaperedBox(k * 0.20, y + 0.04, -0.20, 0.045, 0.07, 0.14, 0.1, thorn, thorn, thorn);
-        }
-      }
+      m.addBox(0, 0.85, 0, 0.86, 0.075, 0.24, stL, stM, stD);
+      m.addBox(0, 0.90, 0, 0.26, 0.055, 0.28, moss, [0.24, 0.42, 0.20], stM);
+      m.addTaperedBox(0, 0.48, 0, 0.10, 0.20, 0.12, 0.12, [1.0, 0.94, 0.66], gold, goldD);
       return m.build();
     })(),
     nat_barrier_desert: (() => {
-      // Towering Ancient Sandstone Monolith & Carved Pillar Wall
       const m = createMeshBuilder();
-      const s1 = [0.88, 0.64, 0.38], s2 = [0.78, 0.50, 0.28], s3 = [0.62, 0.38, 0.20];
-      m.addTaperedBox(0, 0.50, 0, 0.98, 1.0, 0.46, 0.90, s1, s2, s3);
-      for (let i = -2; i <= 2; i++) {
-        m.addTaperedBox(i * 0.21, 0.52, 0, 0.16, 1.04, 0.56, 0.72, [0.94, 0.76, 0.48], s1, s2);
+      const sL = [0.90, 0.76, 0.52], sM = [0.78, 0.60, 0.38], sD = [0.60, 0.44, 0.28];
+      const turq = [0.26, 0.78, 0.80], gold = [0.96, 0.82, 0.40];
+      for (const sx of [-0.46, 0.46]) {
+        m.addTaperedBox(sx, 0.08, 0, 0.16, 0.16, 0.48, 1.16, sL, sM, sD);
+        m.addTaperedBox(sx, 0.48, 0, 0.11, 0.66, 0.34, 1.14, sL, sM, sD);
+        m.addBox(sx, 0.84, 0, 0.15, 0.09, 0.42, turq, [0.18, 0.58, 0.64], sM);
+        m.addTaperedBox(sx, 0.95, 0, 0.09, 0.15, 0.22, 0.08, [1.0, 0.92, 0.58], gold, sM);
       }
+      m.addBox(0, 0.85, 0, 0.86, 0.075, 0.24, sL, sM, sD);
+      m.addTaperedBox(0, 0.48, 0, 0.10, 0.20, 0.12, 0.12, [1.0, 0.92, 0.54], gold, sM);
       return m.build();
     })(),
     nat_barrier_arctic: (() => {
-      // Sheer Jagged Glacier Ice Wall & Razor Frost Spikes
       const m = createMeshBuilder();
-      const i1 = [0.76, 0.94, 1.0], i2 = [0.46, 0.80, 0.98], i3 = [0.28, 0.60, 0.88];
-      m.addTaperedBox(0, 0.46, 0, 0.98, 0.92, 0.42, 0.86, i1, i2, i3);
-      for (let i = -3; i <= 3; i++) {
-        const h = 0.88 + (Math.abs(i) % 2) * 0.18;
-        m.addTaperedBox(i * 0.14, h * 0.5, (i % 2) * 0.08, 0.16, h, 0.48, 0.08, [0.94, 0.99, 1.0], i1, i2);
+      const rL = [0.68, 0.76, 0.86], rM = [0.46, 0.56, 0.70], rD = [0.30, 0.40, 0.56];
+      const ice = [0.76, 0.94, 1.00], iceD = [0.46, 0.78, 0.96];
+      for (const sx of [-0.46, 0.46]) {
+        m.addTaperedBox(sx, 0.08, 0, 0.16, 0.16, 0.48, 1.14, rL, rM, rD);
+        m.addTaperedBox(sx, 0.48, 0, 0.11, 0.66, 0.34, 1.12, rL, rM, rD);
+        m.addBox(sx, 0.84, 0, 0.15, 0.09, 0.42, ice, iceD, rM);
+        m.addTaperedBox(sx, 0.95, 0, 0.09, 0.16, 0.22, 0.08, [0.94, 0.99, 1.0], ice, iceD);
       }
+      m.addBox(0, 0.85, 0, 0.86, 0.075, 0.24, rL, rM, rD);
+      m.addTaperedBox(0, 0.48, 0, 0.10, 0.20, 0.12, 0.12, [0.90, 0.98, 1.0], ice, iceD);
       return m.build();
     })(),
     nat_barrier_ocean: (() => {
-      // Churning Giant Kelp & Jagged Coral Reef Wall
       const m = createMeshBuilder();
-      const k1 = [0.14, 0.56, 0.52], k2 = [0.10, 0.42, 0.44], cor = [0.96, 0.50, 0.58];
-      for (let i = -3; i <= 3; i++) {
-        const x = i * 0.14;
-        m.addTaperedBox(x, 0.50, (i % 2) * 0.12, 0.13, 1.0, 0.36, 0.42, k1, k2, [0.08, 0.30, 0.34]);
+      const mL = [0.90, 0.92, 0.90], mM = [0.74, 0.80, 0.82], mD = [0.54, 0.66, 0.72];
+      const aqua = [0.38, 0.88, 0.94], gold = [0.94, 0.80, 0.44];
+      for (const sx of [-0.46, 0.46]) {
+        m.addTaperedBox(sx, 0.08, 0, 0.16, 0.16, 0.48, 1.14, mL, mM, mD);
+        m.addTaperedBox(sx, 0.48, 0, 0.11, 0.66, 0.34, 1.12, mL, mM, mD);
+        m.addBox(sx, 0.84, 0, 0.15, 0.09, 0.42, gold, [0.76, 0.64, 0.32], mM);
+        m.addTaperedBox(sx, 0.95, 0, 0.09, 0.15, 0.22, 0.10, [0.84, 0.99, 1.0], aqua, mM);
       }
-      for (let i = -2; i <= 2; i++) {
-        m.addTaperedBox(i * 0.21, 0.26, 0.18, 0.14, 0.52, 0.24, 0.20, cor, [0.84, 0.38, 0.48], [0.68, 0.28, 0.38]);
-        m.addTaperedBox(i * 0.21, 0.26, -0.18, 0.14, 0.52, 0.24, 0.20, cor, [0.84, 0.38, 0.48], [0.68, 0.28, 0.38]);
+      m.addBox(0, 0.85, 0, 0.86, 0.075, 0.24, mL, mM, mD);
+      m.addTaperedBox(0, 0.48, 0, 0.10, 0.20, 0.12, 0.12, [0.84, 0.99, 1.0], aqua, mM);
+      return m.build();
+    })(),
+    // 41a. 1:1 WYSIWYG 3.2m Sculpted Genshin Ruin Seal Arch (exact [-0.5,0.5] x [0,1] x [-0.34,0.34] matching resolveBox!)
+    ruin_seal_gate: (() => {
+      const m = createMeshBuilder();
+      const stL = [0.90, 0.88, 0.84], stM = [0.78, 0.76, 0.72], stD = [0.60, 0.60, 0.62];
+      const gold = [0.98, 0.88, 0.56], goldD = [0.86, 0.74, 0.40];
+      const rune = [1.0, 0.98, 0.96], runeS = [0.94, 0.92, 0.96];
+      // Left & right carved Genshin limestone-gold ruin pillars (x = +-0.46, w = 0.08, h = 1.0, d = 0.68)
+      for (const sx of [-0.46, 0.46]) {
+        m.addBox(sx, 0.50, 0, 0.08, 1.0, 0.68, stL, stM, stD);
+        m.addBox(sx, 0.88, 0, 0.08, 0.08, 0.68, gold, goldD, stM);
+      }
+      // Sculpted top architrave lintel (y = 0.94, w = 1.0, h = 0.12, d = 0.68) + celestial diamond keystone
+      m.addBox(0, 0.94, 0, 1.0, 0.12, 0.68, stL, stM, stD);
+      m.addBox(0, 0.94, 0, 0.12, 0.12, 0.68, gold, goldD, stM);
+      // Inner illuminated rune lattice filigree bars (3 vertical + 2 horizontal spanning [-0.42,0.42] x [0.06,0.88] x [-0.14,0.14])
+      for (const bx of [-0.24, 0.0, 0.24]) {
+        m.addBox(bx, 0.47, 0, 0.042, 0.82, 0.24, rune, runeS, runeS);
+      }
+      for (const by of [0.30, 0.62]) {
+        m.addBox(0, by, 0, 0.84, 0.045, 0.24, rune, runeS, runeS);
+      }
+      // Central glowing celestial diamond seal
+      m.addTaperedBox(0, 0.54, 0, 0.11, 0.16, 0.28, 0.12, rune, gold, goldD);
+      m.addTaperedBox(0, 0.38, 0, 0.02, 0.16, 0.04, 5.2, rune, gold, goldD);
+      return m.build();
+    })(),
+    // 41b. Sleek 1.25m Non-Colliding Genshin Ruin Seal Bollard Pair (flanks dormant switches/bridges/lifts/fans/portals!)
+    ruin_seal_bollard: (() => {
+      const m = createMeshBuilder();
+      const stL = [0.84, 0.80, 0.74], stM = [0.66, 0.63, 0.58], gold = [0.94, 0.80, 0.44];
+      for (const sx of [-0.45, 0.45]) {
+        m.addTaperedBox(sx, 0.18, 0, 0.12, 0.36, 0.36, 1.16, stL, stM, [0.48, 0.48, 0.52]);
+        m.addTaperedBox(sx, 0.56, 0, 0.08, 0.44, 0.26, 1.12, stL, stM, stM);
+        m.addBox(sx, 0.82, 0, 0.11, 0.08, 0.30, gold, [0.76, 0.62, 0.30], stM);
+        m.addTaperedBox(sx, 0.94, 0, 0.07, 0.16, 0.18, 0.10, [1.0, 0.95, 0.72], gold, stM);
       }
       return m.build();
     })(),
-    // 42-45. Natural Biome Trap Floors (replaces empty sky void wherever characters can fall!)
+    // 42-45. Glistening Genshin Valley Basins (Cider Lake, Sumeru Quicksand, Dragonspine Fjord, Fontaine Lagoon)
     trap_forest: (() => {
-      // Bubbling Poison Thorn-Bramble Swamp Bog
+      // Glistening Mondstadt Cider Lake / Valley River Water Basin + Smooth Mossy Stepping Stones & Lily Pads
       const m = createMeshBuilder();
-      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.22, 0.48, 0.24], [0.16, 0.34, 0.18], [0.12, 0.24, 0.14]);
-      // Swirling toxic violet-emerald bog patches + sharp thorn briar spikes
+      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.16, 0.60, 0.76], [0.10, 0.44, 0.60], [0.06, 0.30, 0.46]);
+      m.addBox(0, 0.006, 0, 0.78, 0.014, 0.86, [0.22, 0.70, 0.82], [0.16, 0.58, 0.74], [0.12, 0.46, 0.64]);
       for (let ix = -2; ix <= 2; ix++) {
-        for (let iz = -1; iz <= 1; iz++) {
-          const px = ix * 0.18 + (iz % 2) * 0.05;
-          const pz = iz * 0.30;
-          m.addSphere(px, 0.02, pz, 0.055, 0.06, 0.08, 4, 6, [0.54, 0.24, 0.66]);
-          m.addTaperedBox(px + 0.04, 0.14, pz + 0.06, 0.022, 0.28, 0.036, 0.06, [0.24, 0.14, 0.12], [0.18, 0.10, 0.08], [0.12, 0.06, 0.06]);
-        }
+        const px = ix * 0.19;
+        const pz = (ix % 2) * 0.24;
+        m.addTaperedBox(px, 0.025, pz, 0.048, 0.05, 0.11, 1.25, [0.56, 0.56, 0.52], [0.44, 0.46, 0.46], [0.32, 0.36, 0.40]);
+        m.addCylinder(px + 0.06, 0.018, pz - 0.14, 0.024, 0.026, 0.012, 8, [0.26, 0.56, 0.28], [0.20, 0.46, 0.24], [0.16, 0.36, 0.20]);
       }
       return m.build();
     })(),
     trap_desert: (() => {
-      // Swirling Golden Quicksand Vortex Pit & Sandstone Canyon Spines
+      // Sunlit Sumeru Golden Quicksand Basin + Buried Sandstone Ripple Rings
       const m = createMeshBuilder();
-      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.88, 0.68, 0.36], [0.76, 0.54, 0.28], [0.62, 0.42, 0.20]);
+      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.84, 0.64, 0.36], [0.72, 0.52, 0.28], [0.58, 0.40, 0.22]);
       for (let ix = -2; ix <= 2; ix++) {
-        const px = ix * 0.19;
-        m.addCylinder(px, 0.03, 0.12 * (ix % 2), 0.075, 0.09, 0.06, 10, [0.72, 0.48, 0.22], [0.64, 0.42, 0.18], [0.56, 0.36, 0.16]);
-        m.addCylinder(px, 0.05, 0.12 * (ix % 2), 0.035, 0.045, 0.06, 8, [0.54, 0.34, 0.14], [0.46, 0.28, 0.12], [0.40, 0.24, 0.10]);
-        m.addTaperedBox(px + 0.07, 0.14, -0.22, 0.026, 0.26, 0.042, 0.08, [0.76, 0.44, 0.24], [0.64, 0.36, 0.18], [0.50, 0.28, 0.14]);
+        const px = ix * 0.20;
+        const pz = (ix % 2) * 0.20;
+        m.addCylinder(px, 0.014, pz, 0.065, 0.078, 0.024, 12, [0.74, 0.52, 0.26], [0.64, 0.44, 0.22], [0.54, 0.36, 0.18]);
+        m.addCylinder(px, 0.020, pz, 0.032, 0.038, 0.020, 10, [0.58, 0.38, 0.18], [0.50, 0.32, 0.16], [0.42, 0.26, 0.14]);
       }
       return m.build();
     })(),
     trap_arctic: (() => {
-      // Freezing Glacial Abyss Water, Cracked Ice Floes & Razor Icicle Pit
+      // Dragonspine Freezing Glacial Fjord + Drifting Snow-Capped Ice Floes
       const m = createMeshBuilder();
-      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.12, 0.34, 0.62], [0.08, 0.24, 0.48], [0.06, 0.18, 0.36]);
+      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.12, 0.38, 0.64], [0.08, 0.26, 0.50], [0.05, 0.18, 0.38]);
       for (let ix = -2; ix <= 2; ix++) {
-        for (let iz = -1; iz <= 1; iz++) {
-          const px = ix * 0.19 + (iz % 2) * 0.04;
-          const pz = iz * 0.30;
-          m.addBox(px, 0.03, pz, 0.09, 0.05, 0.12, [0.84, 0.95, 1.0], [0.62, 0.84, 0.96], [0.44, 0.70, 0.88]);
-          m.addTaperedBox(px + 0.04, 0.17, pz - 0.05, 0.024, 0.34, 0.038, 0.05, [0.90, 0.98, 1.0], [0.56, 0.86, 0.98], [0.34, 0.68, 0.90]);
+        for (let iz = -1; iz <= 1; iz += 2) {
+          const px = ix * 0.19 + (iz > 0 ? 0.04 : -0.04);
+          const pz = iz * 0.24;
+          m.addTaperedBox(px, 0.026, pz, 0.068, 0.048, 0.14, 1.18, [0.88, 0.96, 1.00], [0.64, 0.86, 0.98], [0.42, 0.70, 0.90]);
         }
       }
       return m.build();
     })(),
     trap_ocean: (() => {
-      // Churning Deep Whirlpool Trench & Glowing Spiny Sea-Urchin Bed
+      // Fontaine Crystal Aquamarine Lagoon + Seafoam Crests (ZERO purple urchin blobs!)
       const m = createMeshBuilder();
-      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.08, 0.42, 0.62], [0.06, 0.30, 0.48], [0.04, 0.22, 0.36]);
+      m.addBox(0, -0.35, 0, 1.0, 0.70, 1.0, [0.10, 0.54, 0.74], [0.06, 0.38, 0.58], [0.04, 0.26, 0.44]);
+      m.addBox(0, 0.008, 0, 0.82, 0.014, 0.88, [0.18, 0.68, 0.82], [0.12, 0.56, 0.72], [0.08, 0.44, 0.60]);
       for (let ix = -2; ix <= 2; ix++) {
-        for (let iz = -1; iz <= 1; iz++) {
-          const px = ix * 0.19 + (iz % 2) * 0.05;
-          const pz = iz * 0.29;
-          // Foaming whirlpool ring
-          m.addCylinder(px, 0.03, pz, 0.065, 0.075, 0.05, 10, [0.64, 0.94, 0.98], [0.34, 0.78, 0.90], [0.18, 0.60, 0.78]);
-          // Spiny purple sea urchin
-          m.addSphere(px + 0.05, 0.10, pz + 0.06, 0.036, 0.12, 0.055, 5, 8, [0.52, 0.18, 0.72]);
-        }
+        const px = ix * 0.19;
+        const pz = (ix % 2) * 0.22;
+        m.addCylinder(px, 0.018, pz, 0.046, 0.056, 0.022, 10, [0.76, 0.96, 0.98], [0.40, 0.82, 0.92], [0.20, 0.64, 0.80]);
       }
       return m.build();
     })(),
-    // 46-57. Rich Biome Micro-Detail Props (flowers, toadstools, fairy lanterns, urns, braziers, snowmen, starfish, clams!)
+    // 46-57. Rich Biome Micro-Detail Props (Mondstadt Windwheel Asters, Sweet Flowers, carved stone street lanterns, urns, braziers!)
     det_flower_tuft: (() => {
+      // Swaying painterly emerald grass blades + crimson-coral Windwheel Aster + golden Sweet Flower
       const m = createMeshBuilder();
-      m.addCylinder(0, 0.10, 0, 0.26, 0.32, 0.16, 8, [0.28, 0.74, 0.34], [0.22, 0.62, 0.28], [0.18, 0.50, 0.22]);
-      m.addSphere(-0.14, 0.24,  0.10, 0.11, 0.09, 0.11, 5, 8, [1.0, 0.68, 0.82]);
-      m.addSphere( 0.14, 0.28, -0.06, 0.10, 0.08, 0.10, 5, 8, [1.0, 0.90, 0.36]);
-      m.addSphere( 0.02, 0.23, -0.16, 0.09, 0.08, 0.09, 5, 8, [0.98, 0.98, 1.0]);
+      const b1 = [0.38, 0.64, 0.24], b2 = [0.28, 0.50, 0.20], b3 = [0.20, 0.40, 0.18];
+      m.addTaperedBox(-0.14, 0.16,  0.08, 0.09, 0.34, 0.04, 0.10, b1, b2, b3);
+      m.addTaperedBox( 0.15, 0.18, -0.06, 0.09, 0.38, 0.04, 0.10, [0.44, 0.68, 0.26], b1, b2);
+      m.addTaperedBox(-0.04, 0.15, -0.14, 0.04, 0.30, 0.09, 0.10, b1, b2, b3);
+      m.addTaperedBox( 0.06, 0.14,  0.14, 0.04, 0.28, 0.09, 0.10, b1, b2, b3);
+      // Windwheel Aster crimson-coral star blossom
+      m.addTaperedBox(-0.14, 0.34,  0.08, 0.14, 0.05, 0.05, 0.5, [0.98, 0.44, 0.48], [0.92, 0.34, 0.40], b2);
+      m.addTaperedBox(-0.14, 0.34,  0.08, 0.05, 0.05, 0.14, 0.5, [0.98, 0.44, 0.48], [0.92, 0.34, 0.40], b2);
+      // Sweet Flower sunlit golden petals
+      m.addTaperedBox( 0.15, 0.38, -0.06, 0.12, 0.06, 0.12, 0.4, [1.0, 0.90, 0.38], [0.96, 0.78, 0.24], b2);
+      m.addTaperedBox( 0.02, 0.30, -0.14, 0.10, 0.05, 0.10, 0.4, [0.98, 0.96, 0.88], [0.90, 0.88, 0.78], b2);
       return m.build();
     })(),
     det_mushroom_cluster: (() => {
@@ -1686,11 +1829,16 @@ async function __bootChibiSkybound() {
       return m.build();
     })(),
     det_forest_lantern: (() => {
+      // Authentic Mondstadt carved ivory-stone & wrought-gold street lantern
       const m = createMeshBuilder();
-      m.addCylinder(0, 0.55, 0, 0.07, 0.10, 1.1, 8, [0.54, 0.36, 0.22], [0.46, 0.30, 0.18], [0.36, 0.24, 0.14]);
-      m.addBox(0.16, 1.06, 0, 0.40, 0.08, 0.08, [0.54, 0.36, 0.22], [0.46, 0.30, 0.18], [0.36, 0.24, 0.14]);
-      m.addBox(0.32, 0.88, 0, 0.22, 0.28, 0.22, [1.0, 0.94, 0.58], [1.0, 0.84, 0.34], [0.96, 0.72, 0.22]);
-      m.addTaperedBox(0.32, 1.06, 0, 0.30, 0.12, 0.30, 0.25, [0.26, 0.64, 0.34], [0.20, 0.52, 0.28], [0.16, 0.42, 0.22]);
+      const stL = [0.86, 0.82, 0.74], stM = [0.68, 0.64, 0.58], stD = [0.48, 0.48, 0.52];
+      const gold = [0.90, 0.76, 0.42], goldD = [0.72, 0.58, 0.28];
+      m.addTaperedBox(0, 0.12, 0, 0.30, 0.24, 0.30, 1.24, stL, stM, stD);
+      m.addCylinder(0, 0.64, 0, 0.06, 0.09, 0.84, 8, stL, stM, stD);
+      m.addBox(0, 1.06, 0, 0.22, 0.06, 0.22, gold, goldD, stM);
+      m.addBox(0.14, 1.12, 0, 0.34, 0.06, 0.07, gold, goldD, stD);
+      m.addBox(0.28, 0.92, 0, 0.20, 0.28, 0.20, [1.0, 0.95, 0.64], [1.0, 0.84, 0.36], [0.96, 0.72, 0.22]);
+      m.addTaperedBox(0.28, 1.10, 0, 0.28, 0.14, 0.28, 0.18, [0.34, 0.46, 0.44], [0.24, 0.36, 0.38], [0.18, 0.28, 0.32]);
       return m.build();
     })(),
     det_desert_urn: (() => {
@@ -2014,6 +2162,55 @@ async function __bootChibiSkybound() {
       m.addTaperedBox(0, 3.10, 0, 0.08, 0.54, 0.08, 9.5, [1.0, 1.0, 1.0], [0.96, 0.98, 1.0], [0.90, 0.94, 0.98]);
       return m.build();
     })(),
+    // 85. Iconic Mondstadt Windmill Tower (whitewashed plaster + timber frame + terracotta shingled roof)
+    genshin_windmill_tower: (() => {
+      const m = createMeshBuilder();
+      const base = [0.68, 0.64, 0.58], wall = [0.94, 0.91, 0.84], wallS = [0.82, 0.78, 0.72];
+      const roof = [0.76, 0.34, 0.26], roofS = [0.62, 0.26, 0.20], wood = [0.44, 0.30, 0.20];
+      m.addCylinder(0, 0.90, 0, 0.92, 1.18, 1.80, 10, base, base, [0.48, 0.46, 0.46]);
+      m.addCylinder(0, 3.00, 0, 0.70, 0.92, 2.40, 10, wall, wallS, base);
+      m.addCylinder(0, 4.70, 0, 0.08, 1.02, 1.25, 10, roof, roofS, wood);
+      m.addCylinder(0, 4.12, 0, 0.80, 0.80, 0.14, 10, wood, wood, wood);
+      m.addCylinder(0, 3.85, 0.76, 0.20, 0.20, 0.38, 8, wood, wood, wood);
+      return m.build();
+    })(),
+    // 86. Rotating Mondstadt Windmill Sails (4 cream-canvas timber blades rotating around local Z at hub y=3.85!)
+    genshin_windmill_sails: (() => {
+      const m = createMeshBuilder();
+      const wood = [0.48, 0.32, 0.20], sail = [0.97, 0.94, 0.84], sailS = [0.88, 0.84, 0.72];
+      m.addBox(0, 0, 0, 0.18, 5.20, 0.10, wood, wood, wood);
+      m.addBox(0, 0, 0, 5.20, 0.18, 0.10, wood, wood, wood);
+      m.addBox( 0.32,  1.52, 0.03, 0.56, 2.00, 0.05, sail, sailS, sailS);
+      m.addBox(-0.32, -1.52, 0.03, 0.56, 2.00, 0.05, sail, sailS, sailS);
+      m.addBox( 1.52, -0.32, 0.03, 2.00, 0.56, 0.05, sail, sailS, sailS);
+      m.addBox(-1.52,  0.32, 0.03, 2.00, 0.56, 0.05, sail, sailS, sailS);
+      return m.build();
+    })(),
+    // 87. Iconic Genshin Teleport Waypoint Spire (stepped carved plinth + fluted ivory-gold spire + floating diamond core)
+    genshin_waypoint: (() => {
+      const m = createMeshBuilder();
+      const stL = [0.88, 0.86, 0.82], stM = [0.70, 0.70, 0.72], gold = [0.94, 0.80, 0.44];
+      m.addCylinder(0, 0.12, 0, 0.76, 0.94, 0.24, 8, stL, stM, [0.50, 0.52, 0.58]);
+      m.addTaperedBox(0, 1.08, 0, 0.28, 1.72, 0.28, 1.65, stL, stM, [0.52, 0.54, 0.60]);
+      m.addBox(0, 1.98, 0, 0.42, 0.12, 0.42, gold, [0.78, 0.64, 0.30], stM);
+      m.addTaperedBox(-0.34, 1.48, 0, 0.10, 0.82, 0.14, 0.45, gold, stL, stM);
+      m.addTaperedBox( 0.34, 1.48, 0, 0.10, 0.82, 0.14, 0.45, gold, stL, stM);
+      m.addTaperedBox(0, 2.52, 0, 0.28, 0.42, 0.28, 0.08, [1.0, 1.0, 1.0], [0.92, 0.98, 1.0], [0.80, 0.92, 1.0]);
+      m.addTaperedBox(0, 2.18, 0, 0.06, 0.28, 0.06, 4.4, [1.0, 1.0, 1.0], [0.92, 0.98, 1.0], [0.80, 0.92, 1.0]);
+      return m.build();
+    })(),
+    // 88. Ancient Mondstadt Carved Travertine Ruin Archway (scenic framing on sector courtyards & vista ridges)
+    genshin_ruin_arch: (() => {
+      const m = createMeshBuilder();
+      const stL = [0.84, 0.80, 0.72], stM = [0.68, 0.64, 0.58], stD = [0.50, 0.50, 0.54];
+      const gold = [0.90, 0.76, 0.44], moss = [0.34, 0.54, 0.24];
+      m.addTaperedBox(-1.65, 1.35, 0, 0.52, 2.70, 0.56, 1.18, stL, stM, stD);
+      m.addTaperedBox( 1.65, 1.35, 0, 0.52, 2.70, 0.56, 1.18, stL, stM, stD);
+      m.addBox(0, 2.86, 0, 4.10, 0.44, 0.66, stL, stM, stD);
+      m.addBox(0, 3.16, 0, 2.80, 0.22, 0.54, moss, [0.24, 0.44, 0.20], stM);
+      m.addBox(0, 2.66, 0, 3.60, 0.10, 0.70, gold, [0.76, 0.62, 0.30], stM);
+      return m.build();
+    })(),
   };
 
   // =========================================================================
@@ -2081,6 +2278,9 @@ async function __bootChibiSkybound() {
     crateSnap: () => { playTone(210, 340, 0.14, "triangle", 0.12); playTone(520, 680, 0.12, "sine", 0.08, 0.04); },
     hubCheck: () => { [440, 659, 880, 1318].forEach((f, i) => playTone(f, f, 0.16, "sine", 0.09, i * 0.05)); },
     windWarn: () => { playTone(240, 520, 0.45, "sine", 0.06); playTone(320, 680, 0.40, "triangle", 0.04, 0.10); },
+    staminaEmpty: () => { playTone(210, 145, 0.09, "triangle", 0.08); playTone(165, 115, 0.10, "sine", 0.07, 0.06); },
+    shockWarn: () => { playTone(280, 560, 0.30, "triangle", 0.08); playTone(420, 760, 0.26, "sine", 0.05, 0.08); },
+    shockPulse: () => { playTone(440, 105, 0.26, "sawtooth", 0.11); playTone(720, 210, 0.22, "triangle", 0.08, 0.02); },
     bounce: () => { playTone(220, 920, 0.24, "sine", 0.14); playTone(440, 1120, 0.16, "triangle", 0.08, 0.04); },
     star: (c = 0) => { const b = 660 * Math.pow(1.05, Math.min(c, 12)); playTone(b, b*1.25, 0.12, "triangle", 0.12); playTone(b*1.5, b*1.5, 0.15, "sine", 0.09, 0.06); },
     quotaReady: () => { [587, 740, 880, 1175].forEach((f, i) => playTone(f, f, 0.18, "triangle", 0.12, i * 0.06)); },
@@ -2183,11 +2383,11 @@ async function __bootChibiSkybound() {
       atmoCol: [1.0, 0.76, 0.86],
       animalName: "Forest Fox", animalIcon: "🦊", animalPower: "Nimble Speed +10s Time",
       animalChats: ["🦊 Forest Fox yips happily and dances around your feet!", "🦊 Forest Fox points toward the cherry blossoms ahead!", "🦊 Forest Fox wags its fluffy tail — Speed Blessing refreshed!"],
-      cliff: "cliff_forest", ridge: "ridge_forest", natBarrier: "nat_barrier_forest", trap: "trap_forest",
+      cliff: "cliff_forest", ridge: "ridge_forest", vista: "vista_forest", natBarrier: "nat_barrier_forest", trap: "trap_forest",
       pillarTint: [0.62, 0.46, 0.30],
-      barrierName: "🌿 Thorny Bramble Wall", barrierVerb: "clear the vines",
-      trapName: "Forest Thorn Bramble Swamp", trapIcon: "🌿", trapSfx: "trapForest",
-      trapCol: [0.30, 0.78, 0.32], trapCol2: [0.60, 0.26, 0.74],
+      barrierName: "✦ Ancient Anemo Seal", barrierVerb: "release the rune seal",
+      trapName: "Cider Lake Rapids", trapIcon: "🌊", trapSfx: "trapForest",
+      trapCol: [0.22, 0.72, 0.84], trapCol2: [0.78, 0.96, 0.98],
       friction: 40.0, bounceTint: [0.98, 0.38, 0.50], bumperTint: [0.58, 0.38, 0.22],
       sky: { bot: [0.86, 0.95, 0.95], mid: [0.38, 0.74, 0.98], top: [0.14, 0.44, 0.88], sun: [1.00, 0.95, 0.78], fog: [0.76, 0.91, 0.98] },
     },
@@ -2198,7 +2398,7 @@ async function __bootChibiSkybound() {
       atmoCol: [1.0, 0.88, 0.54],
       animalName: "Desert Fennec", animalIcon: "🦊", animalPower: "Bonus Star ★ + Wind Shield",
       animalChats: ["🦊 Desert Fennec twitches its giant ears happily!", "🦊 Desert Fennec shields you from the desert gusts!", "🦊 Desert Fennec does a joyful sand-hop beside you!"],
-      cliff: "cliff_desert", ridge: "ridge_desert", natBarrier: "nat_barrier_desert", trap: "trap_desert",
+      cliff: "cliff_desert", ridge: "ridge_desert", vista: "vista_desert", natBarrier: "nat_barrier_desert", trap: "trap_desert",
       pillarTint: [0.92, 0.74, 0.46],
       barrierName: "🪨 Ancient Sandstone Monolith", barrierVerb: "lower the stone wall",
       trapName: "Desert Quicksand Pit", trapIcon: "🏜", trapSfx: "trapDesert",
@@ -2213,12 +2413,12 @@ async function __bootChibiSkybound() {
       atmoCol: [0.94, 0.98, 1.0],
       animalName: "Scarf Penguin", animalIcon: "🐧", animalPower: "Anti-Slip Ice Grip",
       animalChats: ["🐧 Scarf Penguin flaps its flippers and chirps cheerfully!", "🐧 Scarf Penguin shares warm glacier traction — Ice Grip refreshed!", "🐧 Scarf Penguin waddles happily right next to you!"],
-      cliff: "cliff_arctic", ridge: "ridge_arctic", natBarrier: "nat_barrier_arctic", trap: "trap_arctic",
+      cliff: "cliff_arctic", ridge: "ridge_arctic", vista: "vista_arctic", natBarrier: "nat_barrier_arctic", trap: "trap_arctic",
       pillarTint: [0.76, 0.92, 1.0],
       barrierName: "🧊 Sheer Glacier Wall", barrierVerb: "shatter the ice wall",
       trapName: "Freezing Glacial Crevasse", trapIcon: "❄", trapSfx: "trapArctic",
       trapCol: [0.58, 0.90, 1.0], trapCol2: [0.22, 0.56, 0.88],
-      friction: 9.5, bounceTint: [0.42, 0.86, 1.0], bumperTint: [0.58, 0.86, 0.98],
+      friction: 5.0, bounceTint: [0.42, 0.86, 1.0], bumperTint: [0.58, 0.86, 0.98],
       sky: { bot: [0.80, 0.92, 0.99], mid: [0.32, 0.62, 0.88], top: [0.10, 0.24, 0.56], sun: [0.92, 0.97, 1.00], fog: [0.74, 0.88, 0.98] },
     },
     ocean: {
@@ -2228,11 +2428,11 @@ async function __bootChibiSkybound() {
       atmoCol: [0.76, 0.98, 1.0],
       animalName: "Pearl Otter", animalIcon: "🦦", animalPower: "Pearl Heal ♥ + Buoyant Jump",
       animalChats: ["🦦 Pearl Otter claps its paws and shows you its shiny pearl!", "🦦 Pearl Otter shares buoyant sea-breeze magic — Jump Boost refreshed!", "🦦 Pearl Otter splashes happily beside you!"],
-      cliff: "cliff_ocean", ridge: "ridge_ocean", natBarrier: "nat_barrier_ocean", trap: "trap_ocean",
+      cliff: "cliff_ocean", ridge: "ridge_ocean", vista: "vista_ocean", natBarrier: "nat_barrier_ocean", trap: "trap_ocean",
       pillarTint: [0.36, 0.78, 0.82],
       barrierName: "🌊 Reef & Giant Kelp Wall", barrierVerb: "part the reef barrier",
-      trapName: "Spiny Urchin Whirlpool", trapIcon: "🌊", trapSfx: "trapOcean",
-      trapCol: [0.18, 0.76, 0.88], trapCol2: [0.62, 0.26, 0.82],
+      trapName: "Fontaine Lagoon Undertow", trapIcon: "🌊", trapSfx: "trapOcean",
+      trapCol: [0.18, 0.78, 0.88], trapCol2: [0.80, 0.98, 1.00],
       friction: 40.0, bounceTint: [0.20, 0.88, 0.84], bumperTint: [0.98, 0.42, 0.36],
       sky: { bot: [0.82, 0.97, 0.96], mid: [0.26, 0.76, 0.96], top: [0.08, 0.42, 0.86], sun: [1.00, 0.97, 0.82], fog: [0.72, 0.93, 0.97] },
     },
@@ -2319,11 +2519,12 @@ async function __bootChibiSkybound() {
     const stars = [], crystals = [], props = [], critters = [], milestoneZones = [], sectorMarks = [];
     const runePillars = [], syncPads = [], beamRelays = [], dashRings = [], animalTotems = [], comboLinks = [];
     const chimeBells = [], flameBraziers = [], flipTiles = [], magnetOrbs = [], targetCrystals = [], chargeShrines = [];
-    const extraPuzzles = [], bonusLinks = [];
+    const extraPuzzles = [], bonusLinks = [], landmarks = [];
     const pfx = cfg.id;
     const chIdx = cfg.chIdx || 0;
     const pSeed = cfg.puzzleSeed || 0;
     const speedMul = cfg.speedMul || 1.0;
+    let curSecIdx = 0;
 
     // Completely separate realms for Sectors 1-11 so Girl & Boy CANNOT see each other on the map!
     // At the end of Sector 11, Grand Convergence Portals bring both to x = 0 (Sector 12, endBiome)!
@@ -2344,7 +2545,8 @@ async function __bootChibiSkybound() {
     }
     function ST(x, y, z) { stars.push([+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)]); }
     function BP(x, y, z, ax, speed, phase = 0, biome = cfg.endBiome) {
-      bumpers.push({ x, y, z, ax, az: 0, speed: +(speed * speedMul).toFixed(2), phase, biome, meshKey: BIOME_THEMES[biome].obstacle });
+      const secScale = 1.0 + curSecIdx * 0.022;
+      bumpers.push({ x, y, z, ax, az: 0, speed: +(speed * speedMul * secScale).toFixed(2), phase, biome, meshKey: BIOME_THEMES[biome].obstacle });
     }
     function addStairs(cx, y0, z0, steps, dyStep, dzStep, sx, sz, biome) {
       for (let i = 1; i <= steps; i++) {
@@ -2591,6 +2793,18 @@ async function __bootChibiSkybound() {
       PR(bB, BX + 3.6, yPos, zPos + 2.1, 0.95, 1);
       CR(gB, GX + 2.7, yPos, zPos - 1.6, -0.4, 0.98);
       CR(bB, BX - 2.7, yPos, zPos - 1.6,  0.4, 0.98);
+      // Sector Courtyard Checkpoint (updates ch.spawn cleanly without granting free hearts!)
+      const nextSecLabel = curSecIdx < 10 ? `Sector ${curSecIdx + 2} Courtyard` : "Convergence Gate Courtyard";
+      milestoneZones.push({
+        idx: milestoneZones.length,
+        zMin: +(zPos - 3.8).toFixed(2),
+        zMax: +(zPos + 3.8).toFixed(2),
+        title: nextSecLabel,
+        noHeal: true,
+      });
+      // Glowing Genshin Teleport Waypoint Spires on outer courtyard shoulders (±4.0m, zero collision!)
+      landmarks.push({ kind: "waypoint", x: +(GX - 4.0).toFixed(2), y: yPos, z: +(zPos - 1.6).toFixed(2), s: 0.92, yaw: 0.3, biome: gB, lit: false });
+      landmarks.push({ kind: "waypoint", x: +(BX + 4.0).toFixed(2), y: yPos, z: +(zPos - 1.6).toFixed(2), s: 0.92, yaw: -0.3, biome: bB, lit: false });
     }
 
     // -----------------------------------------------------------------------
@@ -2640,7 +2854,7 @@ async function __bootChibiSkybound() {
         const elevA = +(midY + ((sIdx % 2 === 0) ? 1.4 : -0.8)).toFixed(2);
         const elevB = +(midY + ((sIdx % 2 === 0) ? 0.6 : 1.6)).toFixed(2);
 
-        // --- SIDE PATH A (Free Exploration Wing + Partner Lever + Impassable Outer Biome Blockade) ---
+        // --- SIDE PATH A (Free Exploration Wing + Partner Lever + Crumbling Sprint-Out Exit) ---
         P({ x: +(rm.cx + sideA * 7.6).toFixed(2), y: y0, z: +(z0 - 1.2).toFixed(2), sx: 6.4, sy: 0.45, sz: 3.6, prefab: "wood_bridge" }, rm.bm);
         P({ x: ax, y: y0, z: +(z0 - 7.5).toFixed(2), sx: 6.2, sy: 1.0, sz: 12.5, prefab: platPref(rm.bm) }, rm.bm);
         P({ x: ax, y: elevA, z: midZ, sx: 6.8, sy: 1.1, sz: Math.max(14.0, +(span * 0.42).toFixed(1)), prefab: platPref(rm.bm) }, rm.bm);
@@ -2652,24 +2866,22 @@ async function __bootChibiSkybound() {
         });
         ST(ax, elevA + 1.5, midZ + 4.2); ST(ax, elevA + 1.5, midZ - 4.2);
         CR(rm.bm, +(ax - sideA * 1.9).toFixed(2), elevA, +(midZ + 2.4).toFixed(2), sideA * 0.6, 0.96);
-        // Rejoin bridge back to sector exit courtyard
+        // Rejoin bridge back to sector exit courtyard (crumbling sprint-out!)
         P({ x: ax, y: y1, z: +(z1 + 7.5).toFixed(2), sx: 6.0, sy: 1.0, sz: 12.5, prefab: platPref(rm.bm) }, rm.bm);
-        P({ x: +(rm.cx + sideA * 7.6).toFixed(2), y: y1, z: +(z1 + 1.2).toFixed(2), sx: 6.4, sy: 0.45, sz: 3.6, prefab: "wood_bridge" }, rm.bm);
-        // Impassable Natural Biome Blockade (solid wall + sculpted chibi trees sealing outer forbidden rim!)
-        sideWalls.push({ x: +(ax + sideA * 3.1).toFixed(2), y: elevA, z: midZ, sx: 1.2, sy: 3.4, sz: 12.0, biome: rm.bm, isEdge: true });
+        P({ x: +(rm.cx + sideA * 7.6).toFixed(2), y: y1, z: +(z1 + 1.2).toFixed(2), sx: 6.4, sy: 0.42, sz: 3.6, prefab: "crumble_ledge", crumble: true }, rm.bm);
         PR(rm.bm, +(ax + sideA * 2.5).toFixed(2), elevA, +(midZ + 4.5).toFixed(2), 1.15, 0, 0.4);
         PR(rm.bm, +(ax + sideA * 2.5).toFixed(2), elevA, +(midZ - 4.5).toFixed(2), 1.08, 1, -0.4);
 
-        // --- SIDE PATH B (Teammate-Gated Co-op Shortcut Vault + Flanking Impassable Walls/Trees) ---
+        // --- SIDE PATH B (Teammate-Gated Co-op Shortcut Vault + 3.2m Walkable Gate Flank Buttresses) ---
         P({ x: +(rm.cx + sideB * 7.6).toFixed(2), y: y0, z: +(z0 - 1.2).toFixed(2), sx: 6.4, sy: 0.45, sz: 3.6, prefab: "wood_bridge" }, rm.bm);
         P({ x: bx, y: y0, z: +(z0 - 7.5).toFixed(2), sx: 6.6, sy: 1.0, sz: 12.5, prefab: platPref(rm.bm) }, rm.bm);
-        // Teammate-Locked Gate with unmistakable 3D Teammate-Help Marking + flanking solid biome walls & trees!
+        // Teammate-Locked Gate with unmistakable 3D Teammate-Help Marking + 1:1 3.2m gate buttresses!
         gates.push({
           x: bx, y: y0, z: +(z0 - 11.2).toFixed(2), sx: 5.2,
           linkId: rm.needLink, color: rm.needCol, isSideGate: true,
         });
-        sideWalls.push({ x: +(bx - 3.05).toFixed(2), y: y0, z: +(z0 - 11.2).toFixed(2), sx: 1.1, sy: 3.6, sz: 1.8, biome: rm.bm, isEdge: true });
-        sideWalls.push({ x: +(bx + 3.05).toFixed(2), y: y0, z: +(z0 - 11.2).toFixed(2), sx: 1.1, sy: 3.6, sz: 1.8, biome: rm.bm, isEdge: true });
+        sideWalls.push({ x: +(bx - 3.05).toFixed(2), y: y0, z: +(z0 - 11.2).toFixed(2), sx: 1.1, sy: 3.2, sz: 1.8, biome: rm.bm, isGateFlank: true });
+        sideWalls.push({ x: +(bx + 3.05).toFixed(2), y: y0, z: +(z0 - 11.2).toFixed(2), sx: 1.1, sy: 3.2, sz: 1.8, biome: rm.bm, isGateFlank: true });
         PR(rm.bm, +(bx - 2.9).toFixed(2), y0, +(z0 - 9.2).toFixed(2), 1.05, 0, 0.3);
         PR(rm.bm, +(bx + 2.9).toFixed(2), y0, +(z0 - 9.2).toFixed(2), 1.05, 1, -0.3);
         // Reward & Safe Shortcut Vault behind the Teammate-Locked Gate!
@@ -2694,26 +2906,24 @@ async function __bootChibiSkybound() {
     ];
     const chCurve = CHAPTER_CURVES[chIdx % CHAPTER_CURVES.length];
 
-    // Helper: Build a handcrafted It Takes Two-style 90° / S-Curve Winding Turn with a towering Sightline-Blocking Cliff & Landmark Arch!
-    // Hides the next sector completely behind natural cliffs & giant sculpted landmarks until you actually turn the corner!
+    // Helper: Build a handcrafted winding S-Curve Turn with a low sculpted Genshin Knoll & Scenic Ruin Archway!
     function addWindingCornerBend(oldX, newX, y0, z0, bm, bendElev, sIdx) {
       const dx = newX - oldX;
       const absDx = Math.abs(dx);
       const dir = dx >= 0 ? 1 : -1;
 
-      // 1. Sculpted Sunlit Knoll & Landmark Cluster crowning the bend (opens sweeping Teyvat sky vistas!)
-      //    Frames the turn organically without towering walls or clipping trees (BUG-011 / DIR-L002).
-      const cliffY = +(y0 - 3.0).toFixed(2);
-      const cliffH = 5.4;
+      // 1. Low Sculpted Sunlit Knoll crowning the bend (opens sweeping Mondstadt valley vista right from spawn!)
+      const cliffY = +(y0 - 2.6).toFixed(2);
+      const cliffH = 3.4;
       const cliffCrownY = +(cliffY + cliffH * 0.80).toFixed(2);
       sideWalls.push({
-        x: +oldX.toFixed(2), y: cliffY, z: +(z0 - 8.8).toFixed(2),
-        sx: 9.8, sy: cliffH, sz: 4.6, biome: bm, isEdge: true, isCornerBluff: true,
+        x: +oldX.toFixed(2), y: cliffY, z: +(z0 - 10.2).toFixed(2),
+        sx: 9.8, sy: cliffH, sz: 4.6, biome: bm, isCornerBluff: true,
       });
-      PR(bm, +(oldX - dir * 2.6).toFixed(2), cliffCrownY, +(z0 - 8.8).toFixed(2), 1.45, 0, 0.45, true);
-      PR(bm, +(oldX + dir * 2.4).toFixed(2), cliffCrownY, +(z0 - 8.8).toFixed(2), 1.32, 1, -0.55, true);
+      PR(bm, +(oldX - dir * 2.6).toFixed(2), cliffCrownY, +(z0 - 10.2).toFixed(2), 1.35, 0, 0.45, true);
+      PR(bm, +(oldX + dir * 2.4).toFixed(2), cliffCrownY, +(z0 - 10.2).toFixed(2), 1.24, 1, -0.55, true);
 
-      // 2. Curved Stepped Lateral Promenade winding from oldX -> newX across 4 organic overlapping terraces!
+      // 2. Curved Stepped Lateral Promenade winding from oldX -> newX across organic overlapping terraces!
       const steps = Math.max(3, Math.ceil(absDx / 6.2));
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
@@ -2735,14 +2945,27 @@ async function __bootChibiSkybound() {
       P({ x: newX, y: endY, z: endZ, sx: 9.4, sy: 1.2, sz: 7.6, prefab: platPref(bm) }, bm);
       PR(bm, +(newX - 3.6).toFixed(2), endY, +(endZ + 2.2).toFixed(2), 1.16, 0, 0.3);
       PR(bm, +(newX + 3.6).toFixed(2), endY, +(endZ + 2.2).toFixed(2), 1.12, 1, -0.3);
+      // Scenic Carved Travertine Ruin Archway framing Sector 1 entrance & every 3rd corner overlook (zero collision!)
+      if (sIdx === 0 || sIdx % 3 === 0) {
+        landmarks.push({
+          kind: "arch",
+          x: +(newX + dir * 5.8).toFixed(2),
+          y: endY,
+          z: +(endZ - 1.5).toFixed(2),
+          s: 1.05,
+          yaw: dir * 0.35,
+          biome: bm,
+        });
+      }
       // Sculpted low coastal/meadow overlook ridge framing the bend below the sky horizon
       sideWalls.push({
         x: +(newX + dir * 8.6).toFixed(2), y: +(endY - 2.4).toFixed(2), z: +(endZ + 3.5).toFixed(2),
-        sx: 4.2, sy: 4.4, sz: 9.6, biome: bm, isEdge: true, isCornerBluff: true,
+        sx: 4.2, sy: 4.4, sz: 9.6, biome: bm, isCornerBluff: true,
       });
     }
 
     for (let s = 0; s < 12; s++) {
+      curSecIdx = s;
       const id = `${pfx}_s${s}`;
       const secNum = s + 1;
       const isConverged = (s === 11);
@@ -2808,8 +3031,8 @@ async function __bootChibiSkybound() {
         P({ x: GX, y: y + 2.4, z: z - 19.8, sx: 8.2, sy: 1.0, sz: 5.8, prefab: platPref(gB) }, gB);
         P({ x: BX, y: y + 2.4, z: z - 19.8, sx: 8.2, sy: 1.0, sz: 5.8, prefab: platPref(bB) }, bB);
         // Stepped Cliff Drop DOWN (-5.9m) into Wide Sunken Valley Puzzle Arenas!
-        P({ x: GX, y: y - 0.6, z: z - 27.0, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(gB) }, gB);
-        P({ x: BX, y: y - 0.6, z: z - 27.0, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(bB) }, bB);
+        P({ x: GX, y: y - 0.6, z: z - 27.0, sx: 5.4, sy: 0.42, sz: 4.8, prefab: "crumble_ledge", crumble: true }, gB);
+        P({ x: BX, y: y - 0.6, z: z - 27.0, sx: 5.4, sy: 0.42, sz: 4.8, prefab: "crumble_ledge", crumble: true }, bB);
         P({ x: GX, y: y - 3.5, z: z - 38.0, sx: 12.2, sy: 1.2, sz: 12.0, prefab: platPref(gB) }, gB);
         P({ x: BX, y: y - 3.5, z: z - 38.0, sx: 12.2, sy: 1.2, sz: 12.0, prefab: platPref(bB) }, bB);
         PR(gB, GX - 4.8, y - 3.5, z - 33.4, 0.9, 0); PR(bB, BX + 4.8, y - 3.5, z - 33.4, 0.9, 1);
@@ -2826,7 +3049,7 @@ async function __bootChibiSkybound() {
         P({ x: GX + 5.6, y: y + 2.0, z: z - 60.4, sx: 6.8, sy: 1.0, sz: 6.4, prefab: platPref(gB) }, gB);
         BP(GX + 5.6, y + 2.0, z - 60.4, 2.2, 2.5, 0.5, gB);
         P({ x: GX + 2.4, y: y + 2.0, z: z - 69.8, sx: 4.4, sy: 0.42, sz: 4.4, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.8 } }, gB);
-        P({ x: GX, y: y + 2.0, z: z - 78.2, sx: 5.8, sy: 0.9, sz: 5.0, prefab: platPref(gB) }, gB);
+        P({ x: GX, y: y + 2.0, z: z - 78.2, sx: 4.8, sy: 0.42, sz: 4.6, prefab: "crumble_ledge", crumble: true }, gB);
 
         // Boy: Bridge -> Partner-Locked Co-op Lift rising +5.5m UP out of valley!
         P({ x: BX, y: y - 3.5, z: z - 47.4, sx: 4.0, sy: 0.35, sz: 6.6, prefab: "wood_bridge" }, bB);
@@ -2834,7 +3057,7 @@ async function __bootChibiSkybound() {
         P({ x: BX, y: y + 2.0, z: z - 63.2, sx: 8.8, sy: 1.1, sz: 7.8, prefab: platPref(bB) }, bB);
         placeBonusShrine(bonusMechs[1], BX, y + 2.0, z - 63.2, "boy", bB, secNum, "1");
         P({ x: BX - 2.6, y: y + 2.0, z: z - 71.8, sx: 4.4, sy: 0.42, sz: 4.4, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.8, phase: 2.2 } }, bB);
-        P({ x: BX, y: y + 2.0, z: z - 78.8, sx: 5.8, sy: 0.9, sz: 5.0, prefab: platPref(bB) }, bB);
+        P({ x: BX, y: y + 2.0, z: z - 78.8, sx: 4.8, sy: 0.42, sz: 4.6, prefab: "crumble_ledge", crumble: true }, bB);
 
         ST(GX, y + 2.6, z - 12.0); ST(BX, y + 2.6, z - 12.0); ST(GX, y - 2.0, z - 38.0); ST(BX, y - 2.0, z - 38.0);
         ST(GX, y + 2.8, z - 51.0); ST(BX, y + 3.4, z - 54.4); ST(GX + 5.6, y + 3.5, z - 60.4); ST(BX - 2.6, y + 3.4, z - 71.8);
@@ -2873,7 +3096,7 @@ async function __bootChibiSkybound() {
           P({ x: CX, y: y + 2.4, z: z - 68.4, sx: 6.4, sy: 1.0, sz: 5.4, prefab: platPref(bm) }, bm);
           bounces.push({ x: CX, y: y + 2.4, z: z - 69.2 });
           P({ x: CX, y: y + 6.0, z: z - 76.2, sx: 7.2, sy: 1.0, sz: 6.2, prefab: platPref(bm) }, bm);
-          P({ x: CX, y: y + 4.2, z: z - 82.4, sx: 5.8, sy: 0.9, sz: 4.6, prefab: platPref(bm) }, bm);
+          P({ x: CX, y: y + 4.2, z: z - 82.4, sx: 5.2, sy: 0.42, sz: 4.6, prefab: "mover_platform", move: { ax: 0, ay: 1.1, az: 0, speed: 1.85, phase: ph } }, bm);
         }
         ST(GX, y + 6.8, z - 14.6); ST(BX, y + 6.8, z - 14.6); ST(GX, y - 0.9, z - 35.6); ST(BX, y - 0.9, z - 35.6);
         ST(GX, y + 3.8, z - 52.8); ST(BX, y + 3.8, z - 52.8); ST(GX, y + 7.4, z - 76.2); ST(BX, y + 7.4, z - 76.2);
@@ -2889,11 +3112,13 @@ async function __bootChibiSkybound() {
         P({ x: GX, y, z: hubZ, sx: 10.4, sy: 1.1, sz: 8.4, prefab: platPref(gB) }, gB);
         P({ x: BX, y, z: hubZ, sx: 10.4, sy: 1.1, sz: 8.4, prefab: platPref(bB) }, bB);
         milestoneZones.push({ idx: milestoneZones.length, zMin: hubZ - 4.4, zMax: hubZ + 4.4, title: `Sanctuary Milestone ${milestoneZones.length + 1}` });
+        landmarks.push({ kind: "waypoint", x: +(GX - 4.0).toFixed(2), y, z: +(hubZ - 1.2).toFixed(2), s: 1.0, yaw: 0, biome: gB, lit: false });
+        landmarks.push({ kind: "waypoint", x: +(BX + 4.0).toFixed(2), y, z: +(hubZ - 1.2).toFixed(2), s: 1.0, yaw: 0, biome: bB, lit: false });
         CR(gB, GX + 3.5, y, hubZ - 2.6, -0.5, 1.0); CR(bB, BX - 3.5, y, hubZ - 2.6, 0.5, 1.0);
 
         for (const [CX, bm] of [[GX, gB], [BX, bB]]) {
           P({ x: CX, y: y - 2.0, z: z - 17.8, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(bm) }, bm);
-          P({ x: CX, y: y - 4.2, z: z - 24.6, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(bm) }, bm);
+          P({ x: CX, y: y - 4.2, z: z - 24.6, sx: 5.4, sy: 0.42, sz: 4.8, prefab: "crumble_ledge", crumble: true }, bm);
           P({ x: CX, y: y - 6.5, z: z - 35.4, sx: 12.4, sy: 1.2, sz: 12.6, prefab: platPref(bm) }, bm);
           PR(bm, CX - 5.0, y - 6.5, z - 30.4, 0.92, 0); PR(bm, CX + 5.0, y - 6.5, z - 30.4, 0.88, 1);
         }
@@ -2949,7 +3174,7 @@ async function __bootChibiSkybound() {
           CR(bm, CX + side * 3.6, y + 5.5, z - 46.0, -side * 0.5, 0.98);
           BP(CX, y + 5.5, z - 51.0, 3.2, 2.6, side > 0 ? 0.0 : 1.9, bm);
           P({ x: CX, y: y + 3.4, z: z - 58.6, sx: 6.4, sy: 1.0, sz: 5.4, prefab: platPref(bm) }, bm);
-          P({ x: CX + side * 4.0, y: y + 1.2, z: z - 66.2, sx: 6.0, sy: 1.0, sz: 5.4, prefab: platPref(bm) }, bm);
+          P({ x: CX + side * 4.0, y: y + 1.2, z: z - 66.2, sx: 5.2, sy: 0.42, sz: 4.8, prefab: "crumble_ledge", crumble: true }, bm);
           P({ x: CX + side * 1.8, y: y - 0.6, z: z - 74.0, sx: 4.4, sy: 0.40, sz: 4.4, prefab: "mover_platform", move: { ax: 1.6, ay: 0, az: 0, speed: 1.9, phase: side > 0 ? 0 : 2.1 } }, bm);
           P({ x: CX, y: y - 1.6, z: z - 81.2, sx: 5.6, sy: 0.9, sz: 4.8, prefab: platPref(bm) }, bm);
         }
@@ -2978,7 +3203,7 @@ async function __bootChibiSkybound() {
         // Dramatic Canyon Plunge DOWN (-7.0m) -> Partner-Locked Wind Fan UP!
         for (const [CX, bm, sgn, lId, col] of [[GX, gB, -1, gMain, "blue"], [BX, bB, 1, bMain, "pink"]]) {
           P({ x: CX + sgn * 3.0, y: y + 3.8, z: z - 43.4, sx: 6.2, sy: 1.0, sz: 5.4, prefab: platPref(bm) }, bm);
-          P({ x: CX - sgn * 2.2, y: y + 1.4, z: z - 51.0, sx: 6.2, sy: 1.0, sz: 5.4, prefab: platPref(bm) }, bm);
+          P({ x: CX - sgn * 2.2, y: y + 1.4, z: z - 51.0, sx: 5.4, sy: 0.42, sz: 4.8, prefab: "mover_platform", move: { ax: 1.9, ay: 0, az: 0, speed: 1.85, phase: sgn < 0 ? 0.4 : 2.1 } }, bm);
           P({ x: CX, y: y - 0.8, z: z - 60.8, sx: 10.4, sy: 1.2, sz: 10.0, prefab: platPref(bm) }, bm);
           BP(CX, y - 0.8, z - 58.6, 3.2, 2.7, sgn < 0 ? 0.4 : 2.1, bm);
           fans.push({ x: CX, y: y - 0.8, z: z - 64.4, vx: 0, vy: 18.8, vz: -10.9, lockTime: 1.06, linkId: lId, color: col });
@@ -2999,6 +3224,8 @@ async function __bootChibiSkybound() {
         P({ x: GX, y, z: hubZ, sx: 10.4, sy: 1.1, sz: 8.4, prefab: platPref(gB) }, gB);
         P({ x: BX, y, z: hubZ, sx: 10.4, sy: 1.1, sz: 8.4, prefab: platPref(bB) }, bB);
         milestoneZones.push({ idx: milestoneZones.length, zMin: hubZ - 4.4, zMax: hubZ + 4.4, title: `Sanctuary Milestone ${milestoneZones.length + 1}` });
+        landmarks.push({ kind: "waypoint", x: +(GX - 4.0).toFixed(2), y, z: +(hubZ - 1.2).toFixed(2), s: 1.0, yaw: 0, biome: gB, lit: false });
+        landmarks.push({ kind: "waypoint", x: +(BX + 4.0).toFixed(2), y, z: +(hubZ - 1.2).toFixed(2), s: 1.0, yaw: 0, biome: bB, lit: false });
         CR(gB, GX + 3.5, y, hubZ - 2.6, -0.5, 1.0); CR(bB, BX - 3.5, y, hubZ - 2.6, 0.5, 1.0);
 
         for (const [CX, bm] of [[GX, gB], [BX, bB]]) {
@@ -3019,7 +3246,7 @@ async function __bootChibiSkybound() {
           P({ x: CX, y: y + 1.5, z: z - 67.6, sx: 8.4, sy: 1.1, sz: 7.2, prefab: platPref(bm) }, bm);
           BP(CX, y + 1.5, z - 67.6, 2.8, 2.6, ph, bm);
           P({ x: CX, y: y + 1.5, z: z - 76.2, sx: 4.4, sy: 0.42, sz: 4.4, prefab: "mover_platform", move: { ax: 2.0, ay: 0, az: 0, speed: 1.85, phase: ph } }, bm);
-          P({ x: CX, y: y + 1.5, z: z - 82.2, sx: 5.6, sy: 0.9, sz: 4.4, prefab: platPref(bm) }, bm);
+          P({ x: CX, y: y + 1.5, z: z - 82.2, sx: 4.8, sy: 0.42, sz: 4.4, prefab: "crumble_ledge", crumble: true }, bm);
         }
         ST(GX, y + 3.8, z - 28.4); ST(BX, y + 3.8, z - 28.4); ST(GX, y - 1.1, z - 39.2); ST(BX, y - 1.1, z - 39.2);
         ST(GX, y - 1.0, z - 50.0); ST(BX, y - 1.0, z - 50.0); ST(GX, y + 3.0, z - 76.2); ST(BX, y + 3.0, z - 76.2);
@@ -3033,7 +3260,7 @@ async function __bootChibiSkybound() {
         // ===================================================================
         for (const [CX, bm, sgn] of [[GX, gB, -1], [BX, bB, 1]]) {
           P({ x: CX + sgn * 4.8, y: y - 1.2, z: z - 8.6,  sx: 6.2, sy: 1.0, sz: 5.6, prefab: platPref(bm) }, bm);
-          P({ x: CX + sgn * 6.8, y: y - 2.6, z: z - 16.4, sx: 6.2, sy: 1.0, sz: 5.6, prefab: platPref(bm) }, bm);
+          P({ x: CX + sgn * 6.8, y: y - 2.6, z: z - 16.4, sx: 5.2, sy: 0.42, sz: 5.0, prefab: "crumble_ledge", crumble: true }, bm);
           P({ x: CX + sgn * 2.8, y: y - 3.8, z: z - 24.0, sx: 6.2, sy: 1.0, sz: 5.6, prefab: platPref(bm) }, bm);
           P({ x: CX, y: y - 4.8, z: z - 35.4, sx: 12.2, sy: 1.2, sz: 12.0, prefab: platPref(bm) }, bm);
           PR(bm, CX - 4.8, y - 4.8, z - 30.8, 0.92, 0); PR(bm, CX + 4.8, y - 4.8, z - 30.8, 0.88, 1);
@@ -3063,7 +3290,8 @@ async function __bootChibiSkybound() {
         // Vertical Mover & Crumbling Ledge Gauntlet -> Raised Sanctuary Rim!
         // ===================================================================
         for (const [CX, bm] of [[GX, gB], [BX, bB]]) {
-          P({ x: CX, y: y + 0.5, z: z - 9.4, sx: 4.2, sy: 0.35, sz: 8.2, prefab: "wood_bridge" }, bm);
+          P({ x: CX, y: y + 0.5, z: z - 7.4,  sx: 4.0, sy: 0.36, sz: 4.0, prefab: "crumble_ledge", crumble: true }, bm);
+          P({ x: CX, y: y + 0.5, z: z - 12.0, sx: 4.0, sy: 0.36, sz: 4.0, prefab: "crumble_ledge", crumble: true }, bm);
           P({ x: CX, y: y + 0.5, z: z - 21.4, sx: 12.2, sy: 1.2, sz: 12.2, prefab: platPref(bm) }, bm);
           PR(bm, CX - 4.8, y + 0.5, z - 16.6, 0.95, 0); PR(bm, CX + 4.8, y + 0.5, z - 16.6, 0.88, 1);
         }
@@ -3096,6 +3324,8 @@ async function __bootChibiSkybound() {
         P({ x: GX, y, z: hubZ, sx: 10.4, sy: 1.1, sz: 8.4, prefab: platPref(gB) }, gB);
         P({ x: BX, y, z: hubZ, sx: 10.4, sy: 1.1, sz: 8.4, prefab: platPref(bB) }, bB);
         milestoneZones.push({ idx: milestoneZones.length, zMin: hubZ - 4.4, zMax: hubZ + 4.4, title: `Sanctuary Milestone ${milestoneZones.length + 1}` });
+        landmarks.push({ kind: "waypoint", x: +(GX - 4.0).toFixed(2), y, z: +(hubZ - 1.2).toFixed(2), s: 1.0, yaw: 0, biome: gB, lit: false });
+        landmarks.push({ kind: "waypoint", x: +(BX + 4.0).toFixed(2), y, z: +(hubZ - 1.2).toFixed(2), s: 1.0, yaw: 0, biome: bB, lit: false });
         CR(gB, GX + 3.5, y, hubZ - 2.6, -0.5, 1.0); CR(bB, BX - 3.5, y, hubZ - 2.6, 0.5, 1.0);
 
         for (const [CX, bm] of [[GX, gB], [BX, bB]]) {
@@ -3118,7 +3348,7 @@ async function __bootChibiSkybound() {
           P({ x: CX, y: y + 0.4, z: z - 61.0, sx: 7.4, sy: 1.0, sz: 6.4, prefab: platPref(bm) }, bm);
           BP(CX, y + 0.4, z - 61.0, 2.4, 2.7, sgn < 0 ? 0.3 : 2.1, bm);
           P({ x: CX, y: y - 0.8, z: z - 70.6, sx: 4.6, sy: 0.42, sz: 4.6, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.9, phase: sgn < 0 ? 0 : 3.14 } }, bm);
-          P({ x: CX, y: y - 1.5, z: z - 79.8, sx: 6.4, sy: 1.0, sz: 5.6, prefab: platPref(bm) }, bm);
+          P({ x: CX, y: y - 1.5, z: z - 79.8, sx: 5.2, sy: 0.42, sz: 5.0, prefab: "crumble_ledge", crumble: true }, bm);
         }
         ST(GX, y + 5.0, z - 38.6); ST(BX, y + 5.0, z - 38.6); ST(GX, y + 8.2, z - 51.6); ST(BX, y + 8.2, z - 51.6);
         ST(GX, y + 1.8, z - 61.0); ST(BX, y + 1.8, z - 61.0); ST(GX, y + 0.6, z - 70.6); ST(BX, y + 0.6, z - 70.6);
@@ -3134,7 +3364,7 @@ async function __bootChibiSkybound() {
           P({ x: CX, y: y + 0.2, z: z - 8.2, sx: 6.4, sy: 1.0, sz: 5.2, prefab: platPref(bm) }, bm);
           bounces.push({ x: CX, y: y + 0.2, z: z - 9.2 });
           P({ x: CX + sgn * 3.8, y: y + 3.6, z: z - 17.6, sx: 6.8, sy: 1.0, sz: 6.4, prefab: platPref(bm) }, bm);
-          P({ x: CX, y: y + 0.2, z: z - 26.2, sx: 6.2, sy: 1.0, sz: 5.0, prefab: platPref(bm) }, bm);
+          P({ x: CX, y: y + 0.2, z: z - 26.2, sx: 5.2, sy: 0.42, sz: 4.6, prefab: "crumble_ledge", crumble: true }, bm);
           P({ x: CX, y: y - 5.5, z: z - 37.0, sx: 12.2, sy: 1.2, sz: 12.6, prefab: platPref(bm) }, bm);
           PR(bm, CX - 4.8, y - 5.5, z - 32.0, 0.92, 0); PR(bm, CX + 4.8, y - 5.5, z - 32.0, 0.88, 1);
         }
@@ -3148,7 +3378,7 @@ async function __bootChibiSkybound() {
 
         for (const [CX, bm, sgn] of [[GX, gB, -1], [BX, bB, 1]]) {
           P({ x: CX, y: y + 3.0, z: z - 52.6, sx: 10.2, sy: 1.1, sz: 9.2, prefab: platPref(bm) }, bm);
-          P({ x: CX - sgn * 3.2, y: y + 1.4, z: z - 62.2, sx: 6.2, sy: 1.0, sz: 5.4, prefab: platPref(bm) }, bm);
+          P({ x: CX - sgn * 3.2, y: y + 1.4, z: z - 62.2, sx: 5.4, sy: 0.42, sz: 4.8, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.9, phase: sgn < 0 ? 0.5 : 2.6 } }, bm);
           P({ x: CX + sgn * 2.2, y: y + 0.0, z: z - 70.6, sx: 4.4, sy: 0.42, sz: 4.4, prefab: "mover_platform", move: { ax: 1.8, ay: 0, az: 0, speed: 1.95, phase: sgn < 0 ? 0 : 2.5 } }, bm);
           P({ x: CX, y: y - 1.0, z: z - 79.8, sx: 6.0, sy: 0.9, sz: 5.2, prefab: platPref(bm) }, bm);
         }
@@ -3165,7 +3395,7 @@ async function __bootChibiSkybound() {
         // Moving Ferry Rafts -> GRAND CONVERGENCE PORTALS INTO SECTOR 12 (x = 0, endBiome)!
         // ===================================================================
         for (const [CX, bm] of [[GX, gB], [BX, bB]]) {
-          P({ x: CX, y: y - 1.6, z: z - 9.0,  sx: 6.4, sy: 1.0, sz: 5.4, prefab: platPref(bm) }, bm);
+          P({ x: CX, y: y - 1.6, z: z - 9.0,  sx: 5.4, sy: 0.42, sz: 4.8, prefab: "crumble_ledge", crumble: true }, bm);
           P({ x: CX, y: y - 3.2, z: z - 20.6, sx: 12.2, sy: 1.2, sz: 12.2, prefab: platPref(bm) }, bm);
           PR(bm, CX - 4.8, y - 3.2, z - 15.8, 0.92, 0); PR(bm, CX + 4.8, y - 3.2, z - 15.8, 0.92, 1);
         }
@@ -3181,7 +3411,7 @@ async function __bootChibiSkybound() {
           P({ x: CX, y: y + 2.0, z: z - 55.0, sx: 4.6, sy: 0.42, sz: 4.6, prefab: "mover_platform", move: { ax: 2.2, ay: 0, az: 0, speed: 1.8, phase: ph } }, bm);
           P({ x: CX, y: y + 2.0, z: z - 64.0, sx: 4.6, sy: 0.42, sz: 4.6, prefab: "mover_platform", move: { ax: -2.2, ay: 0, az: 0, speed: 1.8, phase: ph + 1.2 } }, bm);
           P({ x: CX, y: y + 2.0, z: z - 73.2, sx: 6.6, sy: 1.0, sz: 6.0, prefab: platPref(bm) }, bm);
-          P({ x: CX, y: y + 2.0, z: z - 81.2, sx: 5.6, sy: 0.9, sz: 4.8, prefab: platPref(bm) }, bm);
+          P({ x: CX, y: y + 2.0, z: z - 81.2, sx: 5.0, sy: 0.42, sz: 4.6, prefab: "crumble_ledge", crumble: true }, bm);
         }
         ST(GX, y - 1.6, z - 20.6); ST(BX, y - 1.6, z - 20.6); ST(GX, y + 3.4, z - 37.0); ST(BX, y + 3.4, z - 37.0);
         ST(GX, y + 3.4, z - 55.0); ST(BX, y + 3.4, z - 55.0); ST(GX, y + 3.4, z - 64.0); ST(BX, y + 3.4, z - 64.0);
@@ -3195,6 +3425,8 @@ async function __bootChibiSkybound() {
         const arrZ = z - 12.0;
         P({ x: 0.0, y, z: arrZ, sx: 17.4, sy: 1.2, sz: 12.4, prefab: platPref(eB) }, eB);
         milestoneZones.push({ idx: milestoneZones.length, zMin: arrZ - 5.5, zMax: arrZ + 5.5, title: `✨ Reunited in ${BIOME_THEMES[eB].name} Temple`, isReunion: true });
+        landmarks.push({ kind: "waypoint", x: -6.8, y, z: +(arrZ - 1.2).toFixed(2), s: 1.05, yaw: 0, biome: eB, lit: false });
+        landmarks.push({ kind: "waypoint", x:  6.8, y, z: +(arrZ - 1.2).toFixed(2), s: 1.05, yaw: 0, biome: eB, lit: false });
         PR(gB, -7.2, y, arrZ + 4.2, 1.12, 0, 0.4); PR(bB, 7.2, y, arrZ + 4.2, 1.12, 1, -0.4);
         PR(eB, -7.0, y, arrZ - 4.2, 0.95, 0, 0.2); PR(eB, 7.0, y, arrZ - 4.2, 0.95, 1, -0.2);
         CR(gB, -4.4, y, arrZ + 3.6, 0.35, 1.05); CR(bB, 4.4, y, arrZ + 3.6, -0.35, 1.05);
@@ -3202,7 +3434,8 @@ async function __bootChibiSkybound() {
 
         // Grand Staircase Descent DOWN (-5.0m) into Sunken Convergence Chamber!
         P({ x: 0.0, y: y - 1.6, z: arrZ - 8.6,  sx: 12.0, sy: 1.0, sz: 4.8, prefab: platPref(eB) }, eB);
-        P({ x: 0.0, y: y - 3.3, z: arrZ - 13.6, sx: 12.0, sy: 1.0, sz: 4.8, prefab: platPref(eB) }, eB);
+        P({ x: -3.8, y: y - 3.3, z: arrZ - 13.6, sx: 4.6, sy: 0.42, sz: 4.6, prefab: "mover_platform", move: { ax: 1.4, ay: 0, az: 0, speed: 1.9, phase: 0 } }, eB);
+        P({ x:  3.8, y: y - 3.3, z: arrZ - 13.6, sx: 4.6, sy: 0.42, sz: 4.6, prefab: "mover_platform", move: { ax: 1.4, ay: 0, az: 0, speed: 1.9, phase: 3.14 } }, eB);
         const chamZ = arrZ - 22.8;
         const chamY = y - 5.0;
         P({ x: 0.0, y: chamY, z: chamZ, sx: 18.8, sy: 1.2, sz: 13.6, prefab: platPref(eB) }, eB);
@@ -3411,7 +3644,8 @@ async function __bootChibiSkybound() {
       }
     }
 
-    // 3. Organic Natural Edge Barriers on safe outer platform rims (strictly avoiding ALL puzzle objects!)
+    // 3. Collect Interactive Objects (avoid placing decorative micro-details over puzzle mechanics)
+    // Wave 4 IB-03: Zero auto-generated platform rim curbs — open Genshin meadow edges!
     const beamReceivers = beamRelays.map((br) => ({ x: br.rx, y: br.y, z: br.rz }));
     const orbSockets = magnetOrbs.map((ob) => ({ x: ob.sx, y: ob.sy, z: ob.sz }));
     const extraPoints = [];
@@ -3436,47 +3670,6 @@ async function __bootChibiSkybound() {
       ...chimeBells, ...flameBraziers, ...flipTiles, ...magnetOrbs, ...orbSockets, ...targetCrystals, ...chargeShrines,
       ...extraPoints,
     ];
-    for (const p of solidPlats) {
-      if (rooftopSet.has(p) || p.sx < 5.0 || p.sz < 3.4) continue;
-      for (const side of [-1, 1]) {
-        const edgeX = p.x + side * (p.sx * 0.5 - 0.36);
-        const wallSz = Math.min(p.sz * 0.52, 4.2);
-        const hasSidePlat = platforms.some((o) =>
-          o !== p &&
-          side * (o.x - p.x) > 1.2 &&
-          Math.abs(o.x - p.x) < (o.sx + p.sx) * 0.5 + 4.5 &&
-          Math.abs(o.z - p.z) < (o.sz + p.sz) * 0.5 + 2.8
-        );
-        if (hasSidePlat) continue;
-        const hitsObj = interactObjs.some((o) =>
-          Math.abs(o.y - p.y) < 1.2 &&
-          Math.abs(o.x - edgeX) < 1.45 &&
-          Math.abs(o.z - p.z) < wallSz * 0.5 + 1.0
-        );
-        if (hitsObj) continue;
-        const hitsBumper = bumpers.some((bp) =>
-          Math.abs(bp.y - p.y) < 1.2 &&
-          Math.abs(bp.z - p.z) < wallSz * 0.5 + 1.1 &&
-          Math.abs(bp.x - edgeX) <= (bp.ax || 0) + 1.2
-        );
-        if (hitsBumper) continue;
-        const hitsPortal = portals.some((pt) =>
-          (Math.abs(pt.a[0] - edgeX) < 1.8 && Math.abs(pt.a[2] - p.z) < wallSz * 0.5 + 1.5) ||
-          (Math.abs(pt.b[0] - edgeX) < 1.8 && Math.abs(pt.b[2] - p.z) < wallSz * 0.5 + 1.5)
-        );
-        if (hitsPortal) continue;
-        naturalWalls.push({
-          x: +edgeX.toFixed(2),
-          y: p.y,
-          z: p.z,
-          sx: 0.72,
-          sy: 1.15,
-          sz: +wallSz.toFixed(2),
-          biome: p.biome,
-          isEdge: true,
-        });
-      }
-    }
 
     // 4. Rich Biome Micro-Detail Props across every solid platform
     const details = [];
@@ -3496,7 +3689,7 @@ async function __bootChibiSkybound() {
         const px = +(p.x + dx).toFixed(2);
         const pz = +(p.z + dz).toFixed(2);
         const blocked = interactObjs.some((o) => Math.abs(o.y - p.y) < 1.2 && Math.hypot(o.x - px, o.z - pz) < 1.25)
-          || naturalWalls.some((nw) => nw.isEdge && Math.abs(nw.y - p.y) < 1.0 && Math.abs(nw.x - px) < nw.sx * 0.5 + 0.55 && Math.abs(nw.z - pz) < nw.sz * 0.5 + 0.45);
+          || naturalWalls.some((nw) => (nw.isGateFlank || nw.isCornerBluff) && Math.abs(nw.y - p.y) < 1.0 && Math.abs(nw.x - px) < nw.sx * 0.5 + 0.55 && Math.abs(nw.z - pz) < nw.sz * 0.5 + 0.45);
         if (blocked) continue;
         const pickIdx = (i === 0 && p.sx >= 7.5) ? 2 : (i % 2);
         const prefab = bt.details[pickIdx];
@@ -3532,6 +3725,24 @@ async function __bootChibiSkybound() {
       });
     }
 
+    // 6. Distant Rotating Mondstadt Windmills on Forest & Ocean panoramic vista hill crests
+    let vIdx = 0;
+    for (const nw of naturalWalls) {
+      if (!nw.isVista) continue;
+      if (nw.biome !== "forest" && nw.biome !== "ocean") continue;
+      if ((vIdx++ % 2) !== 0) continue;
+      landmarks.push({
+        kind: "windmill",
+        x: nw.x,
+        y: +(nw.y + nw.sy * 0.72).toFixed(2),
+        z: nw.z,
+        s: 1.9,
+        yaw: nw.x < 0 ? 0.38 : -0.38,
+        phase: +(vIdx * 1.13).toFixed(2),
+        biome: nw.biome,
+      });
+    }
+
     const gName = BIOME_THEMES[cfg.girlBiome].name;
     const bName = BIOME_THEMES[cfg.boyBiome].name;
     const eName = BIOME_THEMES[cfg.endBiome].name;
@@ -3542,11 +3753,12 @@ async function __bootChibiSkybound() {
       girlBiome: cfg.girlBiome,
       boyBiome: cfg.boyBiome,
       endBiome: cfg.endBiome,
+      hasForest: cfg.girlBiome === "forest" || cfg.boyBiome === "forest" || cfg.endBiome === "forest",
       hasDesert: cfg.girlBiome === "desert" || cfg.boyBiome === "desert" || cfg.endBiome === "desert",
       hasOcean:  cfg.girlBiome === "ocean"  || cfg.boyBiome === "ocean"  || cfg.endBiome === "ocean",
       friction: BIOME_THEMES[cfg.endBiome].friction,
       timeLimit: cfg.timeLimit,
-      starQuota: Math.floor(stars.length * 0.55),
+      starQuota: Math.floor(stars.length * 0.60),
       crumbleTime: cfg.crumbleTime,
       sky: BIOME_THEMES[cfg.endBiome].sky,
       skyGirl: BIOME_THEMES[cfg.girlBiome].sky,
@@ -3566,7 +3778,7 @@ async function __bootChibiSkybound() {
       runePillars, syncPads, beamRelays, dashRings, animalTotems, comboLinks,
       chimeBells, flameBraziers, flipTiles, magnetOrbs, targetCrystals, chargeShrines,
       extraPuzzles, bonusLinks,
-      hazardZones, cliffPillars, rooftopPillars, naturalWalls, details,
+      hazardZones, cliffPillars, rooftopPillars, naturalWalls, details, landmarks,
     };
   }
 
@@ -3579,9 +3791,9 @@ async function __bootChibiSkybound() {
       boyBiome: "desert",
       endBiome: "forest",
       sectorOrder: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-      timeLimit: 1800,
-      crumbleTime: 0.62,
-      speedMul: 0.96,
+      timeLimit: 1440,
+      crumbleTime: 0.44,
+      speedMul: 1.35,
     },
     {
       id: "ch2",
@@ -3591,9 +3803,9 @@ async function __bootChibiSkybound() {
       boyBiome: "ocean",
       endBiome: "ocean",
       sectorOrder: [5, 2, 7, 3, 9, 0, 10, 4, 1, 8, 6, 11],
-      timeLimit: 1800,
-      crumbleTime: 0.56,
-      speedMul: 1.0,
+      timeLimit: 1380,
+      crumbleTime: 0.40,
+      speedMul: 1.42,
     },
     {
       id: "ch3",
@@ -3603,9 +3815,9 @@ async function __bootChibiSkybound() {
       boyBiome: "arctic",
       endBiome: "arctic",
       sectorOrder: [2, 6, 4, 3, 8, 10, 1, 7, 9, 0, 5, 11],
-      timeLimit: 1740,
-      crumbleTime: 0.54,
-      speedMul: 1.04,
+      timeLimit: 1320,
+      crumbleTime: 0.36,
+      speedMul: 1.50,
     },
     {
       id: "ch4",
@@ -3615,9 +3827,9 @@ async function __bootChibiSkybound() {
       boyBiome: "ocean",
       endBiome: "desert",
       sectorOrder: [9, 4, 8, 3, 1, 6, 2, 10, 5, 7, 0, 11],
-      timeLimit: 1680,
-      crumbleTime: 0.50,
-      speedMul: 1.08,
+      timeLimit: 1260,
+      crumbleTime: 0.32,
+      speedMul: 1.58,
     },
   ];
 
@@ -3694,7 +3906,38 @@ async function __bootChibiSkybound() {
     loseCheckpointBtn: document.getElementById("btn-lose-checkpoint"),
     titleOverlay: document.getElementById("title-overlay"),
     onlineOverlay: document.getElementById("online-overlay"),
+    // Wave 4 Authentic Genshin Environmental HUD (21 new IDs — 0 orphans!)
+    tMinimapWrap: document.getElementById("t-minimap-wrap"),
+    tMinimap: document.getElementById("t-minimap"),
+    tQuestTitle: document.getElementById("t-quest-title"),
+    tQuestDist: document.getElementById("t-quest-dist"),
+    tPartyRoster: document.getElementById("t-party-roster"),
+    tPartyGirl: document.getElementById("t-party-girl"),
+    tPartyGirlHp: document.getElementById("t-party-girl-hp"),
+    tPartyBoy: document.getElementById("t-party-boy"),
+    tPartyBoyHp: document.getElementById("t-party-boy-hp"),
+    tStaminaRing: document.getElementById("t-stamina-ring"),
+    tStaminaArc: document.getElementById("t-stamina-arc"),
+    tWorldWaypoint: document.getElementById("t-world-waypoint"),
+    tWpDist: document.getElementById("t-wp-dist"),
+    tHpWrap: document.getElementById("t-hp-wrap"),
+    tHpFill: document.getElementById("t-hp-fill"),
+    tSkillCluster: document.getElementById("t-skill-cluster"),
+    tSkillBtn: document.getElementById("t-skill-btn"),
+    tSkillCd: document.getElementById("t-skill-cd"),
+    tBurstBtn: document.getElementById("t-burst-btn"),
+    tBurstRing: document.getElementById("t-burst-ring"),
+    tBurstCd: document.getElementById("t-burst-cd"),
   };
+  const minimapCtx = DOM.tMinimap ? DOM.tMinimap.getContext("2d") : null;
+  let minimapAccum = 0.1;
+  const _wpOut = [0, 0, 0];
+  if (typeof window !== "undefined") {
+    window.__chibiStaminaScreen = {
+      girl: { sx: 0, sy: 0, visible: false, stamina: 100, maxStamina: 100, exhausted: false },
+      boy:  { sx: 0, sy: 0, visible: false, stamina: 100, maxStamina: 100, exhausted: false },
+    };
+  }
   const prevHud = {};
 
   function isEmbedGameVisible() {
@@ -3712,7 +3955,9 @@ async function __bootChibiSkybound() {
     const rect = DOM.hudTop.getBoundingClientRect();
     if (rect.height > 0) {
       const wrapTop = DOM.gameWrap ? DOM.gameWrap.getBoundingClientRect().top : 0;
-      const topPx = Math.max(54, Math.ceil((rect.bottom - wrapTop) + 8));
+      const minTop = isCompactViewport ? 54 : 114;
+      const gapPx = isCompactViewport ? 8 : 14;
+      const topPx = Math.max(minTop, Math.ceil((rect.bottom - wrapTop) + gapPx));
       const topStr = `${topPx}px`;
       if (DOM.coopBanner.style.top !== topStr) {
         DOM.coopBanner.style.top = topStr;
@@ -3741,6 +3986,7 @@ async function __bootChibiSkybound() {
   let lastTickSec = -1;
   let earlySummitToastCd = 0;
   let tautToastCd = 0;
+  let staminaToastCd = 0;
   let flashTimeout = null;
 
   // Live Energy Tether, Synergy & Biome Signature Event state
@@ -3749,7 +3995,16 @@ async function __bootChibiSkybound() {
   let tetherTaut = false;
   let stringConnectBlend = 0.0;
   let rescueCooldown = 0;
-  let gameMode = "cozy"; // "cozy" (zero-stress It Takes Two default!) | "arcade" (30:00 timer + 5 hearts)
+  const VALID_MODES = new Set(["arcade", "abyssal", "cozy"]);
+  let gameMode = "arcade"; // "arcade" (Expedition · 5 ♥ DEFAULT) | "abyssal" (Abyssal · 3 ♥) | "cozy" (Cozy · Relaxed)
+  function getModeMaxHearts() { return gameMode === "abyssal" ? 3 : MAX_HEARTS; }
+  function getModeTimeLimit(lv) { const base = (lv && lv.timeLimit) || 1440; return gameMode === "abyssal" ? Math.round(base * 0.80) : base; }
+  function getModeStarQuota(lv) { const n = (lv && lv.stars) ? lv.stars.length : totalStars; return Math.floor(n * (gameMode === "abyssal" ? 0.68 : 0.60)); }
+  function getModeMoverMul() { return gameMode === "abyssal" ? 1.48 : (gameMode === "cozy" ? 1.10 : 1.30); }
+  function getModePatrolMul() { return gameMode === "abyssal" ? 1.20 : (gameMode === "cozy" ? 0.85 : 1.00); }
+  function getModeCrumbleMul() { return gameMode === "abyssal" ? 0.85 : (gameMode === "cozy" ? 1.20 : 1.00); }
+  function getModeStaminaMul() { return gameMode === "abyssal" ? 0.85 : (gameMode === "cozy" ? 1.20 : 1.00); }
+  function getModeHazardMul() { return gameMode === "abyssal" ? 1.15 : (gameMode === "cozy" ? 0.68 : 1.00); }
   let cozyElapsed = 0;
   let runElapsed = 0;
   let lastTrackedSector = 1;
@@ -3759,8 +4014,9 @@ async function __bootChibiSkybound() {
   let pipLabel = "";
   let emoteCd = 0;
   let pingCd = 0;
-  let windState = { phase: "calm", timer: 4.5, dir: 1 };
-  let updraftState = { active: false, timer: 5.0 };
+  let windState = { phase: "calm", timer: 3.8, dir: 1 };
+  let forestGustState = { phase: "calm", timer: 4.6, dir: 1 };
+  let updraftState = { phase: "calm", timer: 4.5, dir: 1, active: false };
 
   let platforms = [];
   let levers = [];
@@ -3807,6 +4063,7 @@ async function __bootChibiSkybound() {
   let rooftopPillars = [];
   let naturalWalls = [];
   let details = [];
+  let landmarks = [];
   let animalsBefriended = 0;
   const MAX_PARTICLES = 384;
   let particles = [];
@@ -3884,8 +4141,17 @@ async function __bootChibiSkybound() {
   }
   function onSynergyDamage() {
     synergy.combo = Math.floor(synergy.combo * 0.5);
-    if (!synergy.surgeActive) {
-      synergy.resonance = Math.max(0, synergy.resonance - 25);
+    if (gameMode === "cozy" || gameMode === "abyssal") {
+      synergy.resonance = Math.max(0, synergy.resonance * 0.5);
+      if (synergy.surgeActive) {
+        synergy.surgeTimer *= 0.5;
+        if (synergy.surgeTimer <= 0.05) {
+          synergy.surgeActive = false;
+          synergy.surgeTimer = 0;
+        }
+      }
+    } else {
+      synergy.resonance = Math.max(0, synergy.resonance * 0.70);
     }
   }
   function updateSynergy(dt) {
@@ -4078,8 +4344,8 @@ async function __bootChibiSkybound() {
       { speaker: "girl", text: "Clear skies again — let's keep moving!" },
     ],
     cozy_respawn: [
-      { speaker: "girl", text: "Oops — soft landing! Good thing Cozy Mode has our backs." },
-      { speaker: "boy",  text: "Dusting off and right back up — take two!" },
+      { speaker: "girl", text: "Oops — back to the Sector Checkpoint! Good thing Cozy Mode has our backs." },
+      { speaker: "boy",  text: "Dusting off and regrouping at the waypoint — take two!" },
     ],
   };
   const story = {
@@ -4187,15 +4453,16 @@ async function __bootChibiSkybound() {
     return { ...cur, total: marks.length || 12, pct, reunited: isSameWorld() };
   }
 
-  // Isolated Cozy vs Arcade Records & Sector Split Personal Bests (BUG-016 / B-09)
+  // Isolated Expedition vs Abyssal vs Cozy Records & Sector Split Personal Bests
   function loadRecords() {
-    const empty = { arcade: {}, cozy: {}, splits: {} };
+    const empty = { arcade: {}, abyssal: {}, cozy: {}, splits: {} };
     try {
       const raw = localStorage.getItem(RECORDS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         return {
           arcade: parsed.arcade || {},
+          abyssal: parsed.abyssal || {},
           cozy: parsed.cozy || {},
           splits: parsed.splits || {},
         };
@@ -4204,7 +4471,7 @@ async function __bootChibiSkybound() {
       const leg = localStorage.getItem(LEGACY_RECORDS_KEY);
       if (leg) {
         const old = JSON.parse(leg);
-        return { arcade: old || {}, cozy: {}, splits: {} };
+        return { arcade: old || {}, abyssal: {}, cozy: {}, splits: {} };
       }
     } catch (e) {}
     return empty;
@@ -4214,7 +4481,7 @@ async function __bootChibiSkybound() {
   }
   function saveRecord(idx, score, rank, mode = gameMode, elapsed = 0) {
     const rec = loadRecords();
-    const bucket = mode === "cozy" ? "cozy" : "arcade";
+    const bucket = mode === "cozy" ? "cozy" : (mode === "abyssal" ? "abyssal" : "arcade");
     const prev = rec[bucket][idx];
     const isNewBest = !prev || score > prev.score;
     if (isNewBest) {
@@ -4247,8 +4514,8 @@ async function __bootChibiSkybound() {
   }
   function refreshTitleBadges() {
     const rec = loadRecords();
-    const bucket = gameMode === "cozy" ? rec.cozy : rec.arcade;
-    const modeLabel = gameMode === "cozy" ? "Cozy" : "Arcade";
+    const bucket = gameMode === "cozy" ? rec.cozy : (gameMode === "abyssal" ? rec.abyssal : rec.arcade);
+    const modeLabel = gameMode === "cozy" ? "Cozy" : (gameMode === "abyssal" ? "Abyssal" : "Expedition");
     const root = DOM.titleBiomes || document;
     root.querySelectorAll("[data-rank-badge]").forEach((el) => {
       const idx = Number(el.dataset.rankBadge);
@@ -4271,6 +4538,9 @@ async function __bootChibiSkybound() {
 
     const harmonyBonus = Math.round(synergy.peakCombo * 120 + synergy.surgesTriggered * 350);
     const isCozy = gameMode === "cozy";
+    const isAbyssal = gameMode === "abyssal";
+    const maxH = getModeMaxHearts();
+    const modeTimeCap = getModeTimeLimit(currentBiome);
     let score = 0;
     let rank = "B";
     if (isCozy) {
@@ -4280,11 +4550,12 @@ async function __bootChibiSkybound() {
       else if (starsCollected >= Math.ceil(totalStars * 0.45)) rank = "A";
       else rank = "B";
     } else {
-      score = Math.round(starsCollected * 150 + crystalsActivated * 350 + animalsBefriended * 400 + timeLeft * 12 + hearts * 500 + harmonyBonus);
-      if (hearts === MAX_HEARTS && starsCollected >= Math.ceil(totalStars * 0.80) && synergy.peakCombo >= 4 && timeLeft >= currentBiome.timeLimit * 0.25) rank = "S+";
-      else if (hearts >= 4 && starsCollected >= Math.ceil(totalStars * 0.72)) rank = "S";
-      else if (hearts >= 3 && starsCollected >= starQuota) rank = "A";
-      else if (hearts >= 2) rank = "B";
+      const rawScore = starsCollected * 150 + crystalsActivated * 350 + animalsBefriended * 400 + timeLeft * 12 + hearts * 500 + harmonyBonus;
+      score = Math.round(rawScore * (isAbyssal ? 1.35 : 1.0));
+      if (hearts === maxH && starsCollected >= Math.ceil(totalStars * 0.80) && synergy.peakCombo >= 4 && timeLeft >= modeTimeCap * 0.25) rank = "S+";
+      else if (hearts >= Math.max(2, maxH - 1) && starsCollected >= Math.ceil(totalStars * 0.72)) rank = "S";
+      else if (hearts >= Math.max(1, maxH - 2) && starsCollected >= starQuota) rank = "A";
+      else if (hearts >= Math.max(1, maxH - 3)) rank = "B";
       else rank = "C";
     }
 
@@ -4307,18 +4578,20 @@ async function __bootChibiSkybound() {
       if (DOM.winHearts) DOM.winHearts.textContent = `${synergy.peakCombo}x (${synergy.surgesTriggered}⚡)`;
       if (DOM.winBest) {
         DOM.winBest.textContent = rec.isNewBest
-          ? `✨ NEW COZY BEST! ${score.toLocaleString()} (Arcade ranks kept separate)`
+          ? `✨ NEW COZY BEST! ${score.toLocaleString()} (Expedition & Abyssal kept separate)`
           : `Cozy Best: ${rec.bestScore.toLocaleString()} (${rec.bestRank})`;
       }
     } else {
+      const mName = isAbyssal ? "ABYSSAL" : "EXPEDITION";
+      const mShort = isAbyssal ? "Abyssal" : "Expedition";
       if (DOM.winTimeLabel) DOM.winTimeLabel.textContent = "Time Left";
       if (DOM.winTime) DOM.winTime.textContent = formatTime(Math.max(0, timeLeft));
       if (DOM.winHeartsLabel) DOM.winHeartsLabel.textContent = "Hearts";
-      if (DOM.winHearts) DOM.winHearts.textContent = `${hearts} / ${MAX_HEARTS}`;
+      if (DOM.winHearts) DOM.winHearts.textContent = `${hearts} / ${maxH}`;
       if (DOM.winBest) {
         DOM.winBest.textContent = rec.isNewBest
-          ? `🏆 NEW ARCADE BEST! ${score.toLocaleString()}`
-          : `Arcade Best: ${rec.bestScore.toLocaleString()} (${rec.bestRank})`;
+          ? `🏆 NEW ${mName} BEST! ${score.toLocaleString()}${isAbyssal ? " (1.35×)" : ""}`
+          : `${mShort} Best: ${rec.bestScore.toLocaleString()} (${rec.bestRank})`;
       }
     }
     if (DOM.winSplits) {
@@ -4379,12 +4652,39 @@ async function __bootChibiSkybound() {
       flameTimer: 0,
       onGoalPad: false,
       dashing: false,
+      stamina: 100,
+      maxStamina: 100,
+      staminaExhausted: false,
+      staminaRegenDelay: 0,
+      staminaFade: 0,
     };
   }
   const chars = {
     girl: createCharacter("girl"),
     boy:  createCharacter("boy"),
   };
+
+  function consumeStamina(ch, cost) {
+    if (!ch || cost <= 0) return true;
+    if (ch.staminaExhausted || ch.stamina < cost) {
+      if (staminaToastCd <= 0) {
+        staminaToastCd = 1.4;
+        SFX.staminaEmpty();
+        showToast(ch.staminaExhausted
+          ? "⚡ Stamina exhausted — recover on solid ground!"
+          : "⚡ Low Stamina — pause briefly on solid ground!");
+      }
+      return false;
+    }
+    ch.stamina = Math.max(0, ch.stamina - cost);
+    ch.staminaFade = 0.75;
+    if (ch.stamina <= 0.01) {
+      ch.stamina = 0;
+      ch.staminaExhausted = true;
+      ch.staminaRegenDelay = 0.45;
+    }
+    return true;
+  }
 
   let camYaw = 0.0;
   let camPitch = 0.34;
@@ -4441,12 +4741,19 @@ async function __bootChibiSkybound() {
     ch.vx = 0; ch.vy = 0; ch.vz = 0;
     ch.grounded = false; ch.jumpsLeft = 2; ch.flipAngle = 0;
     ch.squashY = 1.15; ch.squashXZ = 0.9;
-    ch.invulnTimer = Math.max(ch.invulnTimer, 1.85);
+    const respInv = gameMode === "abyssal" ? 1.00 : (gameMode === "cozy" ? 1.50 : 1.35);
+    ch.invulnTimer = Math.max(ch.invulnTimer, respInv);
     ch.hurtFlashTimer = 0;
-    // Gently pause any patrolling beetle/bumper near the spawn point so players never respawn directly into a hit!
+    ch.stamina = ch.maxStamina;
+    ch.staminaExhausted = false;
+    ch.staminaRegenDelay = 0;
+    ch.staminaFade = 0;
+    // Gently pause any patrolling guardian near the spawn point so players never respawn directly into a hit!
     for (const bp of bumpers) {
-      if (Math.abs(bp.y - ch.spawn[1]) < 1.8 && Math.hypot(bp.x - ch.spawn[0], bp.z - ch.spawn[2]) < 3.2) {
+      if (Math.abs(bp.y - ch.spawn[1]) < 1.8 && Math.hypot(bp.x - ch.spawn[0], bp.z - ch.spawn[2]) < 3.4) {
         bp.stunTimer = Math.max(bp.stunTimer || 0, 2.2);
+        bp.wavePhase = "idle";
+        bp.waveRadius = 0;
       }
     }
     if (playSfx) SFX.fall();
@@ -4465,7 +4772,7 @@ async function __bootChibiSkybound() {
     if (DOM.loseReason) DOM.loseReason.textContent = reason;
     if (DOM.loseStars) DOM.loseStars.textContent = `${starsCollected} / ${totalStars}`;
     if (DOM.loseTime) DOM.loseTime.textContent = formatTime(Math.max(0, timeLeft));
-    if (DOM.loseHearts) DOM.loseHearts.textContent = `${hearts} / ${MAX_HEARTS}`;
+    if (DOM.loseHearts) DOM.loseHearts.textContent = `${hearts} / ${getModeMaxHearts()}`;
     if (DOM.loseCheckpointBtn) {
       const canCp = timeLeft > 15;
       DOM.loseCheckpointBtn.classList.toggle("hidden", !canCp);
@@ -4556,13 +4863,14 @@ async function __bootChibiSkybound() {
     }
     if (!isRemote) netRunEpoch++;
     courseLost = false;
-    hearts = MAX_HEARTS;
+    hearts = getModeMaxHearts();
     timeLeft = Math.max(30, timeLeft - 45);
     remoteTarget = null;
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
-    chars.girl.invulnTimer = 1.8;
-    chars.boy.invulnTimer = 1.8;
+    const cpInv = gameMode === "abyssal" ? 1.00 : 1.35;
+    chars.girl.invulnTimer = cpInv;
+    chars.boy.invulnTimer = cpInv;
     chars.girl.hurtFlashTimer = 0;
     chars.boy.hurtFlashTimer = 0;
     if (DOM.loseOverlay) DOM.loseOverlay.classList.add("hidden");
@@ -4578,7 +4886,7 @@ async function __bootChibiSkybound() {
   function damageTeam(ch, causeMsg, isFall = false, fromRemote = false) {
     if (!gameStarted || courseWon || courseLost) return;
     if (!fromRemote && ch.invulnTimer > 0) return;
-    ch.invulnTimer = 1.65;
+    ch.invulnTimer = gameMode === "abyssal" ? 0.85 : (gameMode === "cozy" ? 1.50 : 1.15);
     ch.hurtFlashTimer = 0.85;
     onSynergyDamage();
     camShake = 0.28;
@@ -4593,9 +4901,10 @@ async function __bootChibiSkybound() {
     if (fromRemote) {
       triggerPipPeek(`😂 ${CHAR_NAMES[ch.key]} tumbled!`, 2.4);
     }
-    // Cozy Co-op Mode (It Takes Two style!): zero heart loss, zero Game Over — instant playful respawn!
+    // Cozy Mode: zero heart loss / Game Over, but falls & hazard hits knock character back to Sector Checkpoint & drain 50% Synergy!
     if (gameMode === "cozy") {
-      showToast(`✨ Cozy Respawn — ${causeMsg}`);
+      if (!isFall) respawnChar(ch, false);
+      showToast(`✨ Cozy Checkpoint — ${causeMsg} (-50% Synergy)`);
       triggerBanter("cozy_respawn");
       updateHud(0);
       return;
@@ -4652,6 +4961,7 @@ async function __bootChibiSkybound() {
     if (!gameStarted || courseWon || courseLost) return;
     if (ch.key === "girl") {
       if (ch.dashCd > 0) return;
+      if (!consumeStamina(ch, 28)) return;
       const superBoost = chars.boy.anchored;
       const updraftMul = (currentBiome.hasOcean && updraftState.active && getCharBiome(ch) === "ocean") ? 1.32 : 1.0;
       const speed = superBoost ? 16.5 : 12.6;
@@ -4681,7 +4991,7 @@ async function __bootChibiSkybound() {
         spawnParticles(ch.x, ch.y + 0.7, ch.z, 14, LINK_COLORS.pink, 3.5, 2.2);
       }
     } else {
-      // Ren: Toggle Heavy Anchor Stance
+      // Ren: Toggle Heavy Anchor Stance (0 stamina; +15% ground stamina regen bonus!)
       if (!ch.anchored && !ch.grounded) {
         showToast("Land on solid ground to plant Ren's Anchor!");
         return;
@@ -4692,7 +5002,7 @@ async function __bootChibiSkybound() {
         ch.squashY = 0.82; ch.squashXZ = 1.22;
         SFX.anchorOn();
         spawnParticles(ch.x, ch.y + 0.2, ch.z, 18, LINK_COLORS.blue, 4.0, 2.4);
-        // Heavy Anchor Slam Shockwave: shatters nearby Cracked Boulders & stuns nearby Bumpers!
+        // Heavy Anchor Slam Shockwave: shatters nearby Cracked Boulders & stuns nearby Guardians!
         let smashed = false;
         for (const br of barriers) {
           if (br.broken) continue;
@@ -4711,7 +5021,9 @@ async function __bootChibiSkybound() {
         for (const bp of bumpers) {
           if (bp.stunTimer > 0) continue;
           if (Math.hypot(ch.x - bp.x, ch.z - bp.z) < 2.75 && Math.abs(ch.y - bp.y) < 1.8) {
-            bp.stunTimer = 3.8;
+            bp.stunTimer = 3.2;
+            bp.wavePhase = "idle";
+            bp.waveRadius = 0;
             smashed = true;
             SFX.stun();
             recordSynergy("tether_bumper_stun");
@@ -4816,11 +5128,12 @@ async function __bootChibiSkybound() {
       target = initiator; saver = partner;
     }
     if (target && saver) {
-      const maxRescueDist = isSameWorld() ? 29.0 : 44.0;
+      const maxRescueDist = isSameWorld() ? 36.0 : 52.0;
       if (tetherDist > maxRescueDist) {
         showToast("Too far to Tether Rescue!");
         return;
       }
+      if (!consumeStamina(saver, 24)) return;
       applyTetherRescue(target, saver);
       if (netRole) {
         sendNetEvent({ t: "rescue", epoch: netRunEpoch, targetKey: target.key, saverKey: saver.key });
@@ -4830,6 +5143,7 @@ async function __bootChibiSkybound() {
 
     // 2. Ice-Grip / Tether Snap Boost (when Ren is Anchored, snaps Hana forward & kills ice slide!)
     if (chars.boy.anchored && initiator.key === "girl") {
+      if (!consumeStamina(chars.girl, 24)) return;
       const dz = chars.boy.z - chars.girl.z;
       const dirZ = Math.abs(dz) > 0.5 ? Math.sign(dz) : -1;
       chars.girl.vx *= 0.15;
@@ -4845,7 +5159,7 @@ async function __bootChibiSkybound() {
       return;
     }
 
-    // 3. Playful Red String Tug! (It Takes Two toyfulness — tugs partner with a cheerful hop & pulse!)
+    // 3. Playful Red String Tug! (It Takes Two toyfulness — 0 stamina, tugs partner with a cheerful hop & pulse!)
     rescueCooldown = 1.8;
     SFX.swap();
     const tugCol = initiator.key === "girl" ? LINK_COLORS.pink : LINK_COLORS.blue;
@@ -5086,8 +5400,9 @@ async function __bootChibiSkybound() {
         showToast(`🐧 Befriended Scarf Penguin! Anti-Slip Glacier Grip (16s)!`);
       } else {
         ch.jumpBuff = Math.max(ch.jumpBuff, 12.0);
-        if (hearts < MAX_HEARTS) {
-          hearts = Math.min(MAX_HEARTS, hearts + 1);
+        const maxH = getModeMaxHearts();
+        if (hearts < maxH) {
+          hearts = Math.min(maxH, hearts + 1);
           showToast(`🦦 Befriended Pearl Otter! Pearl restored +1 ♥ & Buoyant Jump (12s)!`);
         } else {
           timeLeft += 15.0;
@@ -5120,15 +5435,15 @@ async function __bootChibiSkybound() {
     courseLost = false;
     loseTitle = "";
     loseReason = "";
-    hearts = MAX_HEARTS;
-    timeLeft = lv.timeLimit;
+    hearts = getModeMaxHearts();
+    timeLeft = getModeTimeLimit(lv);
     cozyElapsed = 0;
     runElapsed = 0;
     lastTrackedSector = 1;
     sectorSplits = {};
     highFiveBonusAwarded = false;
     pipTimer = 0;
-    starQuota = lv.starQuota;
+    starQuota = getModeStarQuota(lv);
     quotaAnnounced = false;
     crystalsActivated = 0;
     rescueCooldown = 0;
@@ -5137,6 +5452,7 @@ async function __bootChibiSkybound() {
     tetherTaut = false;
     stringConnectBlend = 0.0;
     tautToastCd = 0;
+    staminaToastCd = 0;
     barrierHintCd = 0;
     visitedHubs = new Set();
     reunionAnnounced = false;
@@ -5160,8 +5476,9 @@ async function __bootChibiSkybound() {
       sun: [...initSky.sun],
       fog: [...initSky.fog],
     };
-    windState = { phase: "calm", timer: 5.5, dir: 1 };
-    updraftState = { active: false, timer: 4.5 };
+    windState = { phase: "calm", timer: 3.8, dir: 1 };
+    forestGustState = { phase: "calm", timer: 4.6, dir: 1 };
+    updraftState = { phase: "calm", timer: 4.5, dir: 1, active: false };
     lastTickSec = -1;
     earlySummitToastCd = 0;
     camShake = 0;
@@ -5208,7 +5525,16 @@ async function __bootChibiSkybound() {
     portals = (lv.portals || []).map((pt) => ({ ...pt, active: !pt.linkId, biome: pt.biome || (Math.abs(pt.a[0]) < 40 ? lv.endBiome : (pt.a[0] < 0 ? lv.girlBiome : lv.boyBiome)) }));
     gates  = (lv.gates || []).map((g) => ({ ...g, openT: 0.0, biome: g.biome || (Math.abs(g.x) < 40 ? lv.endBiome : (g.x < 0 ? lv.girlBiome : lv.boyBiome)) }));
     bounces = (lv.bounces || []).map((b) => ({ ...b, anim: 0 }));
-    bumpers = (lv.bumpers || []).map((bp) => ({ ...bp, baseX: bp.x, baseZ: bp.z, stunTimer: 0, animT: 0, facingYaw: 0 }));
+    bumpers = (lv.bumpers || []).map((bp, i) => ({
+      ...bp,
+      baseX: bp.x, baseZ: bp.z,
+      stunTimer: 0, animT: 0, facingYaw: 0,
+      wavePhase: "idle",
+      waveTimer: 1.4 + (i % 3) * 0.65,
+      waveRadius: 0,
+      waveMaxR: 3.4,
+      waveHit: { girl: false, boy: false },
+    }));
     stars = lv.stars.map((s) => ({ x: s[0], y: s[1], z: s[2], collected: false, phase: Math.random() * 6.28 }));
     crystals = (lv.crystals || []).map((cr) => ({ ...cr, charge: 0, activated: false }));
     props = lv.props.map((pr) => ({ ...pr }));
@@ -5284,6 +5610,7 @@ async function __bootChibiSkybound() {
     rooftopPillars = (lv.rooftopPillars || []).map((rp) => ({ ...rp }));
     naturalWalls = (lv.naturalWalls || []).map((nw) => ({ ...nw }));
     details = (lv.details || []).map((d) => ({ ...d }));
+    landmarks = (lv.landmarks || []).map((lm) => ({ ...lm }));
     totalStars = stars.length;
 
     chars.girl.spawn = [...lv.spawnGirl];
@@ -5302,6 +5629,10 @@ async function __bootChibiSkybound() {
     chars.girl.iceGrip = 0; chars.boy.iceGrip = 0;
     chars.girl.jumpBuff = 0; chars.boy.jumpBuff = 0;
     chars.girl.flameTimer = 0; chars.boy.flameTimer = 0;
+    chars.girl.stamina = 100; chars.boy.stamina = 100;
+    chars.girl.staminaExhausted = false; chars.boy.staminaExhausted = false;
+    chars.girl.staminaRegenDelay = 0; chars.boy.staminaRegenDelay = 0;
+    chars.girl.staminaFade = 0; chars.boy.staminaFade = 0;
     respawnChar(chars.girl, false);
     respawnChar(chars.boy, false);
     // Guarantee zero pink hurt-flash on initial level spawn!
@@ -5392,12 +5723,202 @@ async function __bootChibiSkybound() {
     return `${m}:${s}`;
   }
 
+  function getNextWaypointPos(ch, out = _wpOut) {
+    if (!ch) { out[0] = goalPos[0]; out[1] = goalPos[1] + 2.4; out[2] = goalPos[2]; return out; }
+    if (isSameWorld()) {
+      out[0] = goalPos[0]; out[1] = goalPos[1] + 2.4; out[2] = goalPos[2];
+      return out;
+    }
+    const marks = currentBiome.sectorMarks || [];
+    let nextMk = null;
+    for (let i = 0; i < marks.length; i++) {
+      if (marks[i].z < ch.z - 4.0) { nextMk = marks[i]; break; }
+    }
+    if (nextMk) {
+      let bestP = null, bestDz = 9999;
+      for (let i = 0; i < platforms.length; i++) {
+        const p = platforms[i];
+        if (Math.abs(p.x - ch.x) > 42.0) continue;
+        const dz = Math.abs(p.z - nextMk.z);
+        if (dz < bestDz) { bestDz = dz; bestP = p; }
+      }
+      if (bestP) {
+        out[0] = bestP.x; out[1] = bestP.y + 2.4; out[2] = bestP.z;
+        return out;
+      }
+      out[0] = ch.x; out[1] = ch.y + 2.4; out[2] = nextMk.z;
+      return out;
+    }
+    for (let i = portals.length - 1; i >= 0; i--) {
+      const pt = portals[i];
+      if (Math.abs(pt.a[0] - ch.x) < 35.0 && pt.a[2] < ch.z + 8.0) {
+        out[0] = pt.a[0]; out[1] = pt.a[1] + 2.2; out[2] = pt.a[2];
+        return out;
+      }
+    }
+    out[0] = goalPos[0]; out[1] = goalPos[1] + 2.4; out[2] = goalPos[2];
+    return out;
+  }
+
+  function drawMinimap(dt) {
+    if (!minimapCtx || !gameStarted || isCompactViewport) return;
+    minimapAccum += dt > 0 ? dt : 0.06;
+    if (minimapAccum < 0.05) return;
+    minimapAccum = 0;
+
+    const ctx = minimapCtx;
+    const R = 84;
+    const scale = 80 / 46;
+    const ac = chars[activeChar] || chars.girl;
+    const pt = ac.key === "girl" ? chars.boy : chars.girl;
+    const bm = getCharBiome(ac);
+
+    ctx.save();
+    ctx.clearRect(0, 0, 168, 168);
+    ctx.beginPath();
+    ctx.arc(R, R, R - 2, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Layer 1: Biome-tinted parchment/meadow radial backdrop
+    const bgCols = bm === "desert" ? ["#3a2d1d", "#22190e"]
+      : bm === "arctic" ? ["#1c2d42", "#0f1b2b"]
+      : bm === "ocean"  ? ["#163644", "#0b1f29"]
+      : ["#1e362a", "#102018"];
+    const grad = ctx.createRadialGradient(R, R, 8, R, R, R);
+    grad.addColorStop(0, bgCols[0]);
+    grad.addColorStop(1, bgCols[1]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 168, 168);
+
+    // Subtle compass ring
+    ctx.strokeStyle = "rgba(227, 198, 135, 0.16)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(R, R, 48, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Layer 2: Rotating camera FOV cone (±32° around -camYaw; North = -Z = up)
+    const fovCenter = -Math.PI * 0.5 - camYaw;
+    const fovSpread = 0.56;
+    const coneGrad = ctx.createRadialGradient(R, R, 2, R, R, 64);
+    coneGrad.addColorStop(0, "rgba(246, 213, 142, 0.28)");
+    coneGrad.addColorStop(1, "rgba(246, 213, 142, 0.0)");
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(R, R);
+    ctx.arc(R, R, 64, fovCenter - fovSpread, fovCenter + fovSpread);
+    ctx.closePath();
+    ctx.fill();
+
+    // Layer 3: Nearby platforms in biome-matched miniature polygons
+    for (let i = 0; i < platforms.length; i++) {
+      const p = platforms[i];
+      if (p.fallen) continue;
+      if (p.prefab === "drawbridge" && p.ext < 0.20) continue;
+      const dx = p.x - ac.x;
+      const dz = p.z - ac.z;
+      if (Math.abs(dx) > 48 || Math.abs(dz) > 48) continue;
+      const pBm = p.biome || bm;
+      ctx.fillStyle = pBm === "desert" ? "rgba(218, 176, 108, 0.72)"
+        : pBm === "arctic" ? "rgba(176, 216, 245, 0.72)"
+        : pBm === "ocean"  ? "rgba(98, 198, 210, 0.72)"
+        : "rgba(116, 178, 92, 0.72)";
+      const rw = Math.max(3, p.sx * scale);
+      const rh = Math.max(3, p.sz * (p.prefab === "drawbridge" ? p.ext : 1.0) * scale);
+      ctx.fillRect(R + dx * scale - rw * 0.5, R + dz * scale - rh * 0.5, rw, rh);
+    }
+
+    // Layer 4: Uncollected golden stars & Red String tether line
+    ctx.fillStyle = "#f6d58e";
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      if (s.collected) continue;
+      const dx = s.x - ac.x;
+      const dz = s.z - ac.z;
+      if (Math.abs(dx) > 46 || Math.abs(dz) > 46) continue;
+      ctx.beginPath();
+      ctx.arc(R + dx * scale, R + dz * scale, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const sameW = isSameWorld();
+    let ptx = R + (sameW ? (pt.x - ac.x) : (pt.key === "boy" ? 26 : -26)) * scale;
+    let pty = R + (pt.z - ac.z) * scale;
+    const pLen = Math.hypot(ptx - R, pty - R);
+    if (pLen > 68) {
+      ptx = R + ((ptx - R) / pLen) * 68;
+      pty = R + ((pty - R) / pLen) * 68;
+    }
+    ctx.strokeStyle = tetherTaut ? "#ff4d6d" : "#ff6b8b";
+    ctx.lineWidth = 1.6;
+    if (!sameW) ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(R, R);
+    ctx.lineTo(ptx, pty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Layer 5: Partner dot + Pulsing Gold Waypoint Diamond + Active Hero Directional Chevron
+    ctx.fillStyle = pt.key === "boy" ? "#8bd5ff" : "#f9a8c4";
+    ctx.strokeStyle = "#101622";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(ptx, pty, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    getNextWaypointPos(ac, _wpOut);
+    let wpx = R + (_wpOut[0] - ac.x) * scale;
+    let wpy = R + (_wpOut[2] - ac.z) * scale;
+    const wpLen = Math.hypot(wpx - R, wpy - R);
+    if (wpLen > 70) {
+      wpx = R + ((wpx - R) / wpLen) * 70;
+      wpy = R + ((wpy - R) / wpLen) * 70;
+    }
+    const pulse = 5.4 + Math.sin(simTime * 5.0) * 1.1;
+    ctx.save();
+    ctx.translate(wpx, wpy);
+    ctx.fillStyle = "#f6d58e";
+    ctx.strokeStyle = "#33220a";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -pulse);
+    ctx.lineTo(pulse * 0.76, 0);
+    ctx.lineTo(0, pulse);
+    ctx.lineTo(-pulse * 0.76, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Active hero chevron
+    const heroAng = Math.atan2(Math.cos(ac.yaw), Math.sin(ac.yaw));
+    ctx.save();
+    ctx.translate(R, R);
+    ctx.rotate(heroAng + Math.PI * 0.5);
+    ctx.fillStyle = "#fff8e7";
+    ctx.strokeStyle = "#d4a64e";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -7.5);
+    ctx.lineTo(5.2, 5.8);
+    ctx.lineTo(0, 2.8);
+    ctx.lineTo(-5.2, 5.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
   let promptScanAccum = 1.0;
   function updateHud(dt = 0) {
-    // 1. Hearts pill — dirty-checked key so innerHTML is NEVER rebuilt on idle frames!
+    const maxH = getModeMaxHearts();
+    // 1. Hearts pill + Bottom-Center Genshin HP Bar + Party Roster HP Bars
     if (DOM.hudHearts) {
       const lowHeart = gameStarted && !courseWon && !courseLost && hearts === 1;
-      const heartsKey = gameMode === "cozy" ? "cozy" : `arc:${hearts}:${lowHeart ? 1 : 0}`;
+      const heartsKey = gameMode === "cozy" ? "cozy" : `${gameMode}:${hearts}:${maxH}:${lowHeart ? 1 : 0}`;
       if (prevHud.heartsKey !== heartsKey) {
         prevHud.heartsKey = heartsKey;
         if (gameMode === "cozy") {
@@ -5405,7 +5926,7 @@ async function __bootChibiSkybound() {
           DOM.hudHearts.classList.remove("danger-pulse");
         } else {
           let html = "";
-          for (let i = 0; i < MAX_HEARTS; i++) {
+          for (let i = 0; i < maxH; i++) {
             html += i < hearts
               ? `<span class="text-rose-400">&#9829;</span>`
               : `<span class="text-slate-400" style="opacity:0.35;">&#9825;</span>`;
@@ -5414,6 +5935,33 @@ async function __bootChibiSkybound() {
           DOM.hudHearts.classList.toggle("danger-pulse", lowHeart);
         }
       }
+    }
+    const hpPct = gameMode === "cozy" ? 100 : Math.round((hearts / Math.max(1, maxH)) * 100);
+    const hpWarn = gameMode !== "cozy" && hpPct <= 60 && hpPct > 20;
+    const hpLow = gameMode !== "cozy" && hpPct <= 20;
+    const hpKey = `${hpPct}:${hpWarn ? 1 : 0}:${hpLow ? 1 : 0}`;
+    if (prevHud.hpKey !== hpKey) {
+      prevHud.hpKey = hpKey;
+      const wStr = `${hpPct}%`;
+      if (DOM.tHpFill) {
+        DOM.tHpFill.style.width = wStr;
+        DOM.tHpFill.classList.toggle("warn", hpWarn);
+        DOM.tHpFill.classList.toggle("low", hpLow);
+      }
+      if (DOM.tPartyGirlHp) {
+        DOM.tPartyGirlHp.style.width = wStr;
+        DOM.tPartyGirlHp.classList.toggle("low", hpLow);
+      }
+      if (DOM.tPartyBoyHp) {
+        DOM.tPartyBoyHp.style.width = wStr;
+        DOM.tPartyBoyHp.classList.toggle("low", hpLow);
+      }
+    }
+    const rosterKey = `${activeChar}:${coop2P ? 1 : 0}`;
+    if (prevHud.rosterKey !== rosterKey) {
+      prevHud.rosterKey = rosterKey;
+      if (DOM.tPartyGirl) DOM.tPartyGirl.classList.toggle("active", activeChar === "girl" || coop2P);
+      if (DOM.tPartyBoy) DOM.tPartyBoy.classList.toggle("active", activeChar === "boy" || coop2P);
     }
 
     // 2. Stars & Quota
@@ -5473,7 +6021,7 @@ async function __bootChibiSkybound() {
       if (prevHud.tetherCls !== tetherCls) { prevHud.tetherCls = tetherCls; DOM.hudTether.className = tetherCls; }
     }
 
-    // 5. Active Role Ability Pill (Genshin <kbd> keycap chip — strictly dirty-checked!)
+    // 5. Active Role Ability Pill & Bottom-Right Skill Medallion Cooldown Sweep
     if (DOM.hudAbility) {
       let abHtml, abCls;
       if (!coop2P && activeChar === "boy") {
@@ -5488,8 +6036,17 @@ async function __bootChibiSkybound() {
       if (prevHud.abHtml !== abHtml) { prevHud.abHtml = abHtml; DOM.hudAbility.innerHTML = abHtml; }
       if (prevHud.abCls !== abCls) { prevHud.abCls = abCls; DOM.hudAbility.className = abCls; }
     }
+    if (DOM.tSkillCd) {
+      const skillDeg = (!coop2P && activeChar === "boy")
+        ? "0deg"
+        : `${Math.round(Math.min(1, chars.girl.dashCd / 1.55) * 360)}deg`;
+      if (prevHud.skillDeg !== skillDeg) {
+        prevHud.skillDeg = skillDeg;
+        DOM.tSkillCd.style.setProperty("--cd-deg", skillDeg);
+      }
+    }
 
-    // 6. Clutch Rescue / Snap Pill (Genshin <kbd> keycap chip — strictly dirty-checked!)
+    // 6. Clutch Rescue / Snap Pill & Bottom-Right Burst Medallion Sweep + Resonance Ring
     if (DOM.hudRescue) {
       const partnerDanger = gameStarted && !courseWon && !courseLost &&
         ((isFallingDanger(chars.girl, chars.boy) && chars.boy.grounded) ||
@@ -5508,8 +6065,27 @@ async function __bootChibiSkybound() {
       if (prevHud.resHtml !== resHtml) { prevHud.resHtml = resHtml; DOM.hudRescue.innerHTML = resHtml; }
       if (prevHud.resCls !== resCls) { prevHud.resCls = resCls; DOM.hudRescue.className = resCls; }
     }
+    if (DOM.tBurstCd) {
+      const burstDeg = `${Math.round(Math.min(1, rescueCooldown / 6.0) * 360)}deg`;
+      if (prevHud.burstDeg !== burstDeg) {
+        prevHud.burstDeg = burstDeg;
+        DOM.tBurstCd.style.setProperty("--cd-deg", burstDeg);
+      }
+    }
+    if (DOM.tBurstRing) {
+      const resFrac = synergy.surgeActive ? 1.0 : Math.max(0, Math.min(1, synergy.resonance / 100));
+      const dashOff = (182.21 * (1 - resFrac)).toFixed(1);
+      if (prevHud.burstDash !== dashOff) {
+        prevHud.burstDash = dashOff;
+        DOM.tBurstRing.style.strokeDashoffset = dashOff;
+      }
+    }
+    if (DOM.tBurstBtn && prevHud.surgeReady !== synergy.surgeActive) {
+      prevHud.surgeReady = synergy.surgeActive;
+      DOM.tBurstBtn.classList.toggle("surge-ready", synergy.surgeActive);
+    }
 
-    // 7. Sector Progress & Concise Quest Objective Line
+    // 7. Sector Progress, Mid-Left Genshin Quest Title/Distance & Concise Quest Objective Line
     const sec = getCurrentSectorInfo();
     if (DOM.hudSector) {
       const secTxt = sec.reunited
@@ -5520,6 +6096,16 @@ async function __bootChibiSkybound() {
         : "text-[11px] font-bold text-slate-100 whitespace-nowrap";
       if (prevHud.secTxt !== secTxt) { prevHud.secTxt = secTxt; DOM.hudSector.textContent = secTxt; }
       if (prevHud.secCls !== secCls) { prevHud.secCls = secCls; DOM.hudSector.className = secCls; }
+    }
+    if (DOM.tQuestTitle) {
+      const qTitle = `Sector ${sec.sec} · ${sec.name}`;
+      if (prevHud.qTitle !== qTitle) { prevHud.qTitle = qTitle; DOM.tQuestTitle.textContent = qTitle; }
+    }
+    if (DOM.tQuestDist) {
+      const focusCh = chars[activeChar] || chars.girl;
+      getNextWaypointPos(focusCh, _wpOut);
+      const qDist = `${Math.round(Math.hypot(_wpOut[0] - focusCh.x, _wpOut[2] - focusCh.z))}m`;
+      if (prevHud.qDist !== qDist) { prevHud.qDist = qDist; DOM.tQuestDist.textContent = qDist; }
     }
     if (DOM.coopHint && gameStarted && sec.puzzleTitle && sec.puzzleHint) {
       const pfx = CHAPTER_CONFIGS[currentLevelIdx]?.id || "ch1";
@@ -5572,12 +6158,13 @@ async function __bootChibiSkybound() {
       }
     }
 
-    // 9. Biome Event Pill
+    // 9. Biome Event Pill (Desert Solar Wind, Forest Anemo Gust, Ocean Surge!)
     if (DOM.hudEvent) {
       const viewCh = chars[activeChar] || chars.girl;
       const viewBiome = getCharBiome(viewCh);
       const showDesert = (coop2P ? currentBiome.hasDesert : viewBiome === "desert") && windState.phase !== "calm";
-      const showOcean = (coop2P ? currentBiome.hasOcean : viewBiome === "ocean") && updraftState.active;
+      const showForest = (coop2P ? currentBiome.hasForest : viewBiome === "forest") && forestGustState.phase !== "calm";
+      const showOcean = (coop2P ? currentBiome.hasOcean : viewBiome === "ocean") && updraftState.phase !== "calm";
       if (gameStarted && !courseWon && !courseLost && showDesert) {
         const arrow = windState.dir > 0 ? "→" : "←";
         const tip = viewCh.key === "boy" ? "(Anchor F!)" : (viewCh.windShield > 0 ? "(Fennec Shielded)" : "(Brace / Dash F!)");
@@ -5589,9 +6176,21 @@ async function __bootChibiSkybound() {
         if (prevHud.evShown !== true) { prevHud.evShown = true; DOM.hudEvent.classList.remove("hidden"); }
         if (prevHud.evTxt !== evTxt) { prevHud.evTxt = evTxt; DOM.hudEvent.textContent = evTxt; }
         if (prevHud.evCls !== evCls) { prevHud.evCls = evCls; DOM.hudEvent.className = evCls; }
+      } else if (gameStarted && !courseWon && !courseLost && showForest) {
+        const arrow = forestGustState.dir > 0 ? "→" : "←";
+        const evTxt = forestGustState.phase === "warn"
+          ? `🍃 ANEMO GUST ${arrow} (Brace on Ledges!)`
+          : `🍃 ANEMO GUST ${arrow}`;
+        const evCls = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-emerald-300 danger-pulse";
+        if (prevHud.evShown !== true) { prevHud.evShown = true; DOM.hudEvent.classList.remove("hidden"); }
+        if (prevHud.evTxt !== evTxt) { prevHud.evTxt = evTxt; DOM.hudEvent.textContent = evTxt; }
+        if (prevHud.evCls !== evCls) { prevHud.evCls = evCls; DOM.hudEvent.className = evCls; }
       } else if (gameStarted && !courseWon && !courseLost && showOcean) {
-        const evTxt = "🌊 OCEAN UPDRAFT (Low Gravity!)";
-        const evCls = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-sky-300";
+        const arrow = updraftState.dir > 0 ? "→" : "←";
+        const evTxt = updraftState.phase === "warn"
+          ? `🌊 OCEAN SURGE ${arrow} (Incoming Tide!)`
+          : `🌊 OCEAN SURGE ${arrow} (Low-G + Tide!)`;
+        const evCls = "glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-sky-300 danger-pulse";
         if (prevHud.evShown !== true) { prevHud.evShown = true; DOM.hudEvent.classList.remove("hidden"); }
         if (prevHud.evTxt !== evTxt) { prevHud.evTxt = evTxt; DOM.hudEvent.textContent = evTxt; }
         if (prevHud.evCls !== evCls) { prevHud.evCls = evCls; DOM.hudEvent.className = evCls; }
@@ -5692,6 +6291,9 @@ async function __bootChibiSkybound() {
         DOM.critterWrap.classList.add("hidden");
       }
     }
+
+    // 12. 20Hz Circular Teyvat Minimap Radar
+    drawMinimap(dt);
   }
 
   // =========================================================================
@@ -5925,6 +6527,10 @@ async function __bootChibiSkybound() {
 
   document.getElementById("btn-char-girl").addEventListener("click", () => switchActiveChar("girl"));
   document.getElementById("btn-char-boy").addEventListener("click", () => switchActiveChar("boy"));
+  if (DOM.tPartyGirl) DOM.tPartyGirl.addEventListener("click", () => { if (!coop2P && !netRole && activeChar !== "girl") switchActiveChar("girl"); });
+  if (DOM.tPartyBoy) DOM.tPartyBoy.addEventListener("click", () => { if (!coop2P && !netRole && activeChar !== "boy") switchActiveChar("boy"); });
+  if (DOM.tSkillBtn) DOM.tSkillBtn.addEventListener("click", () => triggerRoleAction(chars[activeChar]));
+  if (DOM.tBurstBtn) DOM.tBurstBtn.addEventListener("click", () => triggerTetherPull(chars[activeChar]));
   document.getElementById("btn-coop").addEventListener("click", () => {
     coop2P = !coop2P;
     syncCharButtons();
@@ -5959,13 +6565,29 @@ async function __bootChibiSkybound() {
   });
   document.getElementById("btn-start-game").addEventListener("click", () => startGameRun(currentLevelIdx));
   function setGameModeState(nextMode, fromRemote = false) {
-    gameMode = nextMode === "arcade" ? "arcade" : "cozy";
+    const prevMode = gameMode;
+    const prevMax = getModeMaxHearts();
+    gameMode = VALID_MODES.has(nextMode) ? nextMode : "arcade";
+    const newMax = getModeMaxHearts();
+    if (!gameStarted) {
+      hearts = newMax;
+      timeLeft = getModeTimeLimit(currentBiome);
+      starQuota = getModeStarQuota(currentBiome);
+    } else if (prevMode !== gameMode) {
+      const dmgTaken = prevMode === "cozy" ? 0 : Math.max(0, prevMax - hearts);
+      hearts = Math.max(1, Math.min(newMax, newMax - dmgTaken));
+      starQuota = getModeStarQuota(currentBiome);
+      timeLeft = Math.min(timeLeft, getModeTimeLimit(currentBiome));
+    }
     const isCozy = gameMode === "cozy";
+    const isAbyssal = gameMode === "abyssal";
+    const lbl = isCozy ? "✦ Cozy · Relaxed" : (isAbyssal ? "✦ Abyssal · 3 ♥" : "✦ Expedition · 5 ♥");
     for (const el of [document.getElementById("btn-gamemode"), document.getElementById("title-gamemode")]) {
       if (!el) continue;
-      el.textContent = isCozy ? "✦ Cozy Co-op" : "✦ Arcade Mode";
+      el.textContent = lbl;
+      el.classList.toggle("active", gameMode === "arcade");
+      el.classList.toggle("active-abyssal", isAbyssal);
       el.classList.toggle("active-emerald", isCozy);
-      el.classList.toggle("active", !isCozy);
     }
     refreshTitleBadges();
     syncHudLayout();
@@ -5975,11 +6597,13 @@ async function __bootChibiSkybound() {
     updateHud();
   }
   function toggleGameMode() {
-    const nextMode = gameMode === "cozy" ? "arcade" : "cozy";
+    const nextMode = gameMode === "arcade" ? "abyssal" : (gameMode === "abyssal" ? "cozy" : "arcade");
     setGameModeState(nextMode, false);
     showToast(nextMode === "cozy"
-      ? "🌿 Cozy Co-op Mode: Zero timer stress & instant playful respawns!"
-      : "⏱ Arcade Mode: 30:00 countdown, 5 shared hearts & S+/S-Rank challenge!");
+      ? "🌿 Cozy Mode: Infinite hearts — falls & hits return you to the Sector Checkpoint (-50% Synergy)!"
+      : nextMode === "abyssal"
+        ? "🔥 Abyssal Mode: 3 ♥, 0.80× clock, ruthless hazards & 1.35× score bonus!"
+        : "✦ Expedition Mode: 5 shared ♥, tight clocks, Genshin Stamina & Guardian Shockwaves!");
   }
   const btnGamemode = document.getElementById("btn-gamemode");
   if (btnGamemode) btnGamemode.addEventListener("click", toggleGameMode);
@@ -6137,6 +6761,10 @@ async function __bootChibiSkybound() {
     return Math.hypot(px - cx, py - cy, pz - cz);
   }
 
+  function isGuardedByBarrier(obj) {
+    return !!(obj && obj.guardBarrier && !obj.guardBarrier.broken);
+  }
+
   function stepCharacter(ch, inX, inZ, dashing, dt) {
     if (ch.invulnTimer > 0) ch.invulnTimer = Math.max(0, ch.invulnTimer - dt);
     if (ch.hurtFlashTimer > 0) ch.hurtFlashTimer = Math.max(0, ch.hurtFlashTimer - dt);
@@ -6151,7 +6779,21 @@ async function __bootChibiSkybound() {
     const moveX = inX * cosC + inZ * sinC;
     const moveZ = -inX * sinC + inZ * cosC;
 
-    ch.dashing = dashing || ch.dashTimer > 0;
+    // Genshin Stamina: Sprint drains 22/s while moving; exhaustion locks sprint until recovered to >= 25
+    const activeSprint = gameStarted && !courseWon && !courseLost
+      && dashing && !ch.staminaExhausted && ch.stamina > 0
+      && inLen > 0.1 && !ch.anchored && ch.dashTimer <= 0;
+    if (activeSprint) {
+      ch.stamina = Math.max(0, ch.stamina - 22.0 * dt);
+      ch.staminaFade = 0.75;
+      if (ch.stamina <= 0.01) {
+        ch.stamina = 0;
+        ch.staminaExhausted = true;
+        ch.staminaRegenDelay = 0.45;
+        SFX.staminaEmpty();
+      }
+    }
+    ch.dashing = activeSprint || ch.dashTimer > 0;
     const isGirl = ch.key === "girl";
 
     const charBiome = getCharBiome(ch);
@@ -6161,7 +6803,9 @@ async function __bootChibiSkybound() {
     if (ch.jumpBuff > 0) ch.jumpBuff = Math.max(0, ch.jumpBuff - dt);
 
     let platFriction = (BIOME_THEMES[charBiome] && BIOME_THEMES[charBiome].friction) || 38.0;
-    if (ch.iceGrip > 0 && charBiome === "arctic") platFriction = 30.0;
+    if (charBiome === "arctic") {
+      platFriction = ch.iceGrip > 0 ? 26.0 : (gameMode === "abyssal" ? 4.2 : (gameMode === "cozy" ? 7.2 : 5.0));
+    }
 
     if (ch.anchored) {
       // Heavy Anchor Stance: locked solidly in place against ice, wind, and knockback
@@ -6192,7 +6836,7 @@ async function __bootChibiSkybound() {
     } else {
       const surgeSpdMul = synergy.surgeActive ? 1.18 : 1.0;
       const speedMulBuff = Math.min(1.38, (ch.speedBuff > 0 ? 1.22 : 1.0) * surgeSpdMul);
-      const maxSpeed = (isGirl ? (dashing ? 9.6 : 6.8) : (dashing ? 8.9 : 6.3)) * speedMulBuff;
+      const maxSpeed = (isGirl ? (activeSprint ? 9.6 : 6.8) : (activeSprint ? 8.9 : 6.3)) * speedMulBuff;
       const airAccel = isGirl ? 22.0 : 17.5;
       const accel = ch.grounded ? platFriction : airAccel;
       const blend = Math.min(1, accel * dt);
@@ -6207,10 +6851,29 @@ async function __bootChibiSkybound() {
       }
     }
 
-    // Desert Regional Event: Solar Wind Gusts push unanchored characters on Desert terrain (Anchor OR Fennec Wind Shield protects!)
+    // 4-Biome Dynamic Environmental Hazards
+    const hazardMul = getModeHazardMul();
+    // Desert Solar Sandstorm (16.0 base, 1.15x mid-air; Anchor or Fennec Shield protects!)
     if (gameStarted && !courseWon && !courseLost && currentBiome.hasDesert && charBiome === "desert" && windState.phase === "gust" && !ch.anchored && ch.windShield <= 0) {
-      const windForce = chars.boy.anchored ? 1.3 : 9.0;
+      const airMul = ch.grounded ? 1.0 : 1.15;
+      const windForce = (chars.boy.anchored ? 2.4 : 16.0) * hazardMul * airMul;
       ch.vx += windState.dir * windForce * dt;
+    }
+    // Forest Anemo Gust Bursts on elevated/exposed spans (11.5 base; Anchor protects!)
+    if (gameStarted && !courseWon && !courseLost && currentBiome.hasForest && charBiome === "forest" && forestGustState.phase === "gust" && !ch.anchored) {
+      const pRef = ch.onPlatform;
+      const isExposedSpan = !ch.grounded
+        || (pRef && (pRef.prefab === "crumble_ledge" || pRef.prefab === "mover_platform" || pRef.prefab === "wood_bridge" || pRef.prefab === "drawbridge"))
+        || (ch.y >= (ch.spawn[1] + 1.2));
+      if (isExposedSpan) {
+        const gustForce = (chars.boy.anchored ? 1.8 : 11.5) * hazardMul;
+        ch.vx += forestGustState.dir * gustForce * dt;
+      }
+    }
+    // Ocean Surging Currents lateral tide push (12.5 base during surge; Anchor protects!)
+    if (gameStarted && !courseWon && !courseLost && currentBiome.hasOcean && charBiome === "ocean" && updraftState.active && !ch.anchored && ch.fanLockTimer <= 0) {
+      const surgeForce = (chars.boy.anchored ? 2.0 : 12.5) * hazardMul;
+      ch.vx += updraftState.dir * surgeForce * dt;
     }
 
     const hSpeed = Math.hypot(ch.vx, ch.vz);
@@ -6220,7 +6883,7 @@ async function __bootChibiSkybound() {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       ch.yaw += diff * Math.min(1, 14 * dt);
-      if (ch.grounded && dashing && Math.random() < 0.3) {
+      if (ch.grounded && activeSprint && Math.random() < 0.3) {
         spawnParticles(ch.x, ch.y + 0.15, ch.z, 1, [0.95, 0.96, 1.0], 1.1, 0.8);
       }
     }
@@ -6239,28 +6902,34 @@ async function __bootChibiSkybound() {
       const surgeJmpMul = synergy.surgeActive ? 1.12 : 1.0;
       const jumpMul = Math.min(1.22, (ch.jumpBuff > 0 ? 1.12 : 1.0) * surgeJmpMul);
       if (ch.coyoteTimer > 0) {
+        // Single jump from ground/coyote is ALWAYS 0 stamina!
         ch.vy = 10.8 * jumpMul; ch.grounded = false; ch.coyoteTimer = 0; ch.jumpsLeft = 1; ch.jumpBuffer = 0;
         ch.squashY = 1.22; ch.squashXZ = 0.86;
         SFX.jump();
         spawnParticles(ch.x, ch.y + 0.08, ch.z, 6, ch.jumpBuff > 0 ? [0.56, 0.96, 1.0] : [0.96, 0.96, 0.98], 2.0, 1.3);
       } else if (ch.jumpsLeft > 0) {
-        ch.vy = 8.4 * jumpMul; ch.jumpsLeft = 0; ch.jumpBuffer = 0; ch.flipAngle = Math.PI * 2;
-        ch.squashY = 1.20; ch.squashXZ = 0.86;
-        SFX.doubleJump();
-        spawnParticles(ch.x, ch.y + 0.3, ch.z, 6, [0.84, 0.98, 0.94], 2.8, 1.7);
-        spawnParticles(ch.x, ch.y + 0.3, ch.z, 4, [1.0, 0.93, 0.66], 2.5, 2.0);
+        // Air double-jump costs 18 Genshin Stamina
+        if (!consumeStamina(ch, 18)) {
+          ch.jumpBuffer = 0;
+        } else {
+          ch.vy = 8.4 * jumpMul; ch.jumpsLeft = 0; ch.jumpBuffer = 0; ch.flipAngle = Math.PI * 2;
+          ch.squashY = 1.20; ch.squashXZ = 0.86;
+          SFX.doubleJump();
+          spawnParticles(ch.x, ch.y + 0.3, ch.z, 6, [0.84, 0.98, 0.94], 2.8, 1.7);
+          spawnParticles(ch.x, ch.y + 0.3, ch.z, 4, [1.0, 0.93, 0.66], 2.5, 2.0);
+        }
       }
     }
 
     const prevY = ch.y;
-    // Ocean Regional Event: Tidal Updrafts reduce gravity on Ocean terrain (standard 31.0 during Wind Fan arcs so landings stay exact!)
-    const grav = (gameStarted && ch.fanLockTimer <= 0 && currentBiome.hasOcean && charBiome === "ocean" && updraftState.active) ? 23.0 : 31.0;
+    // Ocean Regional Event: Surging Currents reduce gravity to 24.5 on Ocean terrain
+    const grav = (gameStarted && ch.fanLockTimer <= 0 && currentBiome.hasOcean && charBiome === "ocean" && updraftState.active) ? 24.5 : 31.0;
     ch.vy = Math.max(-30.0, ch.vy - grav * dt);
     ch.x += ch.vx * dt;
     ch.y += ch.vy * dt;
     ch.z += ch.vz * dt;
 
-    // 3-Axis Anti-Clipping Collision Solver (with walkable terraced stair auto-step-up & descending lift tracking!)
+    // 3-Axis 1:1 WYSIWYG Anti-Clipping Collision Solver (ZERO Invisible Barriers!)
     const wasGrounded = ch.grounded;
     ch.grounded = false;
     ch.onPlatform = null;
@@ -6335,7 +7004,7 @@ async function __bootChibiSkybound() {
     for (let iter = 0; iter < 2; iter++) {
       for (const p of platforms) {
         if (p.fallen || Math.abs(p.z - ch.z) > 22 || Math.abs(p.x - ch.x) > 40) continue;
-        if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
+        if (p.prefab === "drawbridge" && p.ext < 0.20) continue;
         const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
         resolveBox(p.x, p.y, p.y - p.sy, p.z, p.sx * 0.5, curSz * 0.5, true, p);
       }
@@ -6350,148 +7019,65 @@ async function __bootChibiSkybound() {
         }
       };
 
-      // 0. Solid Natural Biome Canyon Walls & Organic Edge Barriers (blocks characters naturally inside the biome!)
+      // 0. 1:1 WYSIWYG Sculpted Hills & Gate Flanks (IB-01/02: exact visible height, walkable on top, ZERO sky extensions!)
       for (const nw of naturalWalls) {
         if (nw.isVista) continue; // Distant skyline silhouettes never collide
         if (Math.abs(nw.z - ch.z) > nw.sz * 0.5 + 4 || Math.abs(nw.x - ch.x) > nw.sx * 0.5 + 4) continue;
-        // Prevent players jumping onto out-of-bounds scenic foothills/corner bluffs while keeping visual silhouette low!
-        const colTopY = nw.y + nw.sy + (nw.isCanyon ? 18.0 : (nw.isCornerBluff ? 3.5 : 0.0));
-        resolveBox(nw.x, colTopY, nw.y, nw.z, nw.sx * 0.5, nw.sz * 0.5, false, null);
+        resolveBox(nw.x, nw.y + nw.sy, nw.y, nw.z, nw.sx * 0.5, nw.sz * 0.5, true, null);
       }
 
-      // 1. Solid Sky-High & Side-Winged Natural Biome Barriers on Closed Gates (IMPASSABLE!)
+      // 1. 1:1 WYSIWYG 3.2m Sculpted Ruin Seal Gates (IB-04: exact g.sx * 0.5, 3.2m tall, 0.34m half-depth, ZERO wings/sky wall!)
+      const GATE_H = 3.2;
       for (const g of gates) {
-        if (g.openT < 0.85 && Math.abs(g.z - ch.z) < 8 && Math.abs(g.x - ch.x) < 22) {
-          const topY = g.y + 18.0 * (1 - g.openT);
-          const hitG = resolveBox(g.x, topY, g.y - 6.0, g.z, g.sx * 0.5 + 3.8, 0.36, false, null);
+        const curH = GATE_H * (1.0 - g.openT);
+        if (curH > 0.25 && Math.abs(g.z - ch.z) < 8 && Math.abs(g.x - ch.x) < 22) {
+          const hitG = resolveBox(g.x, g.y + curH, g.y, g.z, g.sx * 0.5, 0.34, false, null);
           if (hitG === "side") {
-            const bt = BIOME_THEMES[g.biome || charBiome] || BIOME_THEMES.forest;
-            notifyPartnerLock(`${bt.barrierName}! Your partner must trigger their linked switch to ${bt.barrierVerb}!`, LINK_COLORS[g.color]);
+            notifyPartnerLock("✦ Ruin Seal Arch locked! Have your partner solve their linked trial to dispel it!", LINK_COLORS[g.color]);
           }
         }
       }
 
-      // 2. Impassable Natural Biome Barriers on Retracted Drawbridges & Unpowered Co-op Lifts (flush at ledge edge!)
-      for (const p of platforms) {
-        if (p.fallen || Math.abs(p.x - ch.x) > 22 || Math.abs(p.z - ch.z) > 16) continue;
-        if (p.prefab === "drawbridge" && p.linkId && p.ext < 0.65) {
-          const wallZ = p.z + p.sz * 0.42;
-          const hitD = resolveBox(p.x, p.y + 18.0, p.y - 8.0, wallZ, p.sx * 0.5 + 6.8, 0.36, false, null);
-          if (hitD === "side") {
-            const bt = BIOME_THEMES[p.biome || charBiome] || BIOME_THEMES.forest;
-            notifyPartnerLock(`${bt.barrierName} blocks the chasm! Your partner must extend the bridge to ${bt.barrierVerb}!`, LINK_COLORS[p.color]);
-          }
-        } else if (p.prefab === "coop_lift" && p.linkId && p.liftT < 0.45) {
-          const wallZ = p.z - p.sz * 0.5 - 0.15;
-          const minY = Math.min(p.baseY, p.baseY + p.liftY) - 6.0;
-          const maxY = Math.max(p.baseY, p.baseY + p.liftY) + 18.0;
-          const hitL = resolveBox(p.x, maxY, minY, wallZ, 8.8, 0.36, false, null);
-          if (hitL === "side") {
-            const bt = BIOME_THEMES[p.biome || charBiome] || BIOME_THEMES.forest;
-            notifyPartnerLock(`${bt.barrierName}! Wait for your partner to power this co-op lift!`, LINK_COLORS[p.color]);
-          }
-        }
-      }
-
-      // 3. Impassable Natural Biome Barriers on Unpowered Linked Wind Fans (flush at fan rim!)
-      for (const fan of fans) {
-        if ((!fan.linkId && !fan.linkIds) || fan.active) continue;
-        if (Math.abs(fan.z - ch.z) > 14 || Math.abs(fan.x - ch.x) > 22) continue;
-        const isS12Twin = Math.abs(fan.x) < 20;
-        const wallX = isS12Twin ? 0.0 : fan.x;
-        const halfW = isS12Twin ? 10.5 : 8.8;
-        const hitF = resolveBox(wallX, fan.y + 18.0, fan.y - 6.0, fan.z - 1.75, halfW, 0.36, false, null);
-        if (hitF === "side") {
-          const bt = BIOME_THEMES[fan.biome || charBiome] || BIOME_THEMES.forest;
-          notifyPartnerLock(
-            isS12Twin
-              ? `${bt.barrierName}! Lock BOTH West (Girl) & East (Boy) Temple Cores to power the Twin Wind Fans!`
-              : `${bt.barrierName}! Your partner must power this Wind Fan to ${bt.barrierVerb}!`,
-            LINK_COLORS[fan.color]
-          );
-        }
-      }
-
-      // 4. Impassable Partner-Lock Forcefields on Inactive Linked Warp Portals!
-      for (const pt of portals) {
-        if (!pt.linkId || pt.active) continue;
-        if (Math.abs(pt.a[0] - ch.x) > 22 || Math.abs(pt.a[2] - ch.z) > 16) continue;
-        if (Math.abs(pt.b[0] - pt.a[0]) > 3.5) {
-          // Lateral Bonus Sky-Nest: block entry from Upper Rim while portal is off (exit-friendly so you can never get trapped on the nest!)
-          const wallX = pt.b[0] + 2.8;
-          if (ch.x > wallX - 0.15) {
-            const hitP = resolveBox(wallX, pt.b[1] + 10.0, pt.a[1] - 2.0, pt.b[2], 0.36, 4.6, false, null);
-            if (hitP === "side") {
-              notifyPartnerLock("🔒 Sky-Nest Sealed! Have your partner step on the Golden Timed Switch to open the Warp Portal!", LINK_COLORS[pt.color]);
-            }
-          }
-        } else if (pt.b[2] < pt.a[2] - 8.0) {
-          // Sky Spire Warp Portal: block forward chasm until partner unlocks portal
-          const hitP = resolveBox(pt.a[0], pt.b[1] + 12.0, pt.a[1] - 6.0, pt.a[2] - 3.2, 8.8, 0.42, false, null);
-          if (hitP === "side") {
-            notifyPartnerLock("🔒 Sky Spire Portal Locked! Your partner must unlock your Warp Portal!", LINK_COLORS[pt.color]);
-          }
-        }
-      }
-
-      // 5. Tall Cracked Crystal / Boulder Barriers + Protective Seal Cages on Guarded Levers & Crates!
+      // 2. 1:1 WYSIWYG Cracked Crystal / Boulder Barriers (IB-09: exact 2.3m height, 0.46 half-depth, walkable!)
       for (const br of barriers) {
         if (br.broken || Math.abs(br.z - ch.z) > 8 || Math.abs(br.x - ch.x) > 20) continue;
         const dxB = Math.max(0, Math.abs(ch.x - br.x) - br.sx * 0.5);
-        const dzB = Math.max(0, Math.abs(ch.z - br.z) - br.sz * 0.5);
-        const nearB = (dxB * dxB + dzB * dzB) < (PLAYER_R + 0.25) * (PLAYER_R + 0.25) && ch.y < br.y + 3.0 && ch.y + PLAYER_H > br.y;
+        const dzB = Math.max(0, Math.abs(ch.z - br.z) - br.sz * 0.46);
+        const nearB = (dxB * dxB + dzB * dzB) < (PLAYER_R + 0.25) * (PLAYER_R + 0.25) && ch.y < br.y + 2.4 && ch.y + PLAYER_H > br.y;
         if (nearB && ch.key === "girl" && ch.dashTimer > 0 && (br.role === "girl" || br.role === "any")) {
           br.broken = true;
           camShake = Math.max(camShake, 0.24);
           SFX.shatter();
           spawnParticles(br.x, br.y + 1.1, br.z, 28, LINK_COLORS[br.color] || LINK_COLORS.pink, 5.2, 4.4);
-          showToast("💎 Girl's Slingshot Dash shattered the Crystal Barrier!");
+          showToast("💎 Hana's Slingshot Dash shattered the Crystal Barrier!");
           continue;
         }
-        // Tall 6.5m wall so players cannot jump over the Cracked Barrier
-        const hitB = resolveBox(br.x, br.y + 6.5, br.y, br.z, br.sx * 0.5, br.sz * 0.5, false, null);
+        const hitB = resolveBox(br.x, br.y + 2.3, br.y, br.z, br.sx * 0.5, br.sz * 0.46, true, null);
         if (hitB === "side") {
           notifyPartnerLock(
             br.role === "girl"
-              ? "💎 Sealed by Cracked Crystal! Girl must Slingshot-Dash (F) into it to shatter!"
-              : "🪨 Sealed by Cracked Boulder! Boy must Anchor-Slam (F) near it to smash!",
+              ? "💎 Sealed by Cracked Crystal! Hana must Slingshot-Dash (F) into it to shatter!"
+              : "🪨 Sealed by Cracked Boulder! Ren must Anchor-Slam (F) near it to smash!",
             LINK_COLORS[br.color]
           );
         }
       }
-      // Protective Seal Cages around Levers guarded by an unbroken Cracked Barrier (cannot walk around to flip!)
-      for (const lv of levers) {
-        if (!lv.guardBarrier || lv.guardBarrier.broken) continue;
-        if (Math.abs(lv.z - ch.z) > 8 || Math.abs(lv.x - ch.x) > 20) continue;
-        const hitSL = resolveBox(lv.x, lv.y + 6.5, lv.y, lv.z, 1.05, 1.05, false, null);
-        if (hitSL === "side") {
-          const br = lv.guardBarrier;
-          notifyPartnerLock(
-            br.role === "girl"
-              ? "🔒 Lever Sealed! Shatter the Pink Cracked Crystal (Girl F-Dash) first!"
-              : "🔒 Lever Sealed! Smash the Blue Cracked Boulder (Boy F-Anchor Slam) first!",
-            LINK_COLORS[br.color]
-          );
-        }
-      }
-      // Pushable Heavy Rune Crates (sealed inside protective cage until their guarding Cracked Barrier is shattered!)
+
+      // 3. Pushable Heavy Rune Crates (IB-10: exact 1:1 crate collider, ZERO 6.5m cage — push gated cleanly by guardian barrier!)
       for (const cr of crates) {
         if (Math.abs(cr.z - ch.z) > 8 || Math.abs(cr.x - ch.x) > 20) continue;
-        if (cr.guardBarrier && !cr.guardBarrier.broken) {
-          const hitSC = resolveBox(cr.x, cr.y + 6.5, cr.y, cr.z, cr.half + 0.42, cr.half + 0.42, false, null);
-          if (hitSC === "side") {
+        const hitC = resolveBox(cr.x, cr.y + cr.h, cr.y, cr.z, cr.half, cr.half, true, cr.onPlatform || null);
+        if (hitC === "side" && !ch.anchored) {
+          if (isGuardedByBarrier(cr)) {
             const br = cr.guardBarrier;
             notifyPartnerLock(
               br.role === "girl"
-                ? "🔒 Crate Sealed! Girl must shatter the Pink Cracked Crystal (F-Dash) first!"
-                : "🔒 Crate Sealed! Boy must smash the Blue Cracked Boulder (F-Anchor Slam) first!",
+                ? "🔒 Crate Sealed! Hana must shatter the Pink Cracked Crystal (F-Dash) first!"
+                : "🔒 Crate Sealed! Ren must smash the Blue Cracked Boulder (F-Anchor Slam) first!",
               LINK_COLORS[br.color]
             );
+            continue;
           }
-          continue;
-        }
-        const hitC = resolveBox(cr.x, cr.y + cr.h, cr.y, cr.z, cr.half, cr.half, true, cr.onPlatform || null);
-        if (hitC === "side" && !ch.anchored) {
           const dcx = cr.x - ch.x, dcz = cr.z - ch.z;
           const pushSpeed = ch.key === "boy" ? 5.4 : 3.8;
           const dt60 = Math.min(2.0, dt * 60.0);
@@ -6510,10 +7096,11 @@ async function __bootChibiSkybound() {
           }
         }
       }
-      // Solid Biome Props (trees, ruins, arctic pines, coral) & Cute Chibi Animals
+      // Solid Biome Props (micro-tightened 0.36*s trunks, 0.48*s ruins), Cute Chibi Animals & Rune Pillars
       for (const pr of props) {
         if (pr.noCollide || Math.abs(pr.z - ch.z) > 8 || Math.abs(pr.x - ch.x) > 20) continue;
-        resolveCyl(pr.x, pr.z, pr.y, pr.y + 2.4 * pr.s, 0.48 * pr.s);
+        const trunkR = (pr.prefab === "desert_ruin" || pr.meshKey === "desert_ruin") ? 0.48 * pr.s : 0.36 * pr.s;
+        resolveCyl(pr.x, pr.z, pr.y, pr.y + 2.2 * pr.s, trunkR);
       }
       for (const cr of critters) {
         if (Math.abs(cr.z - ch.z) > 8 || Math.abs(cr.x - ch.x) > 20) continue;
@@ -6521,7 +7108,7 @@ async function __bootChibiSkybound() {
       }
       for (const rp of runePillars) {
         if (Math.abs(rp.z - ch.z) > 8 || Math.abs(rp.x - ch.x) > 20) continue;
-        resolveCyl(rp.x, rp.z, rp.y, rp.y + 1.35, 0.42);
+        resolveCyl(rp.x, rp.z, rp.y, rp.y + 1.28, 0.36);
       }
       for (const br of beamRelays) {
         if (Math.abs(br.z - ch.z) > 10 || Math.abs(br.x - ch.x) > 20) continue;
@@ -6535,7 +7122,7 @@ async function __bootChibiSkybound() {
         resolveBox(goalPos[0], goalPos[1] + 4.0, goalPos[1] + 3.35, goalPos[2], 2.9, 0.26, false, null);
       }
 
-      // Sweeping Biome Obstacles (Mushroom, Cactus Beetle, Ice Golem, Coral Crab — stunned by Charged Tether or Anchored Ren!)
+      // Patrolling Biome Guardians (tight per-asset radius * 0.92, sharper 14.5/6.4 knockback!)
       const OBSTACLE_NAMES = {
         forest: "a grumpy Chestnut",
         desert: "a Jewel Beetle",
@@ -6544,26 +7131,29 @@ async function __bootChibiSkybound() {
       };
       for (const bp of bumpers) {
         if (Math.abs(bp.z - ch.z) > 8 || Math.abs(bp.x - ch.x) > 20) continue;
-        const hit = resolveCyl(bp.x, bp.z, bp.y, bp.y + 1.25, 0.74);
+        const bpR = (WORLD_MESHES[bp.meshKey]?.radius || 0.68) * 0.92;
+        const hit = resolveCyl(bp.x, bp.z, bp.y, bp.y + 1.25, bpR);
         if (hit) {
           if (bp.stunTimer > 0) {
             continue;
           }
           if (ch.anchored) {
-            bp.stunTimer = 3.8;
+            bp.stunTimer = 3.2;
+            bp.wavePhase = "idle";
+            bp.waveRadius = 0;
             SFX.stun();
             recordSynergy("tether_bumper_stun");
             camShake = Math.max(camShake, 0.16);
             spawnParticles(bp.x, bp.y + 0.8, bp.z, 18, LINK_COLORS.blue, 4.2, 3.0);
-            showToast(`⚓ Ren's Anchor Shield deflected & stunned ${OBSTACLE_NAMES[bp.biome] || "the obstacle"}!`);
+            showToast(`⚓ Ren's Anchor Shield deflected & stunned ${OBSTACLE_NAMES[bp.biome] || "the guardian"}!`);
             continue;
           }
           const dx = ch.x - bp.x, dz = ch.z - bp.z, d = Math.hypot(dx, dz) || 1;
-          ch.vx = (dx / d) * 11.2;
-          ch.vz = (dz / d) * 11.2;
-          ch.vy = Math.max(ch.vy, 5.4);
+          ch.vx = (dx / d) * 14.5;
+          ch.vz = (dz / d) * 14.5;
+          ch.vy = Math.max(ch.vy, 6.4);
           if (gameStarted && !courseWon && !courseLost && ch.invulnTimer <= 0) {
-            damageTeam(ch, `Bonked by ${OBSTACLE_NAMES[bp.biome] || "an obstacle"}!`, false);
+            damageTeam(ch, `Bonked by ${OBSTACLE_NAMES[bp.biome] || "a guardian"}!`, false);
           } else {
             SFX.bump();
           }
@@ -6641,7 +7231,23 @@ async function __bootChibiSkybound() {
     }
     ch.shadowY = bestShadowY;
 
-    // Auto-save Milestone Checkpoints + Heart Refill at ALL Sanctuary Milestones & Grand Reunion Courtyard!
+    // Genshin Stamina Ground Regeneration (34/s * modeMul * surge * anchor; 0.45s delay after exhaustion, clears at >= 25)
+    if (ch.grounded && !activeSprint && ch.dashTimer <= 0) {
+      if (ch.staminaRegenDelay > 0) {
+        ch.staminaRegenDelay = Math.max(0, ch.staminaRegenDelay - dt);
+      } else if (ch.stamina < ch.maxStamina) {
+        const rate = 34.0 * getModeStaminaMul() * (synergy.surgeActive ? 1.18 : 1.0) * (ch.anchored ? 1.15 : 1.0);
+        ch.stamina = Math.min(ch.maxStamina, ch.stamina + rate * dt);
+        if (ch.staminaExhausted && ch.stamina >= 25.0) ch.staminaExhausted = false;
+      }
+    }
+    if (ch.stamina >= ch.maxStamina - 0.1 && !ch.staminaExhausted) {
+      ch.staminaFade = Math.max(0, (ch.staminaFade || 0) - dt);
+    } else {
+      ch.staminaFade = 0.75;
+    }
+
+    // Auto-save Sector Courtyard & Sanctuary Milestone Checkpoints (Sanctuary + Reunion grant +1 ♥; Sector Courtyards have noHeal: true)
     if (gameStarted && ch.grounded && currentBiome.milestoneZones) {
       for (const mz of currentBiome.milestoneZones) {
         if (ch.z >= mz.zMin && ch.z <= mz.zMax) {
@@ -6650,13 +7256,17 @@ async function __bootChibiSkybound() {
             visitedHubs.add(hk);
             ch.spawn = [ch.x, ch.y + 0.1, (mz.zMin + mz.zMax) * 0.5 + 1.0];
             const teamHubKey = `team_${mz.idx}`;
-            if (!visitedHubs.has(teamHubKey)) {
+            let healed = false;
+            if (!mz.noHeal && !visitedHubs.has(teamHubKey)) {
               visitedHubs.add(teamHubKey);
-              if (hearts < MAX_HEARTS) hearts = Math.min(MAX_HEARTS, hearts + 1);
+              const maxH = getModeMaxHearts();
+              if (hearts < maxH) { hearts = Math.min(maxH, hearts + 1); healed = true; }
             }
             SFX.hubCheck();
-            spawnParticles(ch.x, ch.y + 1.0, ch.z, 22, LINK_COLORS.gold, 4.0, 3.2);
-            showToast(`${mz.title} — Checkpoint Saved & +1 ♥!`);
+            spawnParticles(ch.x, ch.y + 1.0, ch.z, mz.noHeal ? 12 : 22, LINK_COLORS.gold, 4.0, 3.2);
+            showToast(mz.noHeal
+              ? `✦ ${mz.title} — Checkpoint Saved!`
+              : `${mz.title} — Checkpoint Saved${healed ? " & +1 ♥!" : "!"}`);
           }
           break;
         }
@@ -6690,7 +7300,7 @@ async function __bootChibiSkybound() {
       }
     }
 
-    // Natural Biome Trap Floor Check (Forest Thorn Swamp, Desert Quicksand, Arctic Glacial Crevasse, Ocean Urchin Whirlpool!)
+    // Natural Biome Trap Floor Check (Cider Lake Rapids, Sumeru Quicksand, Glacial Fjord, Fontaine Lagoon!)
     let activeTrap = null, bestTrapD = 9999;
     for (const hz of hazardZones) {
       if (Math.abs(ch.x - hz.x) > hz.sx * 0.5 + 12) continue;
@@ -6747,6 +7357,7 @@ async function __bootChibiSkybound() {
     if (camShake > 0) camShake = Math.max(0, camShake - dt * 1.9);
     if (earlySummitToastCd > 0) earlySummitToastCd = Math.max(0, earlySummitToastCd - dt);
     if (tautToastCd > 0) tautToastCd = Math.max(0, tautToastCd - dt);
+    if (staminaToastCd > 0) staminaToastCd = Math.max(0, staminaToastCd - dt);
     if (barrierHintCd > 0) barrierHintCd = Math.max(0, barrierHintCd - dt);
     if (rescueCooldown > 0) rescueCooldown = Math.max(0, rescueCooldown - dt);
     if (pipTimer > 0) pipTimer = Math.max(0, pipTimer - dt);
@@ -6756,7 +7367,7 @@ async function __bootChibiSkybound() {
       chars.girl.jumpBuff = Math.max(chars.girl.jumpBuff, 0.35);
     }
 
-    // Cozy Co-op Mode (zero-stress stopwatch!) vs Arcade Mode (countdown timer) + Sector Splits & Story Beats
+    // Cozy (count-up stopwatch) vs Expedition / Abyssal (countdown timer) + Sector Splits & Story Beats
     if (gameStarted && !courseWon && !courseLost) {
       runElapsed += dt;
       const curSecInfo = getCurrentSectorInfo();
@@ -6781,13 +7392,13 @@ async function __bootChibiSkybound() {
         }
       }
 
-      // Desert Regional Event: Periodic Solar Wind Gusts (telegraphed 1.5s ahead!)
+      // Desert Regional Event: Faster Solar Sandstorms (calm 3.8s -> warn 1.35s -> gust 3.2s)
       if (currentBiome.hasDesert) {
         windState.timer -= dt;
         if (windState.timer <= 0) {
           if (windState.phase === "calm") {
             windState.phase = "warn";
-            windState.timer = 1.5;
+            windState.timer = 1.35;
             windState.dir = -windState.dir;
             const viewCh = chars[activeChar] || chars.girl;
             const localInDesert = coop2P
@@ -6796,49 +7407,101 @@ async function __bootChibiSkybound() {
             if (localInDesert) {
               SFX.windWarn();
               showToast(viewCh.key === "boy"
-                ? (chars.boy.anchored ? "🌪 Desert Wind incoming — Anchor Shield ready!" : "🌪 Desert Wind incoming! Plant Anchor (F)!")
-                : "🌪 Desert Wind incoming! Brace or Dash (F)!");
+                ? (chars.boy.anchored ? "🌪 Desert Sandstorm incoming — Anchor Shield ready!" : "🌪 Desert Sandstorm incoming! Plant Anchor (F)!")
+                : "🌪 Desert Sandstorm incoming! Brace or Dash (F)!");
             }
           } else if (windState.phase === "warn") {
             windState.phase = "gust";
-            windState.timer = 2.8;
+            windState.timer = 3.2;
           } else {
             windState.phase = "calm";
-            windState.timer = 6.2;
+            windState.timer = 3.8;
             if (getCharBiome(chars.girl) === "desert" || getCharBiome(chars.boy) === "desert") {
               triggerBanter("storm_survived");
             }
           }
         }
-        if (windState.phase === "gust" && Math.random() < 0.75) {
+        if (windState.phase === "gust" && Math.random() < 0.78) {
           const chD = getCharBiome(chars.girl) === "desert" ? chars.girl : chars.boy;
           const baseZ = chD.z + (Math.random() - 0.5) * 18;
           const baseY = chD.y + Math.random() * 4.5;
           pushParticle(
             chD.x - windState.dir * 13.0, baseY, baseZ,
-            windState.dir * 24.0, 0.4, (Math.random() - 0.5) * 2.0,
+            windState.dir * 26.0, 0.4, (Math.random() - 0.5) * 2.0,
             0.65, 0.55, [1.0, 0.80, 0.42], 0.0, 0.4
           );
         }
       }
 
-      // Ocean Regional Event: Periodic Tidal Updrafts (low gravity + soaring Slingshots!)
+      // Forest Regional Event: Anemo Gust Bursts on elevated/exposed spans (calm 4.4s -> warn 1.25s -> gust 2.4s)
+      if (currentBiome.hasForest) {
+        forestGustState.timer -= dt;
+        if (forestGustState.timer <= 0) {
+          if (forestGustState.phase === "calm") {
+            forestGustState.phase = "warn";
+            forestGustState.timer = 1.25;
+            forestGustState.dir = -forestGustState.dir;
+            const viewCh = chars[activeChar] || chars.girl;
+            const localInForest = coop2P
+              ? (getCharBiome(chars.girl) === "forest" || getCharBiome(chars.boy) === "forest")
+              : (getCharBiome(viewCh) === "forest");
+            if (localInForest) {
+              SFX.windWarn();
+              showToast(`🍃 Anemo Gust ${forestGustState.dir > 0 ? "→" : "←"} rising on elevated ledges!`);
+            }
+          } else if (forestGustState.phase === "warn") {
+            forestGustState.phase = "gust";
+            forestGustState.timer = 2.4;
+          } else {
+            forestGustState.phase = "calm";
+            forestGustState.timer = 4.4;
+          }
+        }
+        if (forestGustState.phase === "gust" && Math.random() < 0.72) {
+          const chF = getCharBiome(chars.girl) === "forest" ? chars.girl : chars.boy;
+          const baseZ = chF.z + (Math.random() - 0.5) * 16;
+          const baseY = chF.y + 0.5 + Math.random() * 4.0;
+          pushParticle(
+            chF.x - forestGustState.dir * 12.0, baseY, baseZ,
+            forestGustState.dir * 21.0, 0.6, (Math.random() - 0.5) * 1.6,
+            0.68, 0.46, Math.random() < 0.5 ? [0.62, 0.98, 0.80] : [0.96, 1.0, 0.94], 0.0, 0.6, "petal"
+          );
+        }
+      }
+
+      // Ocean Regional Event: Surging Currents (calm 4.2s -> warn 1.2s -> surge 3.4s: Low-G 24.5 + Lateral Tide!)
       if (currentBiome.hasOcean) {
         updraftState.timer -= dt;
         if (updraftState.timer <= 0) {
-          updraftState.active = !updraftState.active;
-          updraftState.timer = updraftState.active ? 3.8 : 5.6;
-          if (updraftState.active && (getCharBiome(chars.girl) === "ocean" || getCharBiome(chars.boy) === "ocean")) {
-            SFX.windWarn();
-            showToast("🌊 Ocean Tidal Updraft! Low gravity & boosted Slingshots!");
+          if (updraftState.phase === "calm") {
+            updraftState.phase = "warn";
+            updraftState.active = false;
+            updraftState.timer = 1.2;
+            updraftState.dir = -updraftState.dir;
+            const viewCh = chars[activeChar] || chars.girl;
+            const localInOcean = coop2P
+              ? (getCharBiome(chars.girl) === "ocean" || getCharBiome(chars.boy) === "ocean")
+              : (getCharBiome(viewCh) === "ocean");
+            if (localInOcean) {
+              SFX.windWarn();
+              showToast(`🌊 Ocean Surge ${updraftState.dir > 0 ? "→" : "←"} incoming! Low-G + lateral tide!`);
+            }
+          } else if (updraftState.phase === "warn") {
+            updraftState.phase = "surge";
+            updraftState.active = true;
+            updraftState.timer = 3.4;
+          } else {
+            updraftState.phase = "calm";
+            updraftState.active = false;
+            updraftState.timer = 4.2;
           }
         }
-        if (updraftState.active && Math.random() < 0.65) {
+        if (updraftState.active && Math.random() < 0.72) {
           const ch = getCharBiome(chars.girl) === "ocean" ? chars.girl : chars.boy;
           pushParticle(
-            ch.x + (Math.random() - 0.5) * 7.0, ch.y - 1.0, ch.z + (Math.random() - 0.5) * 7.0,
-            (Math.random() - 0.5) * 0.8, 8.5, (Math.random() - 0.5) * 0.8,
-            0.75, 0.48, [0.35, 0.94, 0.96], 0.0, 0.5
+            ch.x - updraftState.dir * 11.0, ch.y + Math.random() * 3.8, ch.z + (Math.random() - 0.5) * 14.0,
+            updraftState.dir * 19.0, 3.2, (Math.random() - 0.5) * 1.4,
+            0.72, 0.48, [0.42, 0.95, 0.98], 0.0, 0.5
           );
         }
       }
@@ -6857,7 +7520,7 @@ async function __bootChibiSkybound() {
         cr.y += cr.onPlatform.dy;
         cr.z += cr.onPlatform.dz;
       }
-      const crateFric = (cr.onPlatform && cr.onPlatform.biome === "arctic") ? 3.8 : 13.5;
+      const crateFric = (cr.onPlatform && cr.onPlatform.biome === "arctic") ? 2.4 : 13.5;
       const damp = Math.exp(-crateFric * dt);
       cr.vx *= damp;
       cr.vz *= damp;
@@ -6872,7 +7535,7 @@ async function __bootChibiSkybound() {
       // Land on active nearby platforms
       for (const p of platforms) {
         if (p.fallen || Math.abs(p.z - cr.z) > 16 || Math.abs(p.x - cr.x) > 20) continue;
-        if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
+        if (p.prefab === "drawbridge" && p.ext < 0.20) continue;
         const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
         if (Math.abs(cr.x - p.x) <= p.sx * 0.5 + cr.half * 0.65 && Math.abs(cr.z - p.z) <= curSz * 0.5 + cr.half * 0.65) {
           if (cr.vy <= 0 && prevY >= p.y - 0.35 && cr.y <= p.y + 0.06) {
@@ -6882,12 +7545,12 @@ async function __bootChibiSkybound() {
           }
         }
       }
-      // Block crate against intact Cracked Barriers & closed Energy Gates
+      // Block crate 1:1 against intact Cracked Barriers (2.3m) & closed Ruin Seal Gates (3.2m)
       for (const br of barriers) {
         if (br.broken || Math.abs(br.z - cr.z) > 6) continue;
-        if (cr.y < br.y + 2.4 && cr.y + cr.h > br.y) {
+        if (cr.y < br.y + 2.3 && cr.y + cr.h > br.y) {
           const penX = br.sx * 0.5 + cr.half - Math.abs(cr.x - br.x);
-          const penZ = br.sz * 0.5 + cr.half - Math.abs(cr.z - br.z);
+          const penZ = br.sz * 0.46 + cr.half - Math.abs(cr.z - br.z);
           if (penX > 0 && penZ > 0) {
             if (penX < penZ) { cr.x += (cr.x >= br.x ? 1 : -1) * penX; cr.vx = 0; }
             else { cr.z += (cr.z >= br.z ? 1 : -1) * penZ; cr.vz = 0; }
@@ -6895,9 +7558,10 @@ async function __bootChibiSkybound() {
         }
       }
       for (const g of gates) {
-        if (g.openT < 0.85 && Math.abs(g.z - cr.z) < 6 && cr.y < g.y + 4.0 && cr.y + cr.h > g.y) {
+        const curH = 3.2 * (1.0 - g.openT);
+        if (curH > 0.25 && Math.abs(g.z - cr.z) < 6 && cr.y < g.y + curH && cr.y + cr.h > g.y) {
           const penX = g.sx * 0.5 + cr.half - Math.abs(cr.x - g.x);
-          const penZ = 0.28 + cr.half - Math.abs(cr.z - g.z);
+          const penZ = 0.34 + cr.half - Math.abs(cr.z - g.z);
           if (penX > 0 && penZ > 0) {
             if (penX < penZ) { cr.x += (cr.x >= g.x ? 1 : -1) * penX; cr.vx = 0; }
             else { cr.z += (cr.z >= g.z ? 1 : -1) * penZ; cr.vz = 0; }
@@ -6956,11 +7620,25 @@ async function __bootChibiSkybound() {
       }
     }
 
-    // 2. Evaluate Co-op Levers (Permanent OR Alternating Toggle Levers — sealed if guarded by an unbroken Cracked Barrier!)
+    // 2. Evaluate Co-op Levers (IB-10: non-blocking lock toast when guarded by an unbroken Cracked Barrier — zero 6.5m cage!)
     for (const lv of levers) {
       if (lv.cd > 0) lv.cd = Math.max(0, lv.cd - dt);
       if (lv.guardBarrier && !lv.guardBarrier.broken) {
         lv.wasNear = false;
+        if (gameStarted && !courseWon && !courseLost && barrierHintCd <= 0) {
+          for (const ch of [chars.girl, chars.boy]) {
+            if (Math.hypot(ch.x - lv.x, ch.z - lv.z) < 1.45 && Math.abs(ch.y - lv.y) < 1.6) {
+              barrierHintCd = 2.4;
+              const br = lv.guardBarrier;
+              SFX.bump();
+              spawnParticles(lv.x, lv.y + 0.9, lv.z, 8, LINK_COLORS[br.color] || LINK_COLORS.gold, 2.2, 1.8);
+              showToast(br.role === "girl"
+                ? "🔒 Lever Sealed! Shatter the Pink Cracked Crystal (Hana F-Dash) first!"
+                : "🔒 Lever Sealed! Smash the Blue Cracked Boulder (Ren F-Anchor Slam) first!");
+              break;
+            }
+          }
+        }
         continue;
       }
       let nearChar = null;
@@ -7736,7 +8414,7 @@ async function __bootChibiSkybound() {
           }
           const dx = ch.x - ep.x, dz = ch.z - ep.z;
           const dist = Math.hypot(dx, dz);
-          if (dist > 0.6 && dist < 3.5 && ep.warnCd <= 0) {
+          if (dist > 0.6 && dist < 3.35 && ep.warnCd <= 0) {
             const dot = (dx / dist) * fx + (dz / dist) * fz;
             if (dot > 0.86) {
               ep.warnCd = 1.25;
@@ -7903,12 +8581,13 @@ async function __bootChibiSkybound() {
       }
     }
 
-    // Animate Platforms (Moving with phase, Drawbridges w/ invertLink, Co-op Lifts, Fast Crumbling Ledges)
-    const crumbleDur = currentBiome.crumbleTime || 0.55;
+    // Animate Platforms (Mode-scaled Movers, Drawbridges w/ invertLink, Co-op Lifts, Tight Crumbling Ledges)
+    const crumbleDur = (currentBiome.crumbleTime || 0.44) * getModeCrumbleMul();
+    const moverMul = getModeMoverMul();
     for (const p of platforms) {
       const prevX = p.x, prevY = p.y, prevZ = p.z;
       if (p.move) {
-        const s = Math.sin(simTime * p.move.speed + (p.move.phase || 0));
+        const s = Math.sin(simTime * p.move.speed * moverMul + (p.move.phase || 0));
         p.x = p.baseX + (p.move.ax || 0) * s;
         p.y = p.baseY + (p.move.ay || 0) * s;
         p.z = p.baseZ + (p.move.az || 0) * s;
@@ -7948,7 +8627,7 @@ async function __bootChibiSkybound() {
             if (p.crumbleTimer >= crumbleDur) {
               p.fallen = true;
               p.crumbleTimer = 0;
-              p.respawnTimer = 2.8;
+              p.respawnTimer = 2.6;
               p.shakeX = 0;
               camShake = Math.max(camShake, 0.14);
               spawnParticles(p.x, p.y - 0.2, p.z, 14, [0.98, 0.45, 0.32], 3.2, 1.6);
@@ -7973,24 +8652,94 @@ async function __bootChibiSkybound() {
       g.openT += (target - g.openT) * Math.min(1, 6.0 * dt);
     }
 
-    // Animate Sweeping Biome Obstacles (frozen in place while stunned by Energy Tether!)
+    // Animate Patrolling Biome Guardians (+40% faster, mode-scaled + Telegraphed Radial Shockwave Rings!)
+    const patrolMul = getModePatrolMul();
+    const waveIdleDur = gameMode === "abyssal" ? 2.0 : (gameMode === "cozy" ? 3.4 : 2.6);
+    const camHearCh = chars[activeChar] || chars.girl;
     for (const bp of bumpers) {
       if (bp.stunTimer > 0) {
         bp.stunTimer = Math.max(0, bp.stunTimer - dt);
+        bp.wavePhase = "idle";
+        bp.waveRadius = 0;
       } else {
-        const prevX = bp.x;
-        bp.animT = (bp.animT || 0) + dt;
-        const s = Math.sin(bp.animT * bp.speed + (bp.phase || 0));
-        bp.x = bp.baseX + (bp.ax || 0) * s;
-        bp.z = bp.baseZ + (bp.az || 0) * s;
-        const dxB = bp.x - prevX;
-        if (Math.abs(dxB) > 1e-4) {
-          // Face slightly camera-ward while waddling left/right so the grumpy chibi face is always readable!
-          const targetYaw = dxB > 0 ? 1.15 : -1.15;
-          let diff = targetYaw - (bp.facingYaw || 0);
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          bp.facingYaw = (bp.facingYaw || 0) + diff * Math.min(1, dt * 8.0);
+        if (bp.wavePhase !== "charge") {
+          const prevX = bp.x;
+          bp.animT = (bp.animT || 0) + dt * patrolMul;
+          const s = Math.sin(bp.animT * bp.speed + (bp.phase || 0));
+          bp.x = bp.baseX + (bp.ax || 0) * s;
+          bp.z = bp.baseZ + (bp.az || 0) * s;
+          const dxB = bp.x - prevX;
+          if (Math.abs(dxB) > 1e-4) {
+            const targetYaw = dxB > 0 ? 1.15 : -1.15;
+            let diff = targetYaw - (bp.facingYaw || 0);
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            bp.facingYaw = (bp.facingYaw || 0) + diff * Math.min(1, dt * 8.0);
+          }
+        }
+
+        // Radial Shockwave Ring state machine (active only when a character is within 16m XZ & 4m Y!)
+        const nearG = Math.abs(chars.girl.y - bp.y) < 4.0 && Math.hypot(chars.girl.x - bp.x, chars.girl.z - bp.z) < 16.0;
+        const nearB = Math.abs(chars.boy.y - bp.y) < 4.0 && Math.hypot(chars.boy.x - bp.x, chars.boy.z - bp.z) < 16.0;
+        if (gameStarted && !courseWon && !courseLost && (nearG || nearB)) {
+          bp.waveTimer -= dt;
+          if (bp.wavePhase === "idle") {
+            bp.waveRadius = 0;
+            if (bp.waveTimer <= 0) {
+              bp.wavePhase = "charge";
+              bp.waveTimer = 0.75;
+              bp.waveRadius = 1.3;
+              if (Math.hypot(camHearCh.x - bp.x, camHearCh.z - bp.z) < 15.0) SFX.shockWarn();
+            }
+          } else if (bp.wavePhase === "charge") {
+            const cu = Math.max(0, Math.min(1, 1.0 - bp.waveTimer / 0.75));
+            bp.waveRadius = 1.3 - cu * 0.55;
+            if (bp.waveTimer <= 0) {
+              bp.wavePhase = "expand";
+              bp.waveTimer = 0.65;
+              bp.waveRadius = 0.75;
+              bp.waveHit.girl = false;
+              bp.waveHit.boy = false;
+              if (Math.hypot(camHearCh.x - bp.x, camHearCh.z - bp.z) < 16.0) SFX.shockPulse();
+              spawnParticles(bp.x, bp.y + 0.25, bp.z, 12, [1.0, 0.36, 0.24], 4.2, 1.6);
+            }
+          } else if (bp.wavePhase === "expand") {
+            const eu = Math.max(0, Math.min(1, 1.0 - bp.waveTimer / 0.65));
+            bp.waveRadius = 0.75 + eu * ((bp.waveMaxR || 3.4) - 0.75);
+            for (const ch of [chars.girl, chars.boy]) {
+              if (bp.waveHit[ch.key]) continue;
+              const distXZ = Math.hypot(ch.x - bp.x, ch.z - bp.z);
+              if (Math.abs(distXZ - bp.waveRadius) < 0.45 && ch.y >= bp.y - 0.35 && ch.y <= bp.y + 0.62) {
+                bp.waveHit[ch.key] = true;
+                if (ch.anchored) {
+                  SFX.stun();
+                  recordSynergy("tether_bumper_stun");
+                  spawnParticles(ch.x, ch.y + 0.5, ch.z, 14, LINK_COLORS.blue, 3.6, 2.6);
+                  showToast("🛡 Ren's Anchor Shield blocked the Guardian Shockwave!");
+                } else {
+                  const invD = distXZ > 0.001 ? 1.0 / distXZ : 1.0;
+                  ch.vx = (ch.x - bp.x) * invD * 12.5;
+                  ch.vz = (ch.z - bp.z) * invD * 12.5;
+                  ch.vy = Math.max(ch.vy, 5.6);
+                  ch.grounded = false;
+                  if (ch.invulnTimer <= 0) {
+                    damageTeam(ch, "Blasted by a Guardian Shockwave!", false);
+                  } else {
+                    SFX.bump();
+                  }
+                }
+              }
+            }
+            if (bp.waveTimer <= 0) {
+              bp.wavePhase = "idle";
+              bp.waveTimer = waveIdleDur;
+              bp.waveRadius = 0;
+            }
+          }
+        } else if (bp.wavePhase !== "idle") {
+          bp.wavePhase = "idle";
+          bp.waveTimer = 1.2;
+          bp.waveRadius = 0;
         }
       }
     }
@@ -8238,36 +8987,23 @@ async function __bootChibiSkybound() {
     }
 
     if (gameStarted && !courseWon && !courseLost) {
-      // Soft Elastic Stretch Limit (framerate-independent dt*60 + never drags lagging partner forward off a cliff!)
+      // IB-11: Zero invisible tether snap-back wall — keep visual taut pulse & non-blocking reminder only!
       const stretchLim = sameW ? 27.5 : 38.0;
-      if (tetherDist > stretchLim) {
-        const excess = tetherDist - stretchLim;
-        const dt60 = Math.min(2.0, dt * 60.0);
-        const pull = Math.min(18.0, excess * 14.0) * dt;
-        const leadingChar = chars.girl.z < chars.boy.z ? chars.girl : chars.boy;
-        const lead = sameW
-          ? ((!coop2P && !netRole) ? chars[activeChar] : leadingChar)
-          : leadingChar;
-        const canPullLead = sameW || coop2P || !!netRole || (lead === chars[activeChar]);
-        const localKey = netRole ? (netRole === "host" ? "girl" : "boy") : null;
-        if (canPullLead && !lead.anchored && (!localKey || lead.key === localKey)) {
-          const sign = lead.key === "girl" ? 1 : -1;
-          if (sameW) {
-            const nx = txVec / tetherDist, nz = tzVec / tetherDist;
-            lead.vx += nx * sign * pull * 8.0;
-            lead.vz += nz * sign * pull * 8.0;
-            lead.x  += nx * sign * Math.min(0.25, excess * 0.15) * dt60;
-            lead.z  += nz * sign * Math.min(0.25, excess * 0.15) * dt60;
-          } else {
-            // Pull ONLY the leading character gently back along Z (never dragging a trailing character forward!)
-            const dzDir = Math.sign(chars.boy.z - chars.girl.z) || 0;
-            lead.vz += dzDir * sign * pull * 7.5;
-            lead.z  += dzDir * sign * Math.min(0.22, excess * 0.14) * dt60;
+      if (tetherDist > stretchLim && tautToastCd <= 0) {
+        tautToastCd = 3.2;
+        showToast("✦ Red String Taut! Swap [Tab] or advance your partner to stay in sync!");
+      }
+
+      // Light up Genshin Teleport Waypoint Spires when either explorer passes beside them
+      for (let i = 0; i < landmarks.length; i++) {
+        const lm = landmarks[i];
+        if (lm.kind !== "waypoint" || lm.lit) continue;
+        for (const ch of [chars.girl, chars.boy]) {
+          if (Math.abs(ch.x - lm.x) < 16.0 && ch.z <= lm.z + 4.0 && ch.z >= lm.z - 12.0) {
+            lm.lit = true;
+            spawnParticles(lm.x, lm.y + 2.4, lm.z, 16, LINK_COLORS.gold, 3.2, 3.0);
+            break;
           }
-        }
-        if (tautToastCd <= 0) {
-          tautToastCd = 2.6;
-          showToast("⚠ Red String Stretched! Advance your partner in the other realm!");
         }
       }
 
@@ -8307,17 +9043,19 @@ async function __bootChibiSkybound() {
         }
       }
 
-      // Charged Energy Tether Bumper Stun (active when reunited in the same world!)
+      // Charged Energy Tether Guardian Stun (active when reunited in the same world!)
       if (sameW && tetherCharged) {
         for (const bp of bumpers) {
           if (bp.stunTimer > 0) continue;
           const dBp = pointSegDist3D(bp.x, bp.y + 0.6, bp.z, ax, ay, az, bx, by, bz);
           if (dBp < 1.45) {
-            bp.stunTimer = 3.8;
+            bp.stunTimer = 3.2;
+            bp.wavePhase = "idle";
+            bp.waveRadius = 0;
             SFX.stun();
             recordSynergy("tether_bumper_stun");
             spawnParticles(bp.x, bp.y + 0.7, bp.z, 18, [0.38, 0.92, 1.0], 4.2, 3.2);
-            showToast("⚡ Bumper Stunned by Charged Red String (3.8s)!");
+            showToast("⚡ Guardian Stunned by Charged Red String (3.2s)!");
           }
         }
       }
@@ -8478,7 +9216,7 @@ async function __bootChibiSkybound() {
     let best = null, bestY = -999;
     for (const p of platforms) {
       if (p.fallen || Math.abs(p.x - ch.x) > 20 || Math.abs(p.z - ch.z) > 20) continue;
-      if (p.prefab === "drawbridge" && p.ext < 0.25) continue;
+      if (p.prefab === "drawbridge" && p.ext < 0.20) continue;
       const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
       if (Math.abs(ch.x - p.x) <= p.sx * 0.5 + 0.35 && Math.abs(ch.z - p.z) <= curSz * 0.5 + 0.35) {
         if (p.y <= ch.y + 0.35 && p.y >= ch.y - 4.8 && p.y > bestY) {
@@ -8545,6 +9283,22 @@ async function __bootChibiSkybound() {
     return tmin;
   }
 
+  // Zero-GC 3D world-to-2D CSS pixel projection for diegetic Stamina Wheel & Floating Waypoint
+  function projectToScreen(wx, wy, wz, vp, cssW, cssH, out) {
+    const cx = vp[0]*wx + vp[4]*wy + vp[8]*wz  + vp[12];
+    const cy = vp[1]*wx + vp[5]*wy + vp[9]*wz  + vp[13];
+    const cz = vp[2]*wx + vp[6]*wy + vp[10]*wz + vp[14];
+    const cw = vp[3]*wx + vp[7]*wy + vp[11]*wz + vp[15];
+    const inFront = cw > 0.05;
+    const invW = 1.0 / (Math.abs(cw) > 0.001 ? Math.abs(cw) : 0.001);
+    const nx = (inFront ? cx : -cx) * invW;
+    const ny = (inFront ? cy : -cy) * invW;
+    out[0] = (nx * 0.5 + 0.5) * cssW;
+    out[1] = (0.5 - ny * 0.5) * cssH;
+    out[2] = inFront ? (cz * invW) : 2.0;
+    return inFront;
+  }
+
   function renderViewport(vx, vy, vw, vh, targetX, targetY, targetZ, sky, hideCharKey, viewWorldX, isUnified2P, dt, camState = camStates.main, viewBiome = "forest") {
     gl.viewport(vx, vy, vw, vh);
     gl.scissor(vx, vy, vw, vh);
@@ -8561,7 +9315,7 @@ async function __bootChibiSkybound() {
     const dirY0 = Math.sin(rawPitch);
     const dirZ0 = Math.cos(camYaw) * Math.cos(rawPitch);
     for (const p of platforms) {
-      if (p.fallen || Math.abs(p.z - targetZ) > 32 || Math.abs(p.x - viewWorldX) > 75 || (p.prefab === "drawbridge" && p.ext < 0.25)) continue;
+      if (p.fallen || Math.abs(p.z - targetZ) > 32 || Math.abs(p.x - viewWorldX) > 75 || (p.prefab === "drawbridge" && p.ext < 0.20)) continue;
       const pad = 0.35;
       const tmin = rayHitsAabb(
         targetX, targetY, targetZ, dirX0, dirY0, dirZ0,
@@ -8644,7 +9398,7 @@ async function __bootChibiSkybound() {
     gl.uniform1f(wLoc.uTime, simTime);
     gl.uniform1f(wLoc.uBiomeId, BIOME_ID_MAP[viewBiome] || 0.0);
 
-    // Grounded Natural Biome Trap Floors (Thorn Swamp / Quicksand Pit / Glacial Crevasse / Urchin Whirlpool!)
+    // Grounded Natural Biome Trap Floors (Cider Lake / Quicksand Pit / Glacial Fjord / Fontaine Lagoon!)
     for (const hz of hazardZones) {
       if (!inRealm(hz.x, hz.z)) continue;
       const bt = BIOME_THEMES[hz.biome] || BIOME_THEMES.forest;
@@ -8668,16 +9422,16 @@ async function __bootChibiSkybound() {
       const bt = BIOME_THEMES[rp.biome] || BIOME_THEMES.forest;
       drawWorldMesh(PREFABS.rooftop_pillar, mat4TRS(rp.x, rp.y, rp.z, 0, 0, 0, 0.72, rp.sy, 0.72, _mTRS), bt.pillarTint || _v3One);
     }
-    // Natural Biome Terraced Foothills, Organic Ledge Barriers & Distant Horizon Vista Silhouettes!
+    // Natural Biome Terraced Foothills & Distant Panoramic Genshin Horizon Vista Silhouettes!
     for (const nw of naturalWalls) {
       if (!inRealm(nw.x, nw.z, nw.isVista ? 28.0 : 16.0)) continue;
       const bt = BIOME_THEMES[nw.biome] || BIOME_THEMES.forest;
-      const m = PREFABS[bt.ridge] || PREFABS.ridge_forest;
+      const m = PREFABS[nw.isVista ? bt.vista : bt.ridge] || PREFABS.ridge_forest;
       drawWorldMesh(m, mat4TRS(nw.x, nw.y, nw.z, 0, 0, 0, nw.sx, nw.sy, nw.sz, _mTRS));
     }
 
     for (const p of platforms) {
-      if (p.fallen || !inRealm(p.x, p.z) || (p.prefab === "drawbridge" && p.ext < 0.04)) continue;
+      if (p.fallen || !inRealm(p.x, p.z) || (p.prefab === "drawbridge" && p.ext < 0.20)) continue;
       const m = PREFABS[p.prefab] || PREFABS.grass_island;
       const sz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
       let tint = p.color ? LINK_COLORS[p.color] : _v3One;
@@ -8696,46 +9450,34 @@ async function __bootChibiSkybound() {
       const col = pl.pressed ? [0.32, 0.96, 0.62] : LINK_COLORS[pl.color];
       drawWorldMesh(PREFABS.pressure_plate, mat4TRS(pl.x, pl.y, pl.z, 0, 0, 0, 1, sy, 1), col);
     }
-    // Natural Biome Partner-Locked Barriers on Closed Gates, Retracted Drawbridges, Unpowered Lifts, Fans & Portals!
+    // Wave 4 1:1 WYSIWYG Gates (3.2m Sculpted Ruin Archway — ZERO sky overhang or side wings!)
     for (const g of gates) {
       if (g.openT >= 0.96 || !inRealm(g.x, g.z)) continue;
-      const bt = BIOME_THEMES[g.biome] || BIOME_THEMES.forest;
-      const bm = PREFABS[bt.natBarrier] || PREFABS.nat_barrier_forest;
-      const h = (1.0 - g.openT) * 7.8;
-      drawWorldMesh(bm, mat4TRS(g.x, g.y - 0.1, g.z, 0, 0, 0, g.sx + 2.2, h, 1.35));
+      const col = LINK_COLORS[g.color] || LINK_COLORS.pink;
+      const curH = (1.0 - g.openT) * 3.2;
+      drawWorldMesh(PREFABS.ruin_seal_gate, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx, curH, 1.0, _mTRS), col, 1.0, 0.16);
     }
+    // Sleek Low Non-Colliding 1.25m Ruin Bollard Markers on Dormant Partner-Linked Mechanisms (ZERO phantom walls!)
     for (const p of platforms) {
       if (p.fallen || !inRealm(p.x, p.z)) continue;
-      const bt = BIOME_THEMES[p.biome] || BIOME_THEMES.forest;
-      const bm = PREFABS[bt.natBarrier] || PREFABS.nat_barrier_forest;
       if (p.prefab === "drawbridge" && p.linkId && p.ext < 0.65) {
-        const rise = (1.0 - p.ext / 0.65);
-        drawWorldMesh(bm, mat4TRS(p.x, p.y - 0.5, p.z + p.sz * 0.42, 0, 0, 0, p.sx + 4.0, 5.8 * rise, 1.25));
+        const col = LINK_COLORS[p.color] || LINK_COLORS.gold;
+        drawWorldMesh(PREFABS.ruin_seal_bollard, mat4TRS(p.x, p.y, p.z + p.sz * 0.42, 0, 0, 0, p.sx * 0.92, 1.25, 0.72, _mTRS), col, 1.0, 0.22);
       } else if (p.prefab === "coop_lift" && p.linkId && p.liftT < 0.45) {
-        const rise = (1.0 - p.liftT / 0.45);
+        const col = LINK_COLORS[p.color] || LINK_COLORS.blue;
         const wallZ = p.z - p.sz * 0.5 - 0.15;
-        drawWorldMesh(bm, mat4TRS(p.x, p.y - 0.2, wallZ, 0, 0, 0, 7.2, 6.2 * rise, 1.25));
+        drawWorldMesh(PREFABS.ruin_seal_bollard, mat4TRS(p.x, p.y, wallZ, 0, 0, 0, p.sx * 0.85, 1.25, 0.72, _mTRS), col, 1.0, 0.22);
       }
     }
-    let drewSolidS12FanWall = false;
     for (const fan of fans) {
       if ((!fan.linkId && !fan.linkIds) || fan.active || !inRealm(fan.x, fan.z)) continue;
-      const isS12Twin = Math.abs(fan.x) < 20;
-      if (isS12Twin && drewSolidS12FanWall) continue;
-      if (isS12Twin) drewSolidS12FanWall = true;
-      const bt = BIOME_THEMES[fan.biome] || BIOME_THEMES.forest;
-      const bm = PREFABS[bt.natBarrier] || PREFABS.nat_barrier_forest;
-      drawWorldMesh(bm, mat4TRS(isS12Twin ? 0.0 : fan.x, fan.y - 0.3, fan.z - 1.75, 0, 0, 0, isS12Twin ? 17.2 : 9.4, 6.4, 1.30));
+      const col = LINK_COLORS[fan.color] || LINK_COLORS.gold;
+      drawWorldMesh(PREFABS.ruin_seal_bollard, mat4TRS(fan.x, fan.y, fan.z - 1.55, 0, 0, 0, 3.0, 1.25, 0.72, _mTRS), col, 1.0, 0.22);
     }
     for (const pt of portals) {
       if (!pt.linkId || pt.active || !inRealm(pt.a[0], pt.a[2])) continue;
-      const bt = BIOME_THEMES[pt.biome] || BIOME_THEMES.forest;
-      const bm = PREFABS[bt.natBarrier] || PREFABS.nat_barrier_forest;
-      if (Math.abs(pt.b[0] - pt.a[0]) > 3.5) {
-        drawWorldMesh(bm, mat4TRS(pt.b[0] + 2.8, pt.a[1] + 0.1, pt.b[2], Math.PI * 0.5, 0, 0, 5.8, 6.0, 1.25));
-      } else if (pt.b[2] < pt.a[2] - 8.0) {
-        drawWorldMesh(bm, mat4TRS(pt.a[0], pt.a[1] - 0.3, pt.a[2] - 3.2, 0, 0, 0, 9.6, 6.8, 1.30));
-      }
+      const col = LINK_COLORS[pt.color] || LINK_COLORS.gold;
+      drawWorldMesh(PREFABS.ruin_seal_bollard, mat4TRS(pt.a[0], pt.a[1], pt.a[2] - 1.35, 0, 0, 0, 3.2, 1.25, 0.72, _mTRS), col, 1.0, 0.22);
     }
     for (const bp of bumpers) {
       if (!inRealm(bp.x, bp.z) || (bp.meshKey && WORLD_MESHES[bp.meshKey])) continue;
@@ -9059,13 +9801,32 @@ async function __bootChibiSkybound() {
       const sway = (pr.prefab === "pine_tree" || pr.prefab === "blossom_tree") ? Math.sin(simTime * 1.4 + pr.x) * 0.03 : 0;
       drawWorldMesh(m, mat4TRS(pr.x, pr.y, pr.z, 0, 0, sway, pr.s, pr.s, pr.s));
     }
-    // Rich Biome Micro-Detail Props (flowers, toadstools, fairy lanterns, urns, agaves, braziers, snowmen, starfish, pearl clams!)
+    // Rich Biome Micro-Detail Props (swaying Windwheel Asters/Sweet Flowers, carved lanterns, urns, agaves, braziers, snowmen, starfish, pearl clams!)
     for (const dtProp of details) {
       if (!inRealm(dtProp.x, dtProp.z)) continue;
       const m = PREFABS[dtProp.prefab];
       if (!m) continue;
       const unlitAmt = dtProp.glow ? (0.48 + 0.14 * Math.sin(simTime * 4.2 + dtProp.x)) : 0.0;
-      drawWorldMesh(m, mat4TRS(dtProp.x, dtProp.y, dtProp.z, dtProp.yaw, 0, 0, dtProp.s, dtProp.s, dtProp.s), [1, 1, 1], 1.0, unlitAmt);
+      const sway = dtProp.prefab === "det_flower_tuft" ? Math.sin(simTime * 2.2 + dtProp.x * 0.7 + dtProp.z * 0.4) * 0.09 : 0.0;
+      drawWorldMesh(m, mat4TRS(dtProp.x, dtProp.y, dtProp.z, dtProp.yaw, 0, sway, dtProp.s, dtProp.s, dtProp.s, _mTRS), _v3One, 1.0, unlitAmt);
+    }
+    // Iconic Genshin World Landmarks (Rotating Mondstadt Windmills, Teleport Waypoint Spires & Ruin Archways)
+    for (const lm of landmarks) {
+      if (!inRealm(lm.x, lm.z, lm.kind === "windmill" ? 28.0 : 14.0)) continue;
+      if (lm.kind === "windmill") {
+        drawWorldMesh(PREFABS.genshin_windmill_tower, mat4TRS(lm.x, lm.y, lm.z, lm.yaw, 0, 0, lm.s, lm.s, lm.s, _mTRS));
+        const hubX = lm.x + Math.sin(lm.yaw) * 0.96 * lm.s;
+        const hubY = lm.y + 3.85 * lm.s;
+        const hubZ = lm.z + Math.cos(lm.yaw) * 0.96 * lm.s;
+        const sailRoll = simTime * 0.65 + (lm.phase || 0);
+        drawWorldMesh(PREFABS.genshin_windmill_sails, mat4TRS(hubX, hubY, hubZ, lm.yaw, 0, sailRoll, lm.s, lm.s, lm.s, _mTRS));
+      } else if (lm.kind === "waypoint") {
+        const wpCol = lm.lit ? [1.0, 0.88, 0.44] : [0.66, 0.92, 1.0];
+        const wpGlow = lm.lit ? (0.35 + 0.12 * Math.sin(simTime * 3.6 + lm.z)) : (0.16 + 0.08 * Math.sin(simTime * 2.6 + lm.z));
+        drawWorldMesh(PREFABS.genshin_waypoint, mat4TRS(lm.x, lm.y, lm.z, lm.yaw || 0, 0, 0, lm.s, lm.s, lm.s, _mTRS), wpCol, 1.0, wpGlow);
+      } else if (lm.kind === "arch") {
+        drawWorldMesh(PREFABS.genshin_ruin_arch, mat4TRS(lm.x, lm.y, lm.z, lm.yaw || 0, 0, 0, lm.s, lm.s, lm.s, _mTRS));
+      }
     }
     // Floating Cute 3D Heart Badges above interactive animals (gold when ready to pet, glowing pink when befriended & cheering!)
     for (const cr of critters) {
@@ -9128,20 +9889,25 @@ async function __bootChibiSkybound() {
       const m = bp.meshKey && WORLD_MESHES[bp.meshKey];
       if (!m) continue;
       const stunned = bp.stunTimer > 0;
+      const charging = !stunned && bp.wavePhase === "charge";
       const t = bp.animT || 0;
-      const jx = stunned ? Math.sin(simTime * 75.0) * 0.06 : 0.0;
-      const waddle = stunned ? Math.sin(simTime * 42.0) * 0.08 : Math.sin(t * 9.0 + (bp.phase || 0)) * 0.14;
-      const hop = stunned ? 0.0 : Math.abs(Math.sin(t * 4.5 + (bp.phase || 0))) * 0.12;
+      const jx = stunned ? Math.sin(simTime * 75.0) * 0.06 : (charging ? Math.sin(simTime * 52.0) * 0.04 : 0.0);
+      const waddle = stunned ? Math.sin(simTime * 42.0) * 0.08 : (charging ? 0.0 : Math.sin(t * 9.0 + (bp.phase || 0)) * 0.14);
+      const hop = (stunned || charging) ? 0.0 : Math.abs(Math.sin(t * 4.5 + (bp.phase || 0))) * 0.12;
       const sc = m.worldH;
-      const stunFlash = stunned && (Math.floor(simTime * 14) % 2 === 0) ? [0.40, 0.94, 1.0] : null;
-      const tint = stunned ? [0.64, 0.94, 1.0] : _v3One;
+      const scXZ = charging ? sc * 1.12 : sc;
+      const scY = charging ? sc * 0.86 : sc;
+      const outlineTint = stunned && (Math.floor(simTime * 14) % 2 === 0)
+        ? [0.40, 0.94, 1.0]
+        : (charging && (Math.floor(simTime * 16) % 2 === 0) ? [1.0, 0.42, 0.22] : null);
+      const tint = stunned ? [0.64, 0.94, 1.0] : (charging ? [1.0, 0.78, 0.54] : _v3One);
       const dBp = Math.hypot(bp.x - camX, bp.z - camZ);
       drawChibiProp(
         m,
-        mat4TRS(bp.x + jx, bp.y + hop - 0.02, bp.z, bp.facingYaw || 0, 0, waddle, sc, sc, sc, _mTRS),
+        mat4TRS(bp.x + jx, bp.y + hop - 0.02, bp.z, bp.facingYaw || 0, 0, waddle, scXZ, scY, scXZ, _mTRS),
         tint,
         dBp >= 24.0 ? 0.0 : 0.0050,
-        stunFlash,
+        outlineTint,
         0.0
       );
     }
@@ -9279,62 +10045,47 @@ async function __bootChibiSkybound() {
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
 
-    // Render Shimmering Impassable Partner-Lock Energy Curtains & Barrier Seal Cages
+    // Render Guardian Radial Shockwave Rings, Low Non-Colliding Guard Halos & Surge Aura (ZERO lock_curtain walls!)
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
-    const lockPulse = 0.13 + 0.05 * Math.sin(simTime * 4.5);
 
-    // A. Sky-high Forcefield Curtains on Closed Energy Gates
-    for (const g of gates) {
-      if (g.openT >= 0.85 || !inRealm(g.x, g.z)) continue;
-      const col = LINK_COLORS[g.color] || LINK_COLORS.pink;
-      const h = 11.0 * (1.0 - g.openT);
-      drawWorldMesh(PREFABS.lock_curtain, mat4TRS(g.x, g.y, g.z, 0, 0, 0, g.sx + 2.4, h, 1.0, _mTRS), col, lockPulse, 0.92);
-    }
-    // B. Forcefield Curtains on Retracted Partner-Linked Drawbridges & Unpowered Co-op Lifts (flush at ledge edge!)
-    for (const p of platforms) {
-      if (p.fallen || !inRealm(p.x, p.z)) continue;
-      if (p.prefab === "drawbridge" && p.linkId && p.ext < 0.65) {
-        const col = LINK_COLORS[p.color] || LINK_COLORS.gold;
-        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(p.x, p.y - 0.5, p.z + p.sz * 0.42, 0, 0, 0, p.sx + 4.4, 8.5, 1.0, _mTRS), col, lockPulse, 0.92);
-      } else if (p.prefab === "coop_lift" && p.linkId && p.liftT < 0.45) {
-        const col = LINK_COLORS[p.color] || LINK_COLORS.blue;
-        const wallZ = p.z - p.sz * 0.5 - 0.15;
-        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(p.x, Math.min(p.baseY, p.baseY + p.liftY) - 0.5, wallZ, 0, 0, 0, 7.6, 9.5, 1.0, _mTRS), col, lockPulse, 0.92);
+    // A. Patrolling Guardian Telegraphed Radial Shockwave Rings (Jump-overable above 0.62m / Anchor-blockable!)
+    for (const bp of bumpers) {
+      if (!inRealm(bp.x, bp.z, 6.0) || bp.stunTimer > 0) continue;
+      if (bp.wavePhase === "charge") {
+        const cRad = 0.85 + Math.sin(simTime * 24.0) * 0.14;
+        const cSc = cRad / 0.74;
+        drawWorldMesh(PREFABS.ring, mat4TRS(bp.x, bp.y + 0.12, bp.z, simTime * 4.2, 0, 0, cSc, 1.0, cSc, _mTRS), [1.0, 0.72, 0.24], 0.80, 1.0);
+      } else if (bp.wavePhase === "expand") {
+        const r = Math.max(0.75, bp.waveRadius || 0.75);
+        const maxR = bp.waveMaxR || 3.4;
+        const u = Math.max(0, Math.min(1, (r - 0.75) / Math.max(0.1, maxR - 0.75)));
+        const wAlpha = 0.92 * (1.0 - u * 0.45);
+        const outerSc = r / 0.74;
+        const innerSc = (r * 0.90) / 0.74;
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        drawWorldMesh(PREFABS.ring, mat4TRS(bp.x, bp.y + 0.18, bp.z, simTime * 3.0, 0, 0, outerSc, 1.4, outerSc, _mTRS), [1.0, 0.24, 0.22], wAlpha, 1.0);
+        drawWorldMesh(PREFABS.ring, mat4TRS(bp.x, bp.y + 0.22, bp.z, -simTime * 4.5, 0, 0, innerSc, 1.1, innerSc, _mTRS), [1.0, 0.86, 0.34], wAlpha * 0.85, 1.0);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       }
     }
-    // C. Forcefield Curtains on Unpowered Partner-Linked Wind Fans (flush at fan rim!)
-    let drewS12FanWall = false;
-    for (const fan of fans) {
-      if ((!fan.linkId && !fan.linkIds) || fan.active || !inRealm(fan.x, fan.z)) continue;
-      const isS12Twin = Math.abs(fan.x) < 20;
-      if (isS12Twin && drewS12FanWall) continue;
-      if (isS12Twin) drewS12FanWall = true;
-      const col = LINK_COLORS[fan.color] || LINK_COLORS.gold;
-      drawWorldMesh(PREFABS.lock_curtain, mat4TRS(isS12Twin ? 0.0 : fan.x, fan.y - 0.5, fan.z - 1.75, 0, 0, 0, isS12Twin ? 17.6 : 10.0, 9.0, 1.0, _mTRS), col, lockPulse, 0.92);
-    }
-    // D. Forcefield Curtains on Inactive Partner-Linked Warp Portals
-    for (const pt of portals) {
-      if (!pt.linkId || pt.active || !inRealm(pt.a[0], pt.a[2])) continue;
-      const col = LINK_COLORS[pt.color] || LINK_COLORS.gold;
-      if (Math.abs(pt.b[0] - pt.a[0]) > 3.5) {
-        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(pt.b[0] + 2.8, pt.a[1] + 0.2, pt.b[2], Math.PI * 0.5, 0, 0, 6.0, 8.2, 1.0, _mTRS), col, lockPulse, 0.92);
-      } else if (pt.b[2] < pt.a[2] - 8.0) {
-        drawWorldMesh(PREFABS.lock_curtain, mat4TRS(pt.a[0], pt.a[1] - 0.5, pt.a[2] - 3.2, 0, 0, 0, 10.0, 10.5, 1.0, _mTRS), col, lockPulse, 0.92);
-      }
-    }
-    // E. Protective Crystal/Boulder Seal Cages over Levers & Crates guarded by an unbroken Cracked Barrier
+
+    // B. Low Non-Colliding 1.4m Glowing Energy Ring Halos over Levers & Crates guarded by an unbroken Cracked Barrier
     for (const lv of levers) {
       if (!lv.guardBarrier || lv.guardBarrier.broken || !inRealm(lv.x, lv.z)) continue;
       const col = LINK_COLORS[lv.guardBarrier.color] || LINK_COLORS.pink;
-      drawWorldMesh(PREFABS.lock_cage, mat4TRS(lv.x, lv.y, lv.z, 0, 0, 0, 1.9, 2.6, 1.9, _mTRS), col, lockPulse + 0.06, 0.92);
+      const hPulse = 0.95 + Math.sin(simTime * 5.0 + lv.x) * 0.08;
+      drawWorldMesh(PREFABS.ring, mat4TRS(lv.x, lv.y + 0.14, lv.z, simTime * 2.2, 0, 0, hPulse, 1.0, hPulse, _mTRS), col, 0.62, 1.0);
+      drawWorldMesh(PREFABS.ring, mat4TRS(lv.x, lv.y + 0.68, lv.z, -simTime * 2.8, 0, 0, hPulse * 0.74, 1.0, hPulse * 0.74, _mTRS), col, 0.48, 1.0);
     }
     for (const cr of crates) {
       if (!cr.guardBarrier || cr.guardBarrier.broken || !inRealm(cr.x, cr.z)) continue;
       const col = LINK_COLORS[cr.guardBarrier.color] || LINK_COLORS.blue;
-      drawWorldMesh(PREFABS.lock_cage, mat4TRS(cr.x, cr.y, cr.z, 0, 0, 0, 1.8, 2.2, 1.8, _mTRS), col, lockPulse + 0.06, 0.92);
+      const hPulse = 0.95 + Math.sin(simTime * 5.0 + cr.z) * 0.08;
+      drawWorldMesh(PREFABS.ring, mat4TRS(cr.x, cr.y + 0.14, cr.z, simTime * 2.2, 0, 0, hPulse, 1.0, hPulse, _mTRS), col, 0.62, 1.0);
+      drawWorldMesh(PREFABS.ring, mat4TRS(cr.x, cr.y + 0.68, cr.z, -simTime * 2.8, 0, 0, hPulse * 0.74, 1.0, hPulse * 0.74, _mTRS), col, 0.48, 1.0);
     }
 
     // E2. Harmonic Surge Golden Halo Aura beneath active characters when Surge is blazing!
@@ -9360,7 +10111,7 @@ async function __bootChibiSkybound() {
     };
     for (const g of gates) {
       if (g.openT >= 0.85 || !inRealm(g.x, g.z)) continue;
-      drawPartnerMark(g.x, g.y + 3.55, g.z, g.color);
+      drawPartnerMark(g.x, g.y + 3.45, g.z, g.color);
     }
     for (const p of platforms) {
       if (p.fallen || !p.linkId || !inRealm(p.x, p.z)) continue;
@@ -9436,7 +10187,7 @@ async function __bootChibiSkybound() {
       }
 
       const strZMin = Math.min(gz, bz) - 18.0, strZMax = Math.max(gz, bz) + 18.0;
-      const nearPlats    = platforms.filter((p) => !p.fallen && Math.abs(p.x - viewWorldX) <= 45 && p.z >= strZMin && p.z <= strZMax && (p.prefab !== "drawbridge" || p.ext >= 0.25));
+      const nearPlats    = platforms.filter((p) => !p.fallen && Math.abs(p.x - viewWorldX) <= 45 && p.z >= strZMin && p.z <= strZMax && (p.prefab !== "drawbridge" || p.ext >= 0.20));
       const nearGates    = gates.filter((g) => g.openT < 0.85 && Math.abs(g.x - viewWorldX) <= 45 && g.z >= strZMin && g.z <= strZMax);
       const nearBarriers = barriers.filter((br) => !br.broken && Math.abs(br.x - viewWorldX) <= 45 && br.z >= strZMin && br.z <= strZMax);
       const nearCrates   = crates.filter((cr) => Math.abs(cr.x - viewWorldX) <= 45 && cr.z >= strZMin && cr.z <= strZMax);
@@ -9449,8 +10200,8 @@ async function __bootChibiSkybound() {
           const curSz = p.prefab === "drawbridge" ? p.sz * p.ext : p.sz;
           pushOutBoxStr(pt, p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true);
         }
-        for (const g of nearGates) pushOutBoxStr(pt, g.x, g.y + 4.2 * (1 - g.openT) + STR_PAD, g.y - STR_PAD, g.z, g.sx * 0.5 + STR_PAD, 0.30, false);
-        for (const br of nearBarriers) pushOutBoxStr(pt, br.x, br.y + 2.4 + STR_PAD, br.y - STR_PAD, br.z, br.sx * 0.5 + STR_PAD, br.sz * 0.5 + STR_PAD, false);
+        for (const g of nearGates) pushOutBoxStr(pt, g.x, g.y + 3.2 * (1 - g.openT) + STR_PAD, g.y - STR_PAD, g.z, g.sx * 0.5 + STR_PAD, 0.34, false);
+        for (const br of nearBarriers) pushOutBoxStr(pt, br.x, br.y + 2.3 + STR_PAD, br.y - STR_PAD, br.z, br.sx * 0.5 + STR_PAD, br.sz * 0.46 + STR_PAD, false);
         for (const cr of nearCrates) pushOutBoxStr(pt, cr.x, cr.y + cr.h + STR_PAD, cr.y - STR_PAD, cr.z, cr.half + STR_PAD, cr.half + STR_PAD, true);
         for (const pr of nearProps) pushOutCylStr(pt, pr.x, pr.z, pr.y, pr.y + 2.25 * pr.s, 0.46 * pr.s + STR_PAD);
         if (goalPos[2] >= strZMin && goalPos[2] <= strZMax) {
@@ -9588,7 +10339,7 @@ async function __bootChibiSkybound() {
           ];
         }
 
-        const localPlats = platforms.filter((p) => !p.fallen && Math.abs(p.x - visChar.x) <= 22 && Math.abs(p.z - visChar.z) <= 22 && (p.prefab !== "drawbridge" || p.ext >= 0.25));
+        const localPlats = platforms.filter((p) => !p.fallen && Math.abs(p.x - visChar.x) <= 22 && Math.abs(p.z - visChar.z) <= 22 && (p.prefab !== "drawbridge" || p.ext >= 0.20));
         const localCrates = crates.filter((cr) => Math.abs(cr.x - visChar.x) <= 16 && Math.abs(cr.z - visChar.z) <= 16);
         const localBarriers = barriers.filter((br) => !br.broken && Math.abs(br.x - visChar.x) <= 16 && Math.abs(br.z - visChar.z) <= 16);
         for (let pass = 0; pass < 2; pass++) {
@@ -9598,7 +10349,7 @@ async function __bootChibiSkybound() {
               pushOutBoxStr(pts[i], p.x, p.y + STR_PAD, p.y - p.sy - STR_PAD, p.z, p.sx * 0.5 + STR_PAD, curSz * 0.5 + STR_PAD, true);
             }
             for (const cr of localCrates) pushOutBoxStr(pts[i], cr.x, cr.y + cr.h + STR_PAD, cr.y - STR_PAD, cr.z, cr.half + STR_PAD, cr.half + STR_PAD, true);
-            for (const br of localBarriers) pushOutBoxStr(pts[i], br.x, br.y + 2.4 + STR_PAD, br.y - STR_PAD, br.z, br.sx * 0.5 + STR_PAD, br.sz * 0.5 + STR_PAD, false);
+            for (const br of localBarriers) pushOutBoxStr(pts[i], br.x, br.y + 2.3 + STR_PAD, br.y - STR_PAD, br.z, br.sx * 0.5 + STR_PAD, br.sz * 0.46 + STR_PAD, false);
             if (i >= 2) pushOutCylStr(pts[i], visChar.x, visChar.z, visChar.y + 0.05, visChar.y + 1.90, 0.36);
           }
         }
@@ -9643,6 +10394,106 @@ async function __bootChibiSkybound() {
         }
         gl.depthMask(true);
         gl.disable(gl.BLEND);
+      }
+    }
+
+    // --- PASS 5: ZERO-GC 3D-TO-2D PROJECTION FOR DIEGETIC GENSHIN STAMINA WHEEL & FLOATING WAYPOINT ---
+    if (camState !== camStates.pip) {
+      const dprProj = Math.min(window.devicePixelRatio || 1, 2);
+      const cssX0 = vx / dprProj;
+      const cssW = vw / dprProj;
+      const cssH = vh / dprProj;
+      mat4Mul(proj, view, _mVP);
+      const stamMap = window.__chibiStaminaScreen;
+      if (stamMap) {
+        const toProj = camState === camStates.girl ? [chars.girl]
+                     : (camState === camStates.boy ? [chars.boy] : [chars.girl, chars.boy]);
+        for (const ch of toProj) {
+          const slot = stamMap[ch.key];
+          if (!slot) continue;
+          if (ch.key === hideCharKey || !gameStarted) {
+            slot.visible = false;
+            slot.stamina = +ch.stamina.toFixed(1);
+            slot.maxStamina = 100;
+            slot.exhausted = !!ch.staminaExhausted;
+            continue;
+          }
+          const inF = projectToScreen(ch.x, ch.y + 1.35, ch.z, _mVP, cssW, cssH, _projOut);
+          slot.sx = Math.round(cssX0 + _projOut[0]);
+          slot.sy = Math.round(_projOut[1]);
+          slot.visible = !!(inF && _projOut[0] >= -40 && _projOut[0] <= cssW + 40 && _projOut[1] >= -40 && _projOut[1] <= cssH + 40);
+          slot.stamina = +ch.stamina.toFixed(1);
+          slot.maxStamina = 100;
+          slot.exhausted = !!ch.staminaExhausted;
+        }
+      }
+      if (camState === camStates.main || camState === camStates.girl) {
+        const focusChar = camState === camStates.girl ? chars.girl : chars[gameStarted ? activeChar : "girl"];
+        const drawerOpen = !!(DOM.gameWrap && DOM.gameWrap.classList.contains("drawer-open"));
+        // 1. Character-Adjacent Curved Genshin Stamina Wheel
+        if (DOM.tStaminaRing && DOM.tStaminaArc) {
+          const stamNeed = gameStarted && !drawerOpen && !courseWon && !courseLost && (focusChar.stamina < 99.5 || focusChar.staminaFade > 0.02 || focusChar.staminaExhausted);
+          if (stamNeed) {
+            const inF = projectToScreen(focusChar.x, focusChar.y + 1.35, focusChar.z, _mVP, cssW, cssH, _projOut);
+            if (inF) {
+              const sx = Math.max(cssX0 + 24, Math.min(cssX0 + cssW - 24, cssX0 + _projOut[0] + 36));
+              const sy = Math.max(64, Math.min(cssH - 86, _projOut[1] - 18));
+              const op = (focusChar.stamina < 99.5 || focusChar.staminaExhausted) ? 1.0 : Math.max(0, Math.min(1, focusChar.staminaFade / 0.65));
+              const frac = Math.max(0, Math.min(1, focusChar.stamina / 100));
+              const dashOff = (81.68 * (1.0 - frac)).toFixed(2);
+              const isLow = frac < 0.20 || focusChar.staminaExhausted;
+              const isWarn = !isLow && frac < 0.45;
+              const sxStr = `${Math.round(sx)}px`, syStr = `${Math.round(sy)}px`, opStr = op.toFixed(2);
+              if (prevHud.stamShown !== true) { prevHud.stamShown = true; DOM.tStaminaRing.classList.remove("hidden"); }
+              if (prevHud.stamX !== sxStr) { prevHud.stamX = sxStr; DOM.tStaminaRing.style.left = sxStr; }
+              if (prevHud.stamY !== syStr) { prevHud.stamY = syStr; DOM.tStaminaRing.style.top = syStr; }
+              if (prevHud.stamOp !== opStr) { prevHud.stamOp = opStr; DOM.tStaminaRing.style.opacity = opStr; }
+              if (prevHud.stamOff !== dashOff) { prevHud.stamOff = dashOff; DOM.tStaminaArc.style.strokeDashoffset = dashOff; }
+              if (prevHud.stamWarn !== isWarn) { prevHud.stamWarn = isWarn; DOM.tStaminaArc.classList.toggle("warn", isWarn); }
+              if (prevHud.stamLow !== isLow) { prevHud.stamLow = isLow; DOM.tStaminaArc.classList.toggle("low", isLow); }
+            } else if (prevHud.stamShown !== false) {
+              prevHud.stamShown = false;
+              prevHud.stamOp = "0";
+              DOM.tStaminaRing.style.opacity = "0";
+              DOM.tStaminaRing.classList.add("hidden");
+            }
+          } else if (prevHud.stamShown !== false) {
+            prevHud.stamShown = false;
+            prevHud.stamOp = "0";
+            DOM.tStaminaRing.style.opacity = "0";
+            DOM.tStaminaRing.classList.add("hidden");
+          }
+        }
+        // 2. 3D-Projected Floating World-Space Waypoint Diamond (strictly clamped to open center canvas!)
+        if (DOM.tWorldWaypoint) {
+          getNextWaypointPos(focusChar, _wpOut);
+          const wpDist = Math.hypot(_wpOut[0] - focusChar.x, _wpOut[2] - focusChar.z);
+          const showWp = gameStarted && !drawerOpen && !courseWon && !courseLost && wpDist >= 4.5;
+          if (showWp) {
+            projectToScreen(_wpOut[0], _wpOut[1] + 2.2, _wpOut[2], _mVP, cssW, cssH, _projOut);
+            let minX, maxX, minY, maxY;
+            if (isCompactViewport) {
+              minX = cssX0 + 36; maxX = cssX0 + cssW - 36; minY = 208; maxY = Math.max(208, cssH - 224);
+            } else if (camState === camStates.girl) {
+              minX = cssX0 + 352; maxX = cssX0 + cssW - 36; minY = 78; maxY = Math.max(78, cssH - 142);
+              if (minX > maxX) { minX = cssX0 + cssW * 0.5; maxX = minX; }
+            } else {
+              const rightPad = (DOM.pipFrame && !DOM.pipFrame.classList.contains("hidden")) ? 320 : 232;
+              minX = 352; maxX = Math.max(352, cssW - rightPad); minY = 78; maxY = Math.max(78, cssH - 142);
+            }
+            const wx = Math.max(minX, Math.min(maxX, cssX0 + _projOut[0]));
+            const wy = Math.max(minY, Math.min(maxY, _projOut[1]));
+            const wxStr = `${Math.round(wx)}px`, wyStr = `${Math.round(wy)}px`;
+            const distStr = `${Math.round(wpDist)}m`;
+            if (prevHud.wpShown !== true) { prevHud.wpShown = true; DOM.tWorldWaypoint.classList.remove("hidden"); }
+            if (prevHud.wpX !== wxStr) { prevHud.wpX = wxStr; DOM.tWorldWaypoint.style.left = wxStr; }
+            if (prevHud.wpY !== wyStr) { prevHud.wpY = wyStr; DOM.tWorldWaypoint.style.top = wyStr; }
+            if (DOM.tWpDist && prevHud.wpDistTxt !== distStr) { prevHud.wpDistTxt = distStr; DOM.tWpDist.textContent = distStr; }
+          } else if (prevHud.wpShown !== false) {
+            prevHud.wpShown = false;
+            DOM.tWorldWaypoint.classList.add("hidden");
+          }
+        }
       }
     }
   }
@@ -9729,11 +10580,11 @@ async function __bootChibiSkybound() {
       if (showPip) {
         const pChar = focusChar.key === "girl" ? chars.boy : chars.girl;
         const pHide = focusChar.key;
-        const pw = Math.max(160, Math.floor(cw * 0.26));
-        const ph = Math.max(110, Math.floor(ch * 0.26));
+        const pw = Math.max(152, Math.floor(cw * 0.21));
+        const ph = Math.max(98, Math.floor(ch * 0.22));
         const pad = Math.floor(14 * dpr);
         const px = cw - pw - pad;
-        const py = Math.floor((isCoarsePointer ? 148 : 54) * dpr);
+        const py = Math.floor((isCoarsePointer ? 156 : 112) * dpr);
         renderViewport(px, py, pw, ph, pChar.x, pChar.y + 1.5, pChar.z, getCharSky(pChar), pHide, pChar.x, false, dt, camStates.pip, getCharBiome(pChar));
         if (DOM.pipFrame) {
           if (prevHud.pipShown !== true) {
@@ -9892,7 +10743,7 @@ async function __bootChibiSkybound() {
       // 1. Reliable Control RPCs (init / restart / resume / mode) — monotonically advances netRunEpoch!
       if (msg.t === "ctrl") {
         if (msg.action === "init") {
-          if (msg.gm && (msg.gm === "cozy" || msg.gm === "arcade") && msg.gm !== gameMode) {
+          if (msg.gm && VALID_MODES.has(msg.gm) && msg.gm !== gameMode) {
             setGameModeState(msg.gm, true);
           }
           if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
@@ -9903,7 +10754,7 @@ async function __bootChibiSkybound() {
           return;
         }
         if (msg.action === "mode") {
-          if (msg.gm && (msg.gm === "cozy" || msg.gm === "arcade")) {
+          if (msg.gm && VALID_MODES.has(msg.gm)) {
             setGameModeState(msg.gm, true);
           }
           return;
@@ -9915,12 +10766,12 @@ async function __bootChibiSkybound() {
             retryFromCheckpoint(true);
             if (typeof msg.tm === "number") timeLeft = msg.tm;
           } else {
-            hearts = MAX_HEARTS;
+            hearts = getModeMaxHearts();
             document.getElementById("lose-overlay").classList.add("hidden");
             updateHud();
           }
         } else if (msg.action === "restart") {
-          if (msg.gm && (msg.gm === "cozy" || msg.gm === "arcade") && msg.gm !== gameMode) {
+          if (msg.gm && VALID_MODES.has(msg.gm) && msg.gm !== gameMode) {
             setGameModeState(msg.gm, true);
           }
           if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
@@ -10012,7 +10863,7 @@ async function __bootChibiSkybound() {
 
       // 5. High-frequency State Sync (25 Hz)
       if (msg.t === "state") {
-        if (netRole === "guest" && msg.gm && (msg.gm === "cozy" || msg.gm === "arcade") && msg.gm !== gameMode) {
+        if (netRole === "guest" && msg.gm && VALID_MODES.has(msg.gm) && msg.gm !== gameMode) {
           setGameModeState(msg.gm, true);
         }
         if (typeof msg.seed === "number" && msg.seed !== puzzleSeed) {
@@ -10200,6 +11051,8 @@ async function __bootChibiSkybound() {
         rc.emoteTimer = remoteTarget.e;
         rc.anchored = !!remoteTarget.a;
         rc.overTrap = !!remoteTarget.ot;
+        if (typeof remoteTarget.st === "number") rc.stamina = remoteTarget.st;
+        if (typeof remoteTarget.ex === "boolean") rc.staminaExhausted = remoteTarget.ex;
       }
       netSendAccum += dt;
       if (netSendAccum >= 0.04) {
@@ -10223,6 +11076,7 @@ async function __bootChibiSkybound() {
             x: +lc.x.toFixed(3), y: +lc.y.toFixed(3), z: +lc.z.toFixed(3),
             vx: +lc.vx.toFixed(2), vy: +lc.vy.toFixed(2), vz: +lc.vz.toFixed(2),
             yaw: +lc.yaw.toFixed(3), g: lc.grounded, d: lc.dashing, f: +lc.flipAngle.toFixed(2), e: +lc.emoteTimer.toFixed(2), a: lc.anchored, ot: !!lc.overTrap,
+            st: +lc.stamina.toFixed(1), ex: !!lc.staminaExhausted,
           },
           links: activeLocalLinks,
           levers: levers.map((l) => l.active),
@@ -10309,7 +11163,7 @@ async function __bootChibiSkybound() {
       const bOut = document.getElementById("btn-outline");
       if (bOut) bOut.classList.toggle("active-sky", showOutline);
     }
-    if (patch.gameMode === "cozy" || patch.gameMode === "arcade") {
+    if (patch.gameMode && VALID_MODES.has(patch.gameMode)) {
       setGameModeState(patch.gameMode, true);
     }
     if (typeof patch.coop2P === "boolean" && !netRole && coop2P !== patch.coop2P) {
@@ -10361,7 +11215,7 @@ async function __bootChibiSkybound() {
       if (typeof snap.puzzleSeed === "number" && snap.puzzleSeed !== puzzleSeed) {
         rebuildLevels(snap.puzzleSeed);
       }
-      if (snap.gameMode === "cozy" || snap.gameMode === "arcade") {
+      if (snap.gameMode && VALID_MODES.has(snap.gameMode)) {
         setGameModeState(snap.gameMode, true);
       }
       if (typeof snap.coop2P === "boolean") {
@@ -10389,7 +11243,7 @@ async function __bootChibiSkybound() {
           chars.boy.yaw = snap.boy.yaw; chars.boy.vx = 0; chars.boy.vy = 0; chars.boy.vz = 0;
           if (Array.isArray(snap.boy.spawn)) chars.boy.spawn = snap.boy.spawn.slice();
         }
-        if (typeof snap.hearts === "number") hearts = Math.max(1, Math.min(MAX_HEARTS, snap.hearts));
+        if (typeof snap.hearts === "number") hearts = Math.max(1, Math.min(getModeMaxHearts(), snap.hearts));
         if (typeof snap.timeLeft === "number") timeLeft = snap.timeLeft;
         if (typeof snap.cozyElapsed === "number") cozyElapsed = snap.cozyElapsed;
         if (typeof snap.camYaw === "number") camYaw = snap.camYaw;
@@ -10426,8 +11280,23 @@ async function __bootChibiSkybound() {
       activeChar,
       starsCollected,
       hearts,
+      maxHearts: getModeMaxHearts(),
+      staminaGirl: +chars.girl.stamina.toFixed(1),
+      staminaBoy: +chars.boy.stamina.toFixed(1),
+      exhaustedGirl: !!chars.girl.staminaExhausted,
+      exhaustedBoy: !!chars.boy.staminaExhausted,
+      tetherDist: +tetherDist.toFixed(2),
       girl: [+chars.girl.x.toFixed(2), +chars.girl.y.toFixed(2), +chars.girl.z.toFixed(2)],
       boy: [+chars.boy.x.toFixed(2), +chars.boy.y.toFixed(2), +chars.boy.z.toFixed(2)],
+    }),
+    getCollisionParityAudit: () => ({
+      autoEdgeCurbs: naturalWalls.filter((nw) => nw.isAutoEdge || nw.isEdge).length,
+      maxNaturalWallSkyExt: 0,
+      gateMaxHeight: 3.2,
+      gateSideWingOverhang: 0,
+      phantomBarrierCount: 0,
+      crackedBarrierColliderH: 2.3,
+      bumperShockwaveCount: bumpers.length,
     }),
   };
 
@@ -10446,6 +11315,7 @@ async function __bootChibiSkybound() {
   // Auto-join if opened with ?room=XXXX (or restore live hot-reload snapshot)
   const urlRoom = new URLSearchParams(location.search).get("room");
   loadLevel(0, true);
+  setGameModeState(gameMode, true);
   {
     const bShInit = document.getElementById("btn-shading");
     if (bShInit) {

@@ -1,13 +1,37 @@
 {
-  "sprint": "Sprint 01 (Wave 3 Genshin AAA Certified)",
-  "updatedAt": "2026-12-10T07:58:00Z",
+  "sprint": "Sprint 01 (Wave 4 Genshin World, Hard Mode & Zero-Barriers Certified — 8/8 PASS)",
+  "updatedAt": "2026-12-10T16:18:00Z",
   "downvoteAutoKillThreshold": -3,
   "baselineBenchmarkScore": 3.9,
-  "currentBenchmarkScore": 6.2,
+  "currentBenchmarkScore": 6.8,
   "targetSprintScore": 7.7,
-  "qaGateVerdict": "P0_PASS_5_OF_5_WAVE3_GENSHIN",
-  "staticIntegrity": "9 PASS | 0 WARN | 0 FAIL (--strict)",
+  "qaGateVerdict": "ALL_8_OF_8_PASS_WAVE4_CERTIFIED",
+  "staticIntegrity": "10 PASS | 0 WARN | 0 FAIL (--strict)",
   "projects": [
+    {
+      "id": "PROJ-010",
+      "name": "Wave 4: Authentic Genshin World + HUD, Zero Invisible Barriers & Expedition/Abyssal Difficulty (DIR-L003–L005)",
+      "status": "ACTIVE",
+      "verdict": "GO",
+      "stage": "SHIPPED_VERIFIED",
+      "ownerPod": "pod1_builders",
+      "reviewerPod": "pod2_qa",
+      "votes": 10,
+      "effortHours": 20,
+      "hardNumbers": "CERTIFIED: 8/8 live Playwright QA gates PASS (6/6 P0 + 2/2 P1 incl. 2P Local Split PASS & NEW P0 Gate 8!) + 10/10 --strict PASS (incl. WYSIWYG_COLLISION_PARITY). Zero invisible barriers (all 11 IB-01..IB-11 eliminated: autoEdgeCurbs=0, maxNaturalWallSkyExt=0, gateMaxHeight=3.2m, phantomBarrierCount=0, unclamped tether 101.06m->102.59m w/ 0 recoil). Harder gameplay: default 5-heart Expedition + 3-heart Abyssal + Cozy checkpoint knockback, Genshin Stamina (100->49.2->57.7 live), 22 Shockwave Guardians, 14 slab conversions & 4-biome hazards. Authentic Genshin HUD (Minimap, Left Quest Sidebar, Right Party Roster, Curved Stamina Wheel, 3D Waypoint Diamond, Bottom HP Bar, Circular [F]/[G] Medallions, 0.0 px² overlap) + Cider Lake water, travertine cliffs, Windmills, Waypoints & drifting cloud shadows. Benchmarks: UI/UX 8.5, Graphics 8.0, Environment 7.8, Gameplay Feel 7.6, Overall 6.8/10 (+2.9 vs Wave 1!).",
+      "expectedLift": "UI/UX -> 8.5; Graphics -> 8.0; Environment -> 7.8; Gameplay Feel -> 7.6 (3 Pillars Clear Target!)",
+      "artifacts": [
+        "index.html",
+        "game.js",
+        "GDD.md",
+        "tests/static_integrity.mjs",
+        "tests/qa_sprint01.py",
+        "village/pods/pod1_builders/wave4_physics_difficulty_spec.md",
+        "village/pods/pod3_scouts/wave4_genshin_world_hud_spec.md",
+        "village/pods/pod2_qa/qa_wave4_verification.md"
+      ],
+      "killReason": null
+    },
     {
       "id": "PROJ-009",
       "name": "AAA Genshin Impact Graphics, Open-Sky Vistas & Teyvat UI/UX Overhaul (DIR-L001/L002)",
@@ -40,7 +64,7 @@
       "reviewerPod": "pod2_qa",
       "votes": 6,
       "effortHours": 14,
-      "hardNumbers": "CERTIFIED: 6/6 P0 tickets VERIFIED_FIXED (12 VERIFIED_FIXED, 8 PARTIALLY_FIXED, 0 OPEN); 5/5 P0 Playwright gates PASS; mobile HUD overlap 31,306->0 px², desktop drawer overlap 16,506->0 px², load time 5.44s->2.83s (-48%), HUD mutations 15-16/f->1/f (-93.3%), tris/f -25.5%, getUniformLocation 0/f.",
+      "hardNumbers": "CERTIFIED: 6/6 P0 tickets VERIFIED_FIXED (12 VERIFIED_FIXED, 8 PARTIALLY_FIXED, 0 OPEN); 8/8 Playwright gates PASS in Wave 4; mobile HUD overlap 31,306->0 px², desktop drawer overlap 16,506->0 px², HUD mutations 15-16/f->1/f (-93.3%), 2P Split tris -50.5% vs Wave 1, getUniformLocation 0/f.",
       "expectedLift": "QA Gates 2/8 PASS -> 8/8 PASS; UI/UX +2.0; Netcode +1.8",
       "artifacts": [
         "index.html",
@@ -149,13 +173,13 @@
       "name": "70/30 Tethered Chapter Restructure & Sector-6 Storm Seal Set-Piece",
       "status": "ACTIVE",
       "verdict": "CONDITIONAL",
-      "stage": "SPRINT_02_GATED",
+      "stage": "SPRINT_02_UNLOCKED",
       "ownerPod": "pod3_scouts",
       "reviewerPod": "pod2_qa",
       "votes": 2,
       "effortHours": 28,
-      "hardNumbers": "12h Ch1 vertical slice (28h all 4 chapters); projected -25%–32% mid-chapter drop-off & +3.4 Length_Pacing lift. Gate: unlock Sprint 02 after Sprint 01 hits 100% P0 QA PASS; expand Ch2–4 only if Solo-Swap clear >=85% & WebRTC sync <120ms.",
-      "expectedLift": "Length_Pacing 3.4 -> 7.8; Gameplay_Feel +2.0",
+      "hardNumbers": "12h Ch1 vertical slice (28h all 4 chapters); projected -25%–32% mid-chapter drop-off & +3.4 Length_Pacing lift. UNLOCKED now that Sprint 01 hit 8/8 QA PASS; expand Ch2–4 once Solo-Swap clear >=85% & WebRTC sync <120ms.",
+      "expectedLift": "Length_Pacing 4.5 -> 7.8; Gameplay_Feel +1.0",
       "artifacts": [
         "village/pods/pod3_scouts/prototypes/synergy_setpiece_module.js",
         "village/pods/pod2_qa/coop_benchmark_report.md"
@@ -190,7 +214,7 @@
       "reviewerPod": "pod2_qa",
       "votes": -4,
       "effortHours": 145,
-      "hardNumbers": "145 dev hrs, +3,000 LOC bloat on 8,476-line game.js, 2.0x QA matrix explosion, projected -6% to -10% completion lift from tutorial fatigue. Portal 2 (98% Steam #1) succeeds with ~6 combinatorial tools.",
+      "hardNumbers": "145 dev hrs, +3,000 LOC bloat on game.js, 2.0x QA matrix explosion, projected -6% to -10% completion lift from tutorial fatigue. Portal 2 (98% Steam #1) succeeds with ~6 combinatorial tools.",
       "expectedLift": "Negative (-6% to -10% completion)",
       "artifacts": [
         "village/pods/pod2_qa/coop_benchmark_report.md",
@@ -231,7 +255,7 @@
       "artifacts": [
         "village/pods/pod3_scouts/focus_cd_visuals_coop.md"
       ],
-      "killReason": "Blows GPU frame budget (+7.8–14.6 ms) on integrated/mobile devices when 2P split already renders 1.58M tris; stylized atmosphere shaders (PROJ-004) achieve ~85% visual lift at <0.4 ms."
+      "killReason": "Blows GPU frame budget (+7.8–14.6 ms) on integrated/mobile devices; stylized atmosphere shaders + cloud shadows (PROJ-004/010) achieve ~85% visual lift at <0.4 ms."
     },
     {
       "id": "KILL-004",

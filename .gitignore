@@ -7,3 +7,4 @@ __pycache__/
 # Ephemeral VM sync state & scratch screenshot staging
 village/github_sync_state.json
 village/pods/pod2_qa/screenshots_genshin/
+village/pods/pod2_qa/screenshots_wave4/

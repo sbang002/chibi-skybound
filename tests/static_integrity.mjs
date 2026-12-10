@@ -563,6 +563,295 @@ try {
 }
 
 // ============================================================================
+// 7. WYSIWYG COLLISION PARITY & HARD-DEFAULT DIFFICULTY GATE (Wave 4)
+// ============================================================================
+{
+  // Strip JS comments while preserving exact character indices and newlines for accurate line reporting.
+  function stripCommentsPreserveLines(src) {
+    const out = new Array(src.length);
+    let i = 0;
+    const n = src.length;
+    while (i < n) {
+      const ch = src[i];
+      const next = i + 1 < n ? src[i + 1] : "";
+      if (ch === "'" || ch === '"' || ch === "`") {
+        const quote = ch;
+        out[i] = src[i];
+        i++;
+        while (i < n) {
+          const c = src[i];
+          out[i] = c;
+          i++;
+          if (c === "\\" && i < n) {
+            out[i] = src[i];
+            i++;
+          } else if (c === quote) {
+            break;
+          }
+        }
+      } else if (ch === "/" && next === "/") {
+        while (i < n && src[i] !== "\n") {
+          out[i] = " ";
+          i++;
+        }
+      } else if (ch === "/" && next === "*") {
+        out[i] = " ";
+        out[i + 1] = " ";
+        i += 2;
+        while (i < n) {
+          if (src[i] === "*" && i + 1 < n && src[i + 1] === "/") {
+            out[i] = " ";
+            out[i + 1] = " ";
+            i += 2;
+            break;
+          }
+          out[i] = src[i] === "\n" ? "\n" : " ";
+          i++;
+        }
+      } else {
+        out[i] = ch;
+        i++;
+      }
+    }
+    return out.join("");
+  }
+
+  function advanceBalanced(src, openIdx, openCh, closeCh) {
+    let depth = 0;
+    let i = openIdx;
+    const n = src.length;
+    while (i < n) {
+      const c = src[i];
+      if (c === "'" || c === '"' || c === "`") {
+        const quote = c;
+        i++;
+        while (i < n) {
+          if (src[i] === "\\") { i += 2; continue; }
+          if (src[i] === quote) { i++; break; }
+          i++;
+        }
+        continue;
+      }
+      if (c === openCh) depth++;
+      else if (c === closeCh) {
+        depth--;
+        if (depth === 0) return i;
+      }
+      i++;
+    }
+    return -1;
+  }
+
+  function extractFunctionBody(cleanSrc, fnName) {
+    const m = cleanSrc.match(new RegExp(`\\bfunction\\s+${fnName}\\s*\\(`));
+    if (!m) return null;
+    const parenOpen = cleanSrc.indexOf("(", m.index);
+    const parenClose = advanceBalanced(cleanSrc, parenOpen, "(", ")");
+    if (parenClose < 0) return null;
+    const braceOpen = cleanSrc.indexOf("{", parenClose);
+    if (braceOpen < 0) return null;
+    const braceClose = advanceBalanced(cleanSrc, braceOpen, "{", "}");
+    if (braceClose < 0) return null;
+    return {
+      start: braceOpen,
+      end: braceClose + 1,
+      text: cleanSrc.slice(braceOpen, braceClose + 1),
+    };
+  }
+
+  function extractCallArgs(cleanSrc, callName, baseOffset = 0) {
+    const calls = [];
+    const re = new RegExp(`\\b${callName}\\s*\\(`, "g");
+    for (const m of cleanSrc.matchAll(re)) {
+      const prefix = cleanSrc.slice(Math.max(0, m.index - 16), m.index);
+      if (/\bfunction\s+$/.test(prefix)) continue;
+      const parenOpen = cleanSrc.indexOf("(", m.index);
+      const parenClose = advanceBalanced(cleanSrc, parenOpen, "(", ")");
+      if (parenClose < 0) continue;
+      calls.push({
+        offset: baseOffset + m.index,
+        args: cleanSrc.slice(parenOpen + 1, parenClose),
+      });
+    }
+    return calls;
+  }
+
+  function extractKeywordBlocks(cleanSrc, keyword, baseOffset = 0) {
+    const blocks = [];
+    const re = new RegExp(`\\b${keyword}\\s*\\(`, "g");
+    for (const m of cleanSrc.matchAll(re)) {
+      const parenOpen = cleanSrc.indexOf("(", m.index);
+      const parenClose = advanceBalanced(cleanSrc, parenOpen, "(", ")");
+      if (parenClose < 0) continue;
+      let j = parenClose + 1;
+      while (j < cleanSrc.length && /\s/.test(cleanSrc[j])) j++;
+      if (cleanSrc[j] !== "{") continue;
+      const braceClose = advanceBalanced(cleanSrc, j, "{", "}");
+      if (braceClose < 0) continue;
+      blocks.push({
+        offset: baseOffset + m.index,
+        header: cleanSrc.slice(parenOpen + 1, parenClose),
+        bodyOffset: baseOffset + j,
+        body: cleanSrc.slice(j, braceClose + 1),
+      });
+    }
+    return blocks;
+  }
+
+  const cleanGameJs = stripCommentsPreserveLines(gameJs);
+  const parityFailures = [];
+
+  const stepFn = extractFunctionBody(cleanGameJs, "stepCharacter");
+  const physFn = extractFunctionBody(cleanGameJs, "updatePhysics");
+  const renderFn = extractFunctionBody(cleanGameJs, "renderViewport");
+  const buildFn = extractFunctionBody(cleanGameJs, "buildEpicChapter");
+
+  // 7.1 Sky-wall overhangs inside stepCharacter
+  if (!stepFn) {
+    parityFailures.push("Could not locate function stepCharacter(...) in game.js");
+  } else {
+    const stepText = stepFn.text;
+    const stepBase = stepFn.start;
+
+    for (const [label, re] of [
+      ["sky-wall overhang `isCanyon ? 18.0`", /\bisCanyon\s*\?\s*18(?:\.0)?\b/g],
+      ["sky-wall overhang `isCornerBluff ? 3.5`", /\bisCornerBluff\s*\?\s*3\.5\b/g],
+      ["6.5m invisible barrier/cage sky extension (`br/lv/cr.y + 6.5`)", /\b(?:br|lv|cr)\.y\s*\+\s*6\.5\b/g],
+      ["sky-wall height variable (`+ 18.0` / `+ 12.0` / `+ 10.0`)", /\b(?:topY|maxY|colTopY)\b[^;\n]*\+\s*(?:18\.0|12\.0|10\.0)\b/g],
+    ]) {
+      for (const m of stepText.matchAll(re)) {
+        parityFailures.push(`stepCharacter ${label} at game.js:${lineNumberAt(gameJs, stepBase + m.index)}`);
+      }
+    }
+
+    const stepResolveBoxes = extractCallArgs(stepText, "resolveBox", stepBase);
+    for (const call of stepResolveBoxes) {
+      if (/\+\s*(?:18\.0|12\.0|10\.0)\b/.test(call.args)) {
+        parityFailures.push(`stepCharacter resolveBox(...) contains sky-wall overhang (+ 18.0 / + 12.0 / + 10.0) at game.js:${lineNumberAt(gameJs, call.offset)}`);
+      }
+      if (/\bg\.sx\s*\*\s*0\.5\s*\+/.test(call.args)) {
+        parityFailures.push(`stepCharacter gate resolveBox(...) has horizontal wing overhang (g.sx * 0.5 +) at game.js:${lineNumberAt(gameJs, call.offset)}`);
+      }
+    }
+
+    // Also guard gate loops if halfW is computed in a local variable before resolveBox
+    const stepForLoops = extractKeywordBlocks(stepText, "for", stepBase);
+    const stepIfBlocks = extractKeywordBlocks(stepText, "if", stepBase);
+
+    for (const loop of stepForLoops) {
+      if (/\bof\s+gates\b/.test(loop.header)) {
+        for (const m of loop.body.matchAll(/\bg\.sx\s*\*\s*0\.5\s*\+/g)) {
+          const ln = lineNumberAt(gameJs, loop.bodyOffset + m.index);
+          const msg = `stepCharacter gate loop has horizontal wing overhang (g.sx * 0.5 +) at game.js:${ln}`;
+          if (!parityFailures.some((f) => f.includes(`game.js:${ln}`) && f.includes("g.sx * 0.5 +"))) {
+            parityFailures.push(msg);
+          }
+        }
+      }
+      // 7.2 Phantom mechanism resolveBox walls
+      if (/\bof\s+platforms\b/.test(loop.header)) {
+        for (const call of extractCallArgs(loop.body, "resolveBox", loop.bodyOffset)) {
+          if (/,\s*false\s*,/.test(call.args)) {
+            parityFailures.push(`stepCharacter platforms loop has phantom non-walkable resolveBox wall (drawbridge/coop_lift) at game.js:${lineNumberAt(gameJs, call.offset)}`);
+          }
+        }
+      }
+      if (/\bof\s+fans\b/.test(loop.header) && /\bresolveBox\s*\(/.test(loop.body)) {
+        parityFailures.push(`stepCharacter fans loop has phantom resolveBox wall blocking inactive fan at game.js:${lineNumberAt(gameJs, loop.offset)}`);
+      }
+      if (/\bof\s+portals\b/.test(loop.header) && /\bresolveBox\s*\(/.test(loop.body)) {
+        parityFailures.push(`stepCharacter portals loop has phantom resolveBox wall blocking inactive portal at game.js:${lineNumberAt(gameJs, loop.offset)}`);
+      }
+      if (/\bof\s+levers\b/.test(loop.header) && /\bresolveBox\s*\(/.test(loop.body)) {
+        parityFailures.push(`stepCharacter levers loop has phantom guardBarrier resolveBox cage at game.js:${lineNumberAt(gameJs, loop.offset)}`);
+      }
+    }
+
+    for (const blk of stepIfBlocks) {
+      if (!/\bresolveBox\s*\(/.test(blk.body)) continue;
+      for (const [label, condRe] of [
+        ["drawbridge", /\bdrawbridge\b/],
+        ["coop_lift", /\bcoop_lift\b/],
+        ["!fan.active", /!fan\.active\b/],
+        ["!pt.active", /!pt\.active\b/],
+        ["guardBarrier", /\bguardBarrier\b/],
+      ]) {
+        if (condRe.test(blk.header)) {
+          const ln = lineNumberAt(gameJs, blk.offset);
+          parityFailures.push(`stepCharacter phantom mechanism resolveBox wall gated by \`${label}\` at game.js:${ln}`);
+        }
+      }
+    }
+  }
+
+  // 7.3 Zero PREFABS.lock_curtain draw calls in renderViewport
+  if (!renderFn) {
+    parityFailures.push("Could not locate function renderViewport(...) in game.js");
+  } else {
+    for (const m of renderFn.text.matchAll(/\bPREFABS\.lock_curtain\b/g)) {
+      parityFailures.push(`renderViewport draws forbidden PREFABS.lock_curtain at game.js:${lineNumberAt(gameJs, renderFn.start + m.index)}`);
+    }
+  }
+
+  // 7.4 Zero auto-generated isEdge: true curb loop inside solidPlats
+  if (!buildFn) {
+    parityFailures.push("Could not locate function buildEpicChapter(...) in game.js");
+  } else {
+    const buildLoops = extractKeywordBlocks(buildFn.text, "for", buildFn.start);
+    for (const loop of buildLoops) {
+      if (/\bof\s+solidPlats\b/.test(loop.header) && /\b(?:isEdge|isAutoEdge)\s*:\s*true\b/.test(loop.body)) {
+        parityFailures.push(`buildEpicChapter solidPlats loop auto-generates isEdge: true rim curbs at game.js:${lineNumberAt(gameJs, loop.offset)}`);
+      }
+    }
+  }
+
+  // 7.5 Zero Red String tether positional snap-back in updatePhysics
+  if (!physFn) {
+    parityFailures.push("Could not locate function updatePhysics(...) in game.js");
+  } else {
+    for (const [label, re] of [
+      ["tether positional snap-back `lead.x +=`", /\blead\.x\s*\+=/g],
+      ["tether positional snap-back `lead.z +=`", /\blead\.z\s*\+=/g],
+      ["tether velocity yank `lead.vx += nx * sign * pull`", /\blead\.vx\s*\+=\s*nx\s*\*\s*sign\s*\*\s*pull\b/g],
+      ["tether velocity yank `lead.vz += ... * pull`", /\blead\.vz\s*\+=\s*(?:nz|dzDir)\s*\*\s*sign\s*\*\s*pull\b/g],
+    ]) {
+      for (const m of physFn.text.matchAll(re)) {
+        parityFailures.push(`updatePhysics contains ${label} at game.js:${lineNumberAt(gameJs, physFn.start + m.index)}`);
+      }
+    }
+  }
+
+  // 7.6 Required hard-default / stamina / shockwave / biome-gust symbols
+  const requiredSymbols = [
+    { label: 'let gameMode = "arcade"', re: /\blet\s+gameMode\s*=\s*["']arcade["']/ },
+    { label: "stamina: 100", re: /\bstamina\s*:\s*100\b/ },
+    { label: "staminaExhausted: false", re: /\bstaminaExhausted\s*:\s*false\b/ },
+    { label: "wavePhase", re: /\bwavePhase\b/ },
+    { label: "forestGustState", re: /\bforestGustState\b/ },
+  ];
+  for (const sym of requiredSymbols) {
+    if (!sym.re.test(cleanGameJs)) {
+      parityFailures.push(`Missing required Wave 4 difficulty/stamina/hazard symbol: ${sym.label}`);
+    }
+  }
+
+  if (parityFailures.length === 0) {
+    record(
+      "PASS",
+      "WYSIWYG_COLLISION_PARITY",
+      "Zero invisible sky-walls, phantom barriers, lock_curtain draws, gate side-wings, auto-edge curbs, or tether snap-backs; Expedition default, stamina, shockwaves & forest gusts verified"
+    );
+  } else {
+    record(
+      "FAIL",
+      "WYSIWYG_COLLISION_PARITY",
+      `${parityFailures.length} WYSIWYG collision parity / difficulty defect(s) detected`,
+      parityFailures
+    );
+  }
+}
+
+// ============================================================================
 // REPORT & EXIT CODE
 // ============================================================================
 console.log("========================================================================");

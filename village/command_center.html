@@ -69,7 +69,7 @@
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[var(--foreground)] m-0">Skybound Village Command Center</h1>
-          <span class="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--primary)]">Wave 3 Genshin AAA · chibi-skybound</span>
+          <span class="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--primary)]">Wave 4 · 8/8 QA PASS · chibi-skybound</span>
           <span id="hdr-loop-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--success)]">
             <span id="hdr-loop-dot" class="inline-block w-2 h-2 rounded-full bg-[var(--success)]"></span>
             Autonomous Loop: RUNNING
@@ -103,8 +103,8 @@
     <section class="grid grid-cols-2 md:grid-cols-5 gap-2.5 text-xs">
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
         <div class="text-[var(--muted-foreground)]">Active Projects</div>
-        <div id="kpi-active" class="text-xl font-bold font-mono text-[var(--success)] mt-0.5">9</div>
-        <div id="kpi-active-sub" class="text-[var(--muted-foreground)]">7 GO · 2 Conditional</div>
+        <div id="kpi-active" class="text-xl font-bold font-mono text-[var(--success)] mt-0.5">10</div>
+        <div id="kpi-active-sub" class="text-[var(--muted-foreground)]">8 GO · 2 Conditional</div>
       </div>
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
         <div class="text-[var(--muted-foreground)]">Killed Projects</div>
@@ -113,18 +113,18 @@
       </div>
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
         <div class="text-[var(--muted-foreground)]">Co-op Benchmark</div>
-        <div class="text-xl font-bold font-mono text-[var(--primary)] mt-0.5">6.2 <span class="text-xs font-normal text-[var(--success)]">(+2.3)</span></div>
-        <div class="text-[var(--muted-foreground)]">UI 7.9 · GFX 7.6 · Target 7.7</div>
+        <div class="text-xl font-bold font-mono text-[var(--primary)] mt-0.5">6.8 <span class="text-xs font-normal text-[var(--success)]">(+2.9)</span></div>
+        <div class="text-[var(--muted-foreground)]">UI 8.5 · GFX 8.0 · ENV 7.8</div>
       </div>
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
-        <div class="text-[var(--muted-foreground)]">QA Gates (Wave 3)</div>
-        <div class="text-xl font-bold font-mono text-[var(--success)] mt-0.5">5/5 P0 <span class="text-xs font-normal text-[var(--muted-foreground)]">(6/7)</span></div>
-        <div class="text-[var(--muted-foreground)]">9/9 --strict · 0px² overlap</div>
+        <div class="text-[var(--muted-foreground)]">QA Gates (Wave 4)</div>
+        <div class="text-xl font-bold font-mono text-[var(--success)] mt-0.5">8/8 PASS <span class="text-xs font-normal text-[var(--muted-foreground)]">(6/6 P0)</span></div>
+        <div class="text-[var(--muted-foreground)]">10/10 --strict · 0 barriers</div>
       </div>
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 col-span-2 md:col-span-1">
         <div class="text-[var(--muted-foreground)]">Autonomous Ticks</div>
         <div id="kpi-ticks" class="text-xl font-bold font-mono text-[var(--foreground)] mt-0.5">1</div>
-        <div id="kpi-directives" class="text-[var(--muted-foreground)]">2 Mayor directives</div>
+        <div id="kpi-directives" class="text-[var(--muted-foreground)]">5 Mayor directives</div>
       </div>
     </section>
 
@@ -245,9 +245,9 @@
     <section id="tab-projects" class="hidden space-y-3 min-w-0">
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div class="flex flex-wrap items-center gap-1.5">
-          <button data-filter="ALL" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">All (<span id="cnt-all">15</span>)</button>
-          <button data-filter="ACTIVE" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--success)] cursor-pointer">Active (<span id="cnt-active">9</span>)</button>
-          <button data-filter="GO" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">GO (<span id="cnt-go">7</span>)</button>
+          <button data-filter="ALL" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">All (<span id="cnt-all">16</span>)</button>
+          <button data-filter="ACTIVE" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--success)] cursor-pointer">Active (<span id="cnt-active">10</span>)</button>
+          <button data-filter="GO" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">GO (<span id="cnt-go">8</span>)</button>
           <button data-filter="CONDITIONAL" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--warning)] cursor-pointer">Conditional (<span id="cnt-cond">2</span>)</button>
           <button data-filter="KILLED" class="proj-filter px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--error)] cursor-pointer">Killed (<span id="cnt-killed">6</span>)</button>
         </div>
@@ -271,9 +271,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-bold m-0">2-Player Co-op Benchmark Pillars (Nora · 48 Verified Citations)</h2>
-            <p class="text-xs text-[var(--muted-foreground)] m-0">Chibi Skybound Wave 3 Genshin AAA (6.2/10, up +2.3 from 3.9 — UI/UX 7.9 beats target!) vs Top-9 Avg (8.1) &amp; Target (7.7)</p>
+            <p class="text-xs text-[var(--muted-foreground)] m-0">Chibi Skybound Wave 4 (6.8/10, up +2.9 from 3.9 — UI/UX 8.5, Graphics 8.0 &amp; Environment 7.8 all clear target!) vs Top-9 Avg (8.1) &amp; Target (7.7)</p>
           </div>
-          <span class="px-2.5 py-1 rounded-full font-mono text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--success)]">Wave 3 Lift: +2.3 · UI Target Cleared!</span>
+          <span class="px-2.5 py-1 rounded-full font-mono text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--success)]">Wave 4 Lift: +2.9 · 3 Pillars Cleared!</span>
         </div>
         <div id="benchmark-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
       </div>
@@ -283,9 +283,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-bold m-0">Iron Gate QA — Binary Gates &amp; Prioritized Bug Backlog</h2>
-            <p class="text-xs text-[var(--muted-foreground)] m-0">Verified via live headless Chromium Playwright (tests/qa_sprint01.py) + static_integrity.mjs --strict (9/9 PASS)</p>
+            <p class="text-xs text-[var(--muted-foreground)] m-0">Verified via live headless Chromium Playwright (tests/qa_sprint01.py — 8/8 PASS) + static_integrity.mjs --strict (10/10 PASS incl. WYSIWYG Parity)</p>
           </div>
-          <span class="px-2.5 py-1 rounded-full font-mono text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--success)]">Wave 3 Certified: 5/5 P0 PASS (6/7 Auto)</span>
+          <span class="px-2.5 py-1 rounded-full font-mono text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--success)]">Wave 4 Certified: 8/8 PASS (100%!)</span>
         </div>
         <div id="qa-tickets-list" class="space-y-2 text-xs"></div>
       </div>
@@ -332,7 +332,7 @@
             Chibi Skybound Co-op — Live Build
           </span>
           <span id="live-sse-pill" class="px-2 py-0.5 rounded-full font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">Sync: Connecting...</span>
-          <span id="game-build-ts" class="font-mono text-[var(--muted-foreground)]">Build v1 · 5/5 P0 PASS</span>
+          <span id="game-build-ts" class="font-mono text-[var(--muted-foreground)]">Build v1 · 8/8 PASS</span>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
@@ -340,7 +340,7 @@
             Auto-Apply: ON (Keep Run)
           </button>
           <button data-gview="live" class="gview-btn px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Live Build</button>
-          <button data-gview="diff" class="gview-btn px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Wave 1 vs 3 Diff</button>
+          <button data-gview="diff" class="gview-btn px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Wave 1 vs 4 Diff</button>
           <span class="text-[var(--border)]">|</span>
           <button data-vp="desktop" class="vp-btn px-2 py-1.5 rounded-lg font-mono font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Desktop</button>
           <button data-vp="mobile" class="vp-btn px-2 py-1.5 rounded-lg font-mono font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Mobile 390px</button>
@@ -375,7 +375,7 @@
           <div class="lg:col-span-9 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col items-center gap-2 min-w-0">
             <div id="game-iframe-shell" class="w-full rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--background)] transition-all relative" style="height: 600px;">
               <div id="game-inline-mount" class="w-full h-full hidden"><!-- __EMBEDDED_GAME_HTML__ --></div>
-              <iframe id="game-live-iframe" title="Chibi Skybound Co-op — Latest Wave 3 Genshin AAA Build" class="w-full h-full border-0 hidden" allow="fullscreen; gamepad *; autoplay"></iframe>
+              <iframe id="game-live-iframe" title="Chibi Skybound Co-op — Latest Wave 4 Certified Build" class="w-full h-full border-0 hidden" allow="fullscreen; gamepad *; autoplay"></iframe>
             </div>
             <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] px-1">
               <span>Click inside the 3D stage to play with keyboard/gamepad · <b class="text-[var(--foreground)]">0-reload live patches</b> apply instantly at 60 FPS!</span>
@@ -402,22 +402,22 @@
 
             <div id="live-update-log" class="flex-1 min-h-[220px] max-h-[430px] overflow-y-auto space-y-1.5 pr-0.5">
               <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">
-                Wave 3 Genshin AAA WebGL2 build mounted in Tab 5 — test <span class="font-mono text-[var(--foreground)]">✦ Cel Lit</span>, <span class="font-mono text-[var(--foreground)]">Unlit Ink</span>, <span class="font-mono text-[var(--foreground)]">Surge Boost</span>, or <span class="font-mono text-[var(--foreground)]">Toggle 2P</span> live at 60 FPS!
+                Wave 4 Certified WebGL2 build (8/8 PASS) mounted in Tab 5 — authentic Genshin HUD, Cider Lake &amp; Windmills, 0 invisible barriers, Stamina &amp; Expedition/Abyssal hard modes!
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Wave 3 Controls & Shipped Build Summary -->
+        <!-- Wave 4 Controls & Shipped Build Summary -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
             <h3 class="text-sm font-bold m-0 text-[var(--foreground)]">Controls (Keyboard · 2P Local · Dual Gamepad · Touch)</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[var(--muted-foreground)]">
-              <div><b class="font-mono text-[var(--foreground)]">WASD / L-Stick</b> · Move</div>
-              <div><b class="font-mono text-[var(--foreground)]">Space / A</b> · Double Jump</div>
+              <div><b class="font-mono text-[var(--foreground)]">WASD / Shift</b> · Move &amp; Sprint (Stamina)</div>
+              <div><b class="font-mono text-[var(--foreground)]">Space / A</b> · Jump / Double Jump</div>
               <div><b class="font-mono text-[var(--foreground)]">Q / E / R-Stick</b> · Pure Camera Orbit</div>
-              <div><b class="font-mono text-[var(--foreground)]">F / X / RT</b> · Dash (Hana) / Anchor (Ren)</div>
-              <div><b class="font-mono text-[var(--foreground)]">G / Y / LB</b> · Tether Rescue / Tug</div>
+              <div><b class="font-mono text-[var(--foreground)]">F / X / RT</b> · Elemental Skill (Dash/Anchor)</div>
+              <div><b class="font-mono text-[var(--foreground)]">G / Y / LB</b> · Tether Burst / Rescue</div>
               <div><b class="font-mono text-[var(--foreground)]">H / . (2P Ren)</b> · Wave / High-Five</div>
               <div><b class="font-mono text-[var(--foreground)]">P / 1-4 / RB</b> · 3D Ping + SYNC 3-2-1</div>
               <div><b class="font-mono text-[var(--foreground)]">L / Menu</b> · Toggle ✦ Cel Lit / Unlit</div>
@@ -427,22 +427,21 @@
           </div>
 
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
-            <h3 class="text-sm font-bold m-0 text-[var(--foreground)]">What's New in Wave 3 — Genshin AAA Overhaul (Verified Live)</h3>
+            <h3 class="text-sm font-bold m-0 text-[var(--foreground)]">What's New in Wave 4 — 8/8 QA Certified Live</h3>
             <ul class="m-0 pl-4 space-y-1 text-[var(--muted-foreground)]">
-              <li><b class="text-[var(--foreground)]">AAA Teyvat UI/UX (7.9/10 — Target Cleared!):</b> Clear sunlit Title Screen, obsidian-champagne-gold Expedition Card, 2×2 elemental chapters, 1-row 452px drawer, 60px compact mobile top bar, exact <span class="font-mono">88×88</span> gold joystick &amp; <span class="font-mono">0 px²</span> overlaps.</li>
-              <li><b class="text-[var(--foreground)]">Genshin Cel-Lit Models:</b> Default <span class="font-mono">✦ Cel Lit</span> shader (exact <span class="font-mono">Unlit</span> preserved on <span class="font-mono">L</span>), warm SSS terminator blush, silky chestnut-gold hair angel-ring, warm espresso-plum ink outlines.</li>
-              <li><b class="text-[var(--foreground)]">Open-Sky Teyvat Vistas:</b> Replaced tall canyon walls with terraced Mondstadt meadows, Sumeru sandstone dunes, Early-Z billowing cumulus clouds, sunbeams, backlit pastel sakura &amp; glowing petals/motes (<span class="font-mono">NaN</span> bug fixed).</li>
-              <li><b class="text-[var(--foreground)]">Perf &amp; Co-op Stack:</b> FOV frustum culling (<span class="font-mono">-41%</span> desktop / <span class="font-mono">-50%</span> 2P / <span class="font-mono">-57%</span> mobile tris vs Wave 1), Hana &amp; Ren story beats, 3D Ping + SYNC 3-2-1, Dual Gamepad &amp; Harmony <span class="font-mono">S+</span> rank.</li>
+              <li><b class="text-[var(--foreground)]">Authentic Genshin World &amp; Environmental HUD (UI 8.5 · ENV 7.8):</b> Circular Teyvat Minimap, Left Quest Sidebar (100% open top-center sky), Right Party Roster, Curved SVG Stamina Wheel, 3D Gold Waypoint Diamond, Bottom Emerald HP Bar, Circular <span class="font-mono">[F]/[G]</span> Medallions, Cider Lake Fresnel water, travertine cliffs, Windmills, Waypoints &amp; drifting cloud shadows.</li>
+              <li><b class="text-[var(--foreground)]">Harder 3-Tier Gameplay:</b> Default <span class="font-mono">✦ Expedition (5 ♥)</span>, <span class="font-mono">✦ Abyssal (3 ♥, 0.80× timer, 1.48× movers, 1.35× score)</span> &amp; <span class="font-mono">Cozy</span> (checkpoint knockback + 50% Synergy drain), real Genshin Stamina (<span class="font-mono">0–100</span>), 22 faster Shockwave Guardians, tighter <span class="font-mono">0.32s</span> crumbles + 14 slab conversions &amp; all 4 biome hazards (incl. Forest Anemo Gusts).</li>
+              <li><b class="text-[var(--foreground)]">Zero Invisible Barriers (WYSIWYG Gate 8 PASS):</b> All 11 defects (<span class="font-mono">IB-01–IB-11</span>) permanently eliminated — <span class="font-mono">0</span> auto-curbs, <span class="font-mono">0</span> sky overhangs, <span class="font-mono">3.2m</span> carved Ruin Seal Arches, <span class="font-mono">0</span> phantom walls, and unclamped Red String (<span class="font-mono">101m+</span> with <span class="font-mono">0</span> recoil).</li>
             </ul>
           </div>
         </div>
       </div>
 
-      <!-- Sub-View B: Wave 1 vs Wave 3 Visual Diff -->
+      <!-- Sub-View B: Wave 1 vs Wave 4 Visual Diff -->
       <div id="game-sub-diff" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-bold m-0 text-[var(--foreground)]">Verified Playwright Screenshots — Wave 1 Baseline vs. Wave 3 Genshin AAA</h3>
+            <h3 class="text-sm font-bold m-0 text-[var(--foreground)]">Verified Playwright Screenshots — Wave 1 Baseline vs. Wave 4 Certified (8/8 PASS)</h3>
             <p class="text-[var(--muted-foreground)] m-0">Captured directly from headless Chromium WebGL2 by Pod 2 (Iron Gate)</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -457,16 +456,16 @@
           <div class="rounded-lg border border-[var(--error)] bg-[var(--background)] p-2 space-y-1.5">
             <div class="flex items-center justify-between px-1">
               <span class="font-bold text-[var(--error)]">BEFORE — Wave 1 Baseline (2/8 PASS)</span>
-              <span id="diff-caption-before" class="font-mono text-[var(--muted-foreground)]">Hot-pink strobe · canyon walls · 16,506 px² clash</span>
+              <span id="diff-caption-before" class="font-mono text-[var(--muted-foreground)]">Hot-pink strobe · canyon walls · invisible barriers · 16,506 px² clash</span>
             </div>
             <img id="diff-img-before" alt="Wave 1 Baseline Screenshot" class="w-full rounded border border-[var(--border)] object-contain max-h-[440px]" />
           </div>
           <div class="rounded-lg border border-[var(--success)] bg-[var(--background)] p-2 space-y-1.5">
             <div class="flex items-center justify-between px-1">
-              <span class="font-bold text-[var(--success)]">AFTER — Wave 3 Genshin AAA (5/5 P0 PASS)</span>
-              <span id="diff-caption-after" class="font-mono text-[var(--muted-foreground)]">Genshin cel-lit · open cerulean sky · Teyvat HUD · 0 overlap</span>
+              <span class="font-bold text-[var(--success)]">AFTER — Wave 4 Certified (8/8 PASS)</span>
+              <span id="diff-caption-after" class="font-mono text-[var(--muted-foreground)]">Genshin Minimap · Cider Lake · 3D Waypoint · Stamina Wheel · 0 barriers</span>
             </div>
-            <img id="diff-img-after" alt="Wave 3 Genshin AAA Screenshot" class="w-full rounded border border-[var(--border)] object-contain max-h-[440px]" />
+            <img id="diff-img-after" alt="Wave 4 Certified Screenshot" class="w-full rounded border border-[var(--border)] object-contain max-h-[440px]" />
           </div>
         </div>
         <div id="diff-offline-note" class="hidden p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">
@@ -520,7 +519,7 @@
 
   <script>
   (function () {
-    const STORAGE_KEY = "skybound_village_command_v3";
+    const STORAGE_KEY = "skybound_village_command_v4";
     const AUTO_KILL_THRESHOLD = -3;
 
     const PODS = [
@@ -531,12 +530,12 @@
         workshop: "Engine Forge",
         rx: 0.18, ry: 0.24,
         colorVar: "--chart-1",
-        ownership: "Own building, shipping, and improving chibi-skybound (game.js, index.html, shaders, audio, Unity parity).",
-        deliverables: ["tests/static_integrity.mjs", "aaa_ui_ux_spec.md", "Genshin Cel-Lit + Open-Sky", "AAA Teyvat UI/UX"],
+        ownership: "Own building, shipping, and improving chibi-skybound (game.js, index.html, shaders, physics, audio, Unity parity).",
+        deliverables: ["wave4_physics_difficulty_spec.md", "Zero Invisible Barriers (IB-01–11)", "Expedition/Abyssal + Stamina", "Authentic Genshin World + HUD"],
         villagers: [
-          { name: "Kael",  title: "Lead Engine & Gameplay", trait: "Shipped Genshin cel-lit shaders, open-sky vistas & FOV culling (-41% to -57% tris).", ox: -34, oy: 20 },
-          { name: "Mina",  title: "UI/UX & Feel Architect", trait: "Built AAA Teyvat UI/UX (7.9/10 — beats 7.8 target!) with 0 px² overlaps.", ox: 0, oy: 24 },
-          { name: "Sora",  title: "Audio, VFX & Unity Parity", trait: "Silky hair sheen, backlit pastel sakura crowns, Early-Z clouds & glowing motes.", ox: 34, oy: 20 },
+          { name: "Kael",  title: "Lead Engine & Gameplay", trait: "Eliminated all 11 invisible barriers (IB-01–11), added Stamina & 22 Shockwave Guardians.", ox: -34, oy: 20 },
+          { name: "Mina",  title: "UI/UX & Feel Architect", trait: "Built Genshin environmental HUD (8.5/10): Minimap, Left Quest, Roster, Stamina Ring & 3D Waypoint.", ox: 0, oy: 24 },
+          { name: "Sora",  title: "Audio, VFX & World Shader", trait: "Built Cider Lake Fresnel water, drifting cloud shadows, travertine cliffs, Windmills & 3.2m Ruin Arches.", ox: 34, oy: 20 },
         ]
       },
       {
@@ -546,12 +545,12 @@
         workshop: "QA Gauntlet",
         rx: 0.82, ry: 0.24,
         colorVar: "--error",
-        ownership: "Playwright live stress-testing, P0/P1/P2 bug tickets, binary PASS/FAIL QA gates, anti-hype & 9-game co-op benchmarks.",
-        deliverables: ["tests/qa_sprint01.py", "qa_wave3_genshin_verification.md", "bug_tickets.json (20 bugs)", "coop_benchmark_report.md (48 cites)"],
+        ownership: "Playwright live stress-testing, P0/P1/P2 bug tickets, binary PASS/FAIL QA gates, WYSIWYG collision parity & 9-game co-op benchmarks.",
+        deliverables: ["tests/qa_sprint01.py (8/8 PASS)", "qa_wave4_verification.md", "WYSIWYG_COLLISION_PARITY (10/10)", "coop_benchmark_report.md (48 cites)"],
         villagers: [
-          { name: "Vex",  title: "Ruthless QA Lead", trait: "Certified Wave 3: 5/5 P0 PASS, 9/9 --strict, 0 console errors & 0 px² HUD overlap.", ox: -34, oy: 20 },
-          { name: "Nora", title: "2P Co-op Benchmark Analyst", trait: "Scored Wave 3 lift 3.9->6.2/10 (UI/UX 7.9 clears S1–S3 target bar!).", ox: 0, oy: 24 },
-          { name: "Bram", title: "Architecture & Anti-Hype", trait: "Cut desktop/2P/mobile tris -41%/-50%/-57% via FOV culling & Early-Z sky.", ox: 34, oy: 20 },
+          { name: "Vex",  title: "Ruthless QA Lead", trait: "Certified Wave 4: 8/8 Live Gates PASS (incl. 2P Split & Gate 8!), 10/10 --strict, 0 errors.", ox: -34, oy: 20 },
+          { name: "Nora", title: "2P Co-op Benchmark Analyst", trait: "Scored Wave 4 lift 3.9->6.8/10 (UI 8.5, GFX 8.0 & ENV 7.8 all clear target bar!).", ox: 0, oy: 24 },
+          { name: "Bram", title: "Architecture & Anti-Hype", trait: "Fast triWave world shader halved 2P Split tris (-50.5% vs W1) & unlocked 8/8 PASS.", ox: 34, oy: 20 },
         ]
       },
       {
@@ -561,14 +560,14 @@
         workshop: "Scout Observatory",
         rx: 0.18, ry: 0.77,
         colorVar: "--chart-3",
-        ownership: "Prototype high-ROI game upgrades (Genshin Visuals, Story, Synergy, 3D Ping/Gamepad, Splits) + audited platform-fee P&L math.",
-        deliverables: ["genshin_visual_spec.md (847 LOC)", "story_beats_module.js", "synergy_setpiece_module.js", "coop_ping_gamepad_module.js", "pnl_distribution_model.csv"],
+        ownership: "Prototype high-ROI game upgrades (Genshin World/HUD, Story, Synergy, 3D Ping/Gamepad, Splits) + audited platform-fee P&L math.",
+        deliverables: ["wave4_genshin_world_hud_spec.md", "story_beats_module.js", "synergy_setpiece_module.js", "coop_ping_gamepad_module.js", "pnl_distribution_model.csv"],
         villagers: [
           { name: "Tala",  title: "Narrative & Lore Scout", trait: "Named duo Hana & Ren + 16 Memory Lanterns (8/8 tests PASS).", ox: -44, oy: 16 },
           { name: "Rory",  title: "Depth & Set-Piece Scout", trait: "1x–3x Harmony Synergy Meter + Sector-6 Storm Seal.", ox: -22, oy: 26 },
-          { name: "Lina",  title: "Visuals & Shaders Scout", trait: "Authored 847-line Genshin GLSL spec & fixed NaN ambient-mote bug.", ox: 0, oy: 16 },
+          { name: "Lina",  title: "Visuals & Shaders Scout", trait: "Researched Genshin gameplay & authored Mondstadt/Cider Lake + HUD architecture.", ox: 0, oy: 16 },
           { name: "Devon", title: "Co-op Comms & Input", trait: "0.004ms/frame Dual Gamepad API + 3D Ping & 3-2-1 Sync.", ox: 22, oy: 26 },
-          { name: "Priya", title: "Replay & Mastery Scout", trait: "Sector split deltas, Cozy/Arcade PB isolation & Postcards.", ox: 44, oy: 16 },
+          { name: "Priya", title: "Replay & Mastery Scout", trait: "Sector split deltas, Expedition/Abyssal/Cozy PB isolation & Postcards.", ox: 44, oy: 16 },
           { name: "Owen",  title: "Distribution & P&L Math", trait: "Audited Steam/itch/CrazyGames/Mobile P&L; killed Mobile IAP.", ox: 0, oy: 31 },
         ]
       },
@@ -582,8 +581,8 @@
         ownership: "Coordinate Sprint priorities, enforce GO/CONDITIONAL/KILL ledger with hard numbers, sync Home PC Mayor directives & card votes.",
         deliverables: ["roster.json", "CHARTER.md", "ledger.json", "serve_preview.py (GitHub Sync)"],
         villagers: [
-          { name: "Ada",   title: "Chief Coordinator", trait: "Orchestrated Wave 3 DIR-L001/L002 Specs -> Parallel Build -> Iron Gate QA.", ox: -34, oy: 20 },
-          { name: "Cyrus", title: "Ledger & Kill-Switch Officer", trait: "Enforces -3 auto-kill rule & syncs Board card votes to village/ledger.json.", ox: 0, oy: 24 },
+          { name: "Ada",   title: "Chief Coordinator", trait: "Orchestrated Wave 4 DIR-L003–L005 Specs -> Parallel Build -> 8/8 Iron Gate PASS.", ox: -34, oy: 20 },
+          { name: "Cyrus", title: "Ledger & Kill-Switch Officer", trait: "Enforces -3 auto-kill rule & unlocked Sprint 02 PROJ-007 after 8/8 QA PASS.", ox: 0, oy: 24 },
           { name: "Juno",  title: "Mayor Liaison & Telemetry", trait: "Bridges Home PC GitHub Pages Mayor Chat & Card interactions onto the VM.", ox: 34, oy: 20 },
         ]
       }
@@ -591,15 +590,22 @@
 
     const BASELINE_PROJECTS = [
       {
+        id: "PROJ-010", name: "Wave 4: Authentic Genshin World+HUD, Zero Invisible Barriers & Hard Mode (DIR-L003–L005)",
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod1_builders", effort: "20h", votes: 10,
+        numbers: "CERTIFIED 8/8 Live Gates PASS (6/6 P0 + 2/2 P1 incl. 2P Split & Gate 8!) + 10/10 --strict. All 11 invisible barriers eliminated (autoEdgeCurbs=0, skyExt=0, phantom=0, unclamped tether 101m+ w/ 0 recoil). Default Expedition 5♥ + Abyssal 3♥ + Genshin Stamina + 22 Shockwave Guardians + Cider Lake, Windmills, Waypoints & Minimap/Party/Stamina HUD.",
+        lift: "UI 8.5 · GFX 8.0 · ENV 7.8 · Feel 7.6 (3 Pillars Clear Target!)",
+        files: "index.html · game.js · qa_wave4_verification.md · tests/qa_sprint01.py", killReason: null
+      },
+      {
         id: "PROJ-009", name: "AAA Genshin Impact Graphics, Open-Sky Vistas & Teyvat UI/UX (DIR-L001/L002)",
         status: "ACTIVE", verdict: "GO", ownerPod: "pod1_builders", effort: "18h", votes: 8,
-        numbers: "CERTIFIED Wave 3: 5/5 P0 Playwright PASS (9/9 --strict); UI/UX 6.8->7.9 (beats 7.8 target!), Graphics 5.8->7.6, Environment 5.2->6.8. Cel-lit default (Unlit preserved on L), silky hair sheen, pastel sakura, Early-Z cumulus sky, NaN mote fix & FOV culling (-41% to -57% tris).",
-        lift: "UI/UX -> 7.9 (Target Cleared); Graphics -> 7.6; Environment -> 6.8",
+        numbers: "CERTIFIED Wave 3: 5/5 P0 Playwright PASS (9/9 --strict); UI/UX 6.8->7.9, Graphics 5.8->7.6, Environment 5.2->6.8. Cel-lit default (Unlit preserved on L), silky hair sheen, pastel sakura, Early-Z cumulus sky, NaN mote fix & FOV culling (-41% to -57% tris).",
+        lift: "UI/UX -> 7.9; Graphics -> 7.6; Environment -> 6.8",
         files: "index.html · game.js · genshin_visual_spec.md · aaa_ui_ux_spec.md", killReason: null
       },
       {
         id: "PROJ-001", name: "P0/P1 QA Gate & Bug Sweep (HUD, KeyE/Enter, Netcode, Softlock)",
-        status: "ACTIVE", verdict: "GO", ownerPod: "pod1_builders", effort: "14h", votes: 5,
+        status: "ACTIVE", verdict: "GO", ownerPod: "pod1_builders", effort: "14h", votes: 6,
         numbers: "Fixes 6 P0 + 10 P1 tickets: 21,528 px² mobile HUD overlap, 16,506 px² desktop drawer overlap, KeyE jump-orbit clash, Enter 2P focus trap, Online crate rubber-banding, Sector 12 softlock, hot-pink spawn flash & 15/f DOM thrash.",
         lift: "QA Gates 2/8 -> 8/8 PASS; UI/UX +2.0; Netcode +1.8",
         files: "index.html · game.js · tests/qa_sprint01.py", killReason: null
@@ -642,8 +648,8 @@
       {
         id: "PROJ-007", name: "70/30 Tethered Chapter Restructure & Sector-6 Storm Seal Set-Piece",
         status: "ACTIVE", verdict: "CONDITIONAL", ownerPod: "pod3_scouts", effort: "28h", votes: 2,
-        numbers: "12h Ch1 vertical slice; -25%–32% mid-chapter drop-off & +3.4 Length_Pacing lift. Gate: unlock Sprint 02 after Sprint 01 P0 QA PASS; require >=85% Solo-Swap clear & <120ms WebRTC.",
-        lift: "Length_Pacing 3.4 -> 7.8; Gameplay_Feel +2.0",
+        numbers: "12h Ch1 vertical slice; -25%–32% mid-chapter drop-off & +3.4 Length_Pacing lift. UNLOCKED now that Wave 4 cleared 8/8 QA PASS; expand Ch2–4 once Solo-Swap clear >=85% & WebRTC <120ms.",
+        lift: "Length_Pacing 4.5 -> 7.8; Gameplay_Feel +1.0",
         files: "synergy_setpiece_module.js · coop_benchmark_report.md", killReason: null
       },
       {
@@ -656,10 +662,10 @@
       {
         id: "KILL-001", name: "Expand 360-Puzzle Codex from 30 -> 60 Solo Mechanics",
         status: "KILLED", verdict: "KILL", ownerPod: "pod3_scouts", effort: "145h", votes: -4,
-        numbers: "145 dev hrs, +3,000 LOC bloat on 8,476-line game.js, 2x QA matrix, projected -6% to -10% completion lift. Portal 2 hits 98% Steam #1 with ~6 combinatorial tools.",
+        numbers: "145 dev hrs, +3,000 LOC bloat on game.js, 2x QA matrix, projected -6% to -10% completion lift. Portal 2 hits 98% Steam #1 with ~6 combinatorial tools.",
         lift: "Negative (-6% to -10% completion)",
         files: "coop_benchmark_report.md · focus_ab_story_depth.md",
-        killReason: "29/30 mechanics are already solo switches; adding 30 more bloats LOC (+3,000) and hurts completion (-6% to -10%) vs deepening true 2P tethered co-op."
+        killReason: "29/30 existing mechanics are already solo switches; adding 30 more bloats LOC (+3,000) and hurts completion (-6% to -10%) vs deepening true 2P tethered co-op."
       },
       {
         id: "KILL-002", name: "Mobile App Store F2P IAP Port & Cosmetics Microtransaction Shop",
@@ -675,7 +681,7 @@
         numbers: "+440–650 draw calls in 2P Split & +7.8–14.6 ms GPU time, tanking Intel UHD/mobile 2P Split to 24–38 FPS and breaking WebGL1 fallback.",
         lift: "Severe FPS drop (24–38 FPS)",
         files: "focus_cd_visuals_coop.md",
-        killReason: "Blows GPU frame budget (+7.8–14.6 ms) when 2P split already renders 1.58M tris; PROJ-004 atmosphere shaders achieve ~85% polish at <0.4 ms."
+        killReason: "Blows GPU frame budget (+7.8–14.6 ms) on integrated/mobile devices; PROJ-004/010 atmosphere + drifting cloud shadows achieve ~85% polish at <0.4 ms."
       },
       {
         id: "KILL-004", name: "Full Branching Dialogue Trees, Multiple Endings & Voiced Cutscenes",
@@ -704,32 +710,34 @@
     ];
 
     const BENCHMARKS = [
-      { pillar: "UI / UX & Controls", cur: 7.9, bench: 8.2, target: 7.8, pri: "P0" },
-      { pillar: "Graphics", cur: 7.6, bench: 8.0, target: 7.5, pri: "P1" },
-      { pillar: "Co-op Comms & Netcode", cur: 7.1, bench: 8.4, target: 8.4, pri: "P0" },
-      { pillar: "Environment", cur: 6.8, bench: 8.4, target: 7.5, pri: "P1" },
-      { pillar: "Gameplay Feel", cur: 6.2, bench: 8.7, target: 8.2, pri: "P0" },
+      { pillar: "UI / UX & Controls", cur: 8.5, bench: 8.2, target: 7.8, pri: "P0" },
+      { pillar: "Graphics", cur: 8.0, bench: 8.0, target: 7.5, pri: "P1" },
+      { pillar: "Environment", cur: 7.8, bench: 8.4, target: 7.5, pri: "P1" },
+      { pillar: "Gameplay Feel", cur: 7.6, bench: 8.7, target: 8.2, pri: "P0" },
+      { pillar: "Co-op Comms & Netcode", cur: 7.2, bench: 8.4, target: 8.4, pri: "P0" },
+      { pillar: "Depth & Replayability", cur: 5.6, bench: 8.1, target: 7.4, pri: "P1" },
       { pillar: "Story & Narrative", cur: 4.8, bench: 6.6, target: 7.2, pri: "P0" },
-      { pillar: "Depth & Replayability", cur: 4.8, bench: 8.1, target: 7.4, pri: "P1" },
-      { pillar: "Length & Pacing", cur: 3.9, bench: 8.2, target: 7.8, pri: "P0" },
+      { pillar: "Length & Pacing", cur: 4.5, bench: 8.2, target: 7.8, pri: "P0" },
     ];
 
     const QA_TICKETS = [
-      { id: "BUG-001", sev: "P0", cat: "ui", title: "Mobile 390×844 HUD Overlaps (31,306->0 px²), 60px Header & 88×88 Gold Joystick", status: "VERIFIED_FIXED" },
+      { id: "GATE-8", sev: "P0", cat: "physics", title: "Zero Invisible Barriers (All 11 IB-01..IB-11 Fixed: 0 Auto-Curbs, 0 Sky/Phantom Walls, 101m Unclamped Tether)", status: "VERIFIED_FIXED" },
+      { id: "DIFF-4", sev: "P0", cat: "gameplay", title: "Harder 3-Tier Modes (Default Expedition 5♥ / Abyssal 3♥ / Cozy Knockback), Genshin Stamina & 22 Shockwave Guardians", status: "VERIFIED_FIXED" },
+      { id: "BUG-001", sev: "P0", cat: "ui", title: "Authentic Genshin Environmental HUD (Minimap, Left Quest, Roster, Stamina Wheel, 3D Waypoint) · 0.0 px² Overlap", status: "VERIFIED_FIXED" },
       { id: "BUG-002", sev: "P0", cat: "controls", title: "KeyE Dual-Binding: Camera Orbit Right vs Wave Emote (Moved to H / .)", status: "VERIFIED_FIXED" },
       { id: "BUG-003", sev: "P0", cat: "controls", title: "2P Local Enter (Ren Jump) Re-Clicking Focused HUD Menu Button", status: "VERIFIED_FIXED" },
       { id: "BUG-004", sev: "P0", cat: "netcode", title: "Online 2P Checkpoint Resume Click MouseEvent Passing as fromRemote", status: "VERIFIED_FIXED" },
       { id: "BUG-005", sev: "P0", cat: "netcode", title: "Online 2P Host Overwriting Guest Crates Every 40ms (Realm-Partitioned)", status: "VERIFIED_FIXED" },
-      { id: "BUG-006", sev: "P0", cat: "gameplay", title: "Arcade Mode Sector 11->12 Star-Quota Softlock (Bidirectional + Bonus Stars)", status: "VERIFIED_FIXED" },
-      { id: "BUG-007", sev: "P1", cat: "ui", title: "Desktop 1280×720 #hud-drawer vs #coop-banner Overlap (16,506->0 px² + 1-Row 452px Drawer)", status: "VERIFIED_FIXED" },
-      { id: "BUG-008", sev: "P1", cat: "arch", title: "FOV Culling + Early-Z Sky Cut Tris -41% 1P / -50% 2P (796k) / -57% Mobile (322k); VAO/LOD Next", status: "PARTIALLY_FIXED" },
+      { id: "BUG-006", sev: "P0", cat: "gameplay", title: "Arcade/Expedition Sector 11->12 Star-Quota Softlock (Bidirectional + Bonus Stars)", status: "VERIFIED_FIXED" },
+      { id: "BUG-007", sev: "P1", cat: "ui", title: "Desktop 1280×720 #hud-drawer vs #coop-banner Overlap (16,506->0 px² across all 7 states)", status: "VERIFIED_FIXED" },
+      { id: "BUG-008", sev: "P1", cat: "arch", title: "Fast triWave Shader + FOV Culling Halved 2P Split Tris (-50.5% -> 783k) & Flipped 2P Split Gate PASS!", status: "VERIFIED_FIXED" },
       { id: "BUG-009", sev: "P1", cat: "arch", title: "HUD DOM Thrashing Cut -93.3% (15–16/f -> 1/f; 0 Heart innerHTML Rebuilds)", status: "VERIFIED_FIXED" },
       { id: "BUG-010", sev: "P1", cat: "graphics", title: "Hot-Pink Spawn Flash Eliminated + Genshin Cel-Lit Default (Exact Unlit on L)", status: "VERIFIED_FIXED" },
-      { id: "BUG-011", sev: "P1", cat: "graphics", title: "Open-Sky Teyvat Vistas, Silky Hair Sheen, Clean Pastel Sakura & Fixed NaN Motes", status: "VERIFIED_FIXED" },
+      { id: "BUG-011", sev: "P1", cat: "graphics", title: "Mondstadt Cider Lake Fresnel Water, Drifting Cloud Shadows, Travertine Cliffs, Windmills & Waypoints", status: "VERIFIED_FIXED" },
       { id: "BUG-012", sev: "P1", cat: "netcode", title: "jsDelivr Failover Verified Live, 0 Leaked Scripts, Ping/Win Wire Parity Fixed", status: "PARTIALLY_FIXED" },
       { id: "BUG-014", sev: "P1", cat: "controls", title: "Dual HTML5 Gamepad API Integrated + 2P Ren Emote (Period) + Touch Fix", status: "PARTIALLY_FIXED" },
       { id: "BUG-015", sev: "P1", cat: "story", title: "Hana & Ren Named Duo, Teyvat #story-pill Prologues, Sector Beats & Banter Live", status: "PARTIALLY_FIXED" },
-      { id: "BUG-016", sev: "P1", cat: "gameplay", title: "Isolated Cozy vs Arcade PBs (v3 Storage) + Harmony S+ Rank + Sector Splits", status: "VERIFIED_FIXED" },
+      { id: "BUG-016", sev: "P1", cat: "gameplay", title: "Isolated Expedition/Abyssal/Cozy PBs + Harmony S+ Rank + Sector Splits", status: "VERIFIED_FIXED" },
     ];
 
     const PNL_ROWS = [
@@ -740,14 +748,14 @@
     ];
 
     const AUTONOMOUS_EVENTS = [
-      { from: 0, to: 1, who: "Mina",  bubble: "AAA Teyvat UI: 7.9/10!",          chat: "DIR-L001 EXECUTED: Shipped obsidian-champagne-gold Teyvat UI, clear sunlit Title Screen, 1-row 452px drawer, 60px mobile header & 0 px² overlap (UI/UX 7.9 beats 7.8 target!)." },
-      { from: 0, to: 1, who: "Kael",  bubble: "Genshin Cel-Lit + Open Skies!",   chat: "DIR-L002 EXECUTED: Default Cel-Lit shader (Unlit preserved on L), silky hair sheen, pastel sakura crowns, Early-Z cumulus sky & FOV culling (-41% to -57% tris vs Wave 1)." },
-      { from: 1, to: 3, who: "Vex",   bubble: "Wave 3 CERTIFIED · 5/5 P0 PASS!", chat: "Iron Gate Wave 3 Playwright QA CERTIFIED: 5/5 P0 gates PASS (6/7 auto), 9/9 --strict PASS, 0 console/page errors, 0 px² HUD overlaps across all 5 states!" },
-      { from: 1, to: 3, who: "Nora",  bubble: "Score 3.9 -> 6.2/10 (+2.3 lift)!", chat: "Updated benchmark score to 6.2/10 (+2.3 total). UI/UX (7.9) & Graphics (7.6) now clear Sprint 01–03 targets! Next Sprint 02 focus: 70/30 tethered restructure & VAO/LOD." },
-      { from: 2, to: 0, who: "Lina",  bubble: "NaN mote fix: petals & sparkles!", chat: "Fixed pre-existing NaN bug in pushParticle — glowing sakura petals & golden sand motes now sparkle cleanly across Mondstadt & Sumeru realms." },
-      { from: 3, to: 0, who: "Juno",  bubble: "Home PC GH Pages + Cloud Sync!",   chat: "GitHub Pages live + Home PC Cloud Auto-Sync active: Mayor Chat & Card interactions (Upvote/Downvote/Kill/Revive) sync to the VM every 25s!" },
-      { from: 2, to: 3, who: "Owen",  bubble: "KILL Mobile F2P (-$3,934 Base)!",  chat: "Audited P&L CSV holds firm: Mobile F2P IAP KILLED (-$6.78/hr). itch.io PWYW ($61.61/hr) + CrazyGames ($50/hr) exploit our 3.56 MB moat." },
-      { from: 3, to: 0, who: "Cyrus", bubble: "9 Active (7 GO) · 6 KILLED!",      chat: "Lantern Keep synced PROJ-009 (SHIPPED_VERIFIED) to village/ledger.json. Ready for Home PC Mayor Chat & Project Card priority updates!" },
+      { from: 1, to: 3, who: "Vex",   bubble: "Wave 4 CERTIFIED · 8/8 PASS!",    chat: "Iron Gate Wave 4 Playwright QA CERTIFIED: 8/8 Live Gates PASS (6/6 P0 + 2/2 P1 including 2P Split & Gate 8!), 10/10 --strict PASS, 0 console errors & 0.0 px² overlaps!" },
+      { from: 0, to: 1, who: "Kael",  bubble: "All 11 Invisible Barriers GONE!", chat: "DIR-L005 EXECUTED: Eliminated IB-01..IB-11 — 0 auto-curbs, 0 natural-wall sky overhangs, 3.2m Ruin Seal Arches, 0 phantom walls & unclamped tether (101.06m->102.59m, 0 recoil)!" },
+      { from: 0, to: 1, who: "Mina",  bubble: "Genshin HUD: 8.5/10 · 0 px²!",    chat: "DIR-L003 EXECUTED: Circular Teyvat Minimap, Left Quest Sidebar (100% open top-center sky), Right Party Roster, Curved SVG Stamina Wheel, 3D Waypoint Diamond & Circular [F]/[G] Medallions." },
+      { from: 0, to: 1, who: "Sora",  bubble: "Expedition 5♥ + Cider Lake!",     chat: "DIR-L004 EXECUTED: Default 5-heart Expedition + 3-heart Abyssal + Cozy checkpoint knockback, Genshin Stamina (100->49.2->57.7 live), 22 Shockwave Guardians, Cider Lake & Windmills!" },
+      { from: 1, to: 3, who: "Nora",  bubble: "Score 3.9 -> 6.8/10 (+2.9)!",     chat: "Updated benchmark score to 6.8/10 (+2.9 total). 3 pillars now beat Target Bar: UI/UX 8.5, Graphics 8.0 & Environment 7.8! Gameplay Feel jumped +1.4 to 7.6." },
+      { from: 2, to: 0, who: "Lina",  bubble: "Drifting Cloud Shadows + Cliffs!", chat: "Fast triWave world shader renders painterly grass, diagonal travertine cliff strata, Fresnel water caustics & drifting cloud shadows while cutting 2P tris -50.5% vs Wave 1." },
+      { from: 3, to: 0, who: "Juno",  bubble: "GH Pages Wave 4 Live Sync!",      chat: "Published Wave 4 to GitHub Pages! Home PC Cloud Auto-Sync streams Mayor Chat & Project Card votes (Upvote/Downvote/Kill/Revive) to the VM every 25s." },
+      { from: 3, to: 0, who: "Cyrus", bubble: "10 Active (8 GO) · Sprint 02!",   chat: "Lantern Keep synced PROJ-010 (SHIPPED_VERIFIED) to village/ledger.json & unlocked Sprint 02 PROJ-007 (70/30 tethered chapter restructure)!" },
     ];
 
     // Load or initialize persisted state
@@ -762,12 +770,12 @@
       return {
         projects: BASELINE_PROJECTS.map(p => ({ ...p })),
         chat: [
-          { from: "Iron Gate (Vex)", pod: "pod2_qa", time: "Wave 3 PASS", status: "EXECUTED_PASS", text: "Wave 3 Genshin AAA QA CERTIFIED: 5/5 P0 Playwright gates PASS (6/7 auto), 9/9 --strict PASS, 0 console errors, 0 px² HUD overlaps, tris slashed -41% (1P) / -50% (2P) / -57% (Mobile)!" },
-          { from: "Forge & Frame (Mina & Kael)", pod: "pod1_builders", time: "DIR-L001/L002", status: "EXECUTED", text: "Shipped AAA Teyvat UI/UX (7.9/10 — target cleared!), Genshin Cel-Lit models (silky hair sheen, exact Unlit toggle on L), open-sky terraced vistas, Early-Z cumulus clouds, pastel sakura & fixed NaN ambient motes." },
-          { from: "Lantern Keep (Juno)", pod: "pod4_command", time: "Home PC Live", status: "EXECUTED", text: "Benchmark lifted 3.9 -> 6.2/10 (+2.3). Live on GitHub Pages with Cloud Auto-Sync for Mayor Chat & Project Card interactions (Upvote/Downvote/Kill/Revive)!" }
+          { from: "Iron Gate (Vex)", pod: "pod2_qa", time: "Wave 4 PASS", status: "EXECUTED_PASS", text: "Wave 4 QA CERTIFIED: 8/8 Live Playwright Gates PASS (6/6 P0 + 2/2 P1 incl. 2P Local Split & Gate 8 Zero Invisible Barriers!), 10/10 --strict PASS, 0 errors, 0.0 px² overlaps!" },
+          { from: "Forge & Frame (Kael, Mina & Sora)", pod: "pod1_builders", time: "DIR-L003–L005", status: "EXECUTED", text: "Shipped Authentic Genshin World+HUD (Minimap, Left Quest Sidebar, Party Roster, Stamina Wheel, 3D Waypoint, Cider Lake, Windmills), Harder 3-Tier Modes + 22 Shockwave Guardians, and ZERO Invisible Barriers (all 11 IB-01..IB-11 eliminated)!" },
+          { from: "Lantern Keep (Juno)", pod: "pod4_command", time: "Home PC Live", status: "EXECUTED", text: "Benchmark lifted 3.9 -> 6.8/10 (+2.9) with 3 pillars clearing Target Bar (UI 8.5, GFX 8.0, ENV 7.8). Live on GitHub Pages with Home PC Cloud Auto-Sync!" }
         ],
         ticks: 1,
-        mayorDirectives: 2,
+        mayorDirectives: 5,
         queuedDirectives: []
       };
     }
@@ -1683,7 +1691,7 @@
           liveBuildVersion = curBuild;
           lastAppliedPatchVer = curPatch;
           const tsEl = document.getElementById("game-build-ts");
-          if (tsEl) tsEl.textContent = "Build v" + liveBuildVersion + " · 5/5 P0 PASS";
+          if (tsEl) tsEl.textContent = "Build v" + liveBuildVersion + " · 8/8 PASS";
           if (Array.isArray(data.directives)) {
             data.directives.forEach(dr => {
               if (dr && dr.id && dr.status) seenDirectiveResults.add(dr.id + ":" + dr.status);
@@ -1737,7 +1745,7 @@
             });
           }
           const tsEl = document.getElementById("game-build-ts");
-          if (tsEl) tsEl.textContent = "Build v" + liveBuildVersion + " · 5/5 P0 PASS";
+          if (tsEl) tsEl.textContent = "Build v" + liveBuildVersion + " · 8/8 PASS";
           if (pill) {
             pill.textContent = "Sync: LIVE (SSE)";
             pill.className = "px-2 py-0.5 rounded-full font-mono bg-[var(--background)] border border-[var(--success)] text-[var(--success)]";

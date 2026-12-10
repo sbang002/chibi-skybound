@@ -20,6 +20,7 @@ Exits non-zero if any P0 gate fails.
 import functools
 import http.server
 import json
+import math
 import os
 import socketserver
 import sys
@@ -212,6 +213,9 @@ def sample_raf_gl_and_dom_churn(page, duration_ms=1200):
             if (hudTop) {
                 obs.observe(hudTop, { subtree: true, childList: true, characterData: true, attributes: true });
             }
+            if (hudHearts && (!hudTop || !hudTop.contains(hudHearts))) {
+                obs.observe(hudHearts, { subtree: true, childList: true, characterData: true, attributes: true });
+            }
             const s = window.__qaGlStats;
             if (s) {
                 s.drawCalls = 0;
@@ -225,7 +229,7 @@ def sample_raf_gl_and_dom_churn(page, duration_ms=1200):
                 const dt = now - last;
                 last = now;
                 if (dt > 0) deltas.push(dt);
-                if (now - start >= durationMs) {
+                if ((now - start >= durationMs && deltas.length >= 2) || (now - start >= 15000)) {
                     obs.disconnect();
                     if (s) s.recording = false;
                     const sorted = [...deltas].sort((a, b) => a - b);
@@ -296,8 +300,15 @@ def wait_raf_ticks(page, n=2):
 
 
 def take_screenshot(page, dest_path: Path):
+    import base64
     t0 = time.perf_counter()
-    page.screenshot(path=str(dest_path), timeout=90000, animations="disabled")
+    try:
+        cdp = page.context.new_cdp_session(page)
+        res = cdp.send("Page.captureScreenshot", {"format": "png", "fromSurface": True})
+        cdp.detach()
+        dest_path.write_bytes(base64.b64decode(res["data"]))
+    except Exception:
+        page.screenshot(path=str(dest_path), timeout=90000, animations="disabled")
     ms = round((time.perf_counter() - t0) * 1000, 1)
     exists = dest_path.exists()
     size = dest_path.stat().st_size if exists else 0
@@ -340,7 +351,7 @@ def run_qa_suite():
     base_url = f"http://127.0.0.1:{port}/index.html"
 
     report = {
-        "suite": "Pod 2 Iron Gate — Sprint 01 Wave 1 Live QA",
+        "suite": "Pod 2 Iron Gate — Wave 4 Live QA (WYSIWYG Parity + Genshin HUD + Difficulty)",
         "url": base_url,
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "gates": {},
@@ -348,6 +359,7 @@ def run_qa_suite():
         "mobile": {},
         "split_2p": {},
         "online_resilience": {},
+        "gate8_probe": {},
         "screenshots": {},
     }
 
@@ -417,16 +429,25 @@ def run_qa_suite():
             page.wait_for_timeout(120)
             flow_checks["online_modal_closed"] = "hidden" in (page.get_attribute("#online-overlay", "class") or "")
 
-            mode_before = page.inner_text("#title-gamemode").strip()
+            # 3-tier difficulty cycle starting on Expedition: Expedition -> Abyssal -> Cozy -> Expedition
+            mode_initial = page.inner_text("#title-gamemode").strip()
             page.click("#title-gamemode")
-            mode_arcade = page.inner_text("#title-gamemode").strip()
+            mode_after_1 = page.inner_text("#title-gamemode").strip()
             page.click("#title-gamemode")
-            mode_cozy_back = page.inner_text("#title-gamemode").strip()
+            mode_after_2 = page.inner_text("#title-gamemode").strip()
+            page.click("#title-gamemode")
+            mode_after_3 = page.inner_text("#title-gamemode").strip()
             flow_checks["gamemode_toggle"] = {
-                "initial": mode_before,
-                "after_first_click": mode_arcade,
-                "after_second_click": mode_cozy_back,
-                "ok": ("Cozy" in mode_before) and ("Arcade" in mode_arcade) and ("Cozy" in mode_cozy_back),
+                "initial": mode_initial,
+                "after_first_click": mode_after_1,
+                "after_second_click": mode_after_2,
+                "after_third_click": mode_after_3,
+                "ok": (
+                    ("Expedition" in mode_initial)
+                    and ("Abyssal" in mode_after_1)
+                    and ("Cozy" in mode_after_2)
+                    and ("Expedition" in mode_after_3)
+                ),
             }
 
             # Select all 4 chapters
@@ -458,15 +479,22 @@ def run_qa_suite():
                 "changed": seed_before != seed_after,
             }
 
-            # Start Game Run
+            # Start Game Run (starts in default Expedition mode: 5 hearts + countdown)
             page.click("#btn-start-game")
             wait_raf_ticks(page, 2)
             flow_checks["title_dismissed_on_start"] = "hidden" in (page.get_attribute("#title-overlay", "class") or "")
+
+            expedition_hearts_initial = page.inner_text("#hud-hearts").strip()
+            expedition_time_initial = page.inner_text("#hud-time").strip()
 
             hud_selectors = [
                 "#hud-top",
                 "#hud-top > div:first-child",
                 "#hud-top > div:last-child",
+                "#t-minimap-wrap",
+                "#t-party-roster",
+                "#t-hp-wrap",
+                "#t-skill-cluster",
                 "#hud-drawer",
                 "#coop-banner",
                 "#coop-hint",
@@ -474,6 +502,7 @@ def run_qa_suite():
                 "#pip-frame",
                 "#critter-prompt-wrap",
             ]
+            # Note: #t-minimap-wrap is a child of #hud-top > div:first-child, so never pair it against its ancestors.
             hud_overlap_pairs = [
                 ("#hud-top", "#coop-banner"),
                 ("#hud-top > div:first-child", "#hud-top > div:last-child"),
@@ -486,10 +515,41 @@ def run_qa_suite():
                 ("#pip-frame", "#coop-banner"),
                 ("#critter-prompt-wrap", "#controls-hint"),
                 ("#critter-prompt-wrap", "#pip-frame"),
+                # Wave 4 Genshin HUD overlap matrix (0.0 px² required across all states)
+                ("#t-minimap-wrap", "#hud-top > div:last-child"),
+                ("#t-minimap-wrap", "#coop-banner"),
+                ("#t-minimap-wrap", "#controls-hint"),
+                ("#t-minimap-wrap", "#critter-prompt-wrap"),
+                ("#t-minimap-wrap", "#pip-frame"),
+                ("#t-minimap-wrap", "#hud-drawer"),
+                ("#t-minimap-wrap", "#t-party-roster"),
+                ("#t-minimap-wrap", "#t-hp-wrap"),
+                ("#t-minimap-wrap", "#t-skill-cluster"),
+                ("#t-party-roster", "#hud-top"),
+                ("#t-party-roster", "#coop-banner"),
+                ("#t-party-roster", "#controls-hint"),
+                ("#t-party-roster", "#critter-prompt-wrap"),
+                ("#t-party-roster", "#pip-frame"),
+                ("#t-party-roster", "#hud-drawer"),
+                ("#t-party-roster", "#t-hp-wrap"),
+                ("#t-party-roster", "#t-skill-cluster"),
+                ("#t-hp-wrap", "#hud-top"),
+                ("#t-hp-wrap", "#coop-banner"),
+                ("#t-hp-wrap", "#controls-hint"),
+                ("#t-hp-wrap", "#critter-prompt-wrap"),
+                ("#t-hp-wrap", "#pip-frame"),
+                ("#t-hp-wrap", "#hud-drawer"),
+                ("#t-hp-wrap", "#t-skill-cluster"),
+                ("#t-skill-cluster", "#hud-top"),
+                ("#t-skill-cluster", "#coop-banner"),
+                ("#t-skill-cluster", "#controls-hint"),
+                ("#t-skill-cluster", "#critter-prompt-wrap"),
+                ("#t-skill-cluster", "#pip-frame"),
+                ("#t-skill-cluster", "#hud-drawer"),
             ]
 
-            desktop_hud_cozy = collect_hud_geometry(page, hud_selectors)
-            desktop_overlaps_cozy = compute_overlaps(desktop_hud_cozy, hud_overlap_pairs)
+            desktop_hud_expedition = collect_hud_geometry(page, hud_selectors)
+            desktop_overlaps_expedition = compute_overlaps(desktop_hud_expedition, hud_overlap_pairs)
 
             # Gameplay inputs: WASD move, Space 2x jump, F dash
             page.keyboard.down("KeyW")
@@ -526,7 +586,7 @@ def run_qa_suite():
             rescue_after_g = page.inner_text("#hud-rescue").strip()
             toast_after_g = page.inner_text("#toast-text").strip()
 
-            # Test KeyE collision (camera orbit key E ALSO triggers Emote + involuntary jump!)
+            # Test KeyE collision (camera orbit key E must NOT trigger Emote!)
             page.keyboard.down("KeyE")
             wait_raf_ticks(page, 1)
             toast_after_e = page.inner_text("#toast-text").strip()
@@ -551,7 +611,7 @@ def run_qa_suite():
             wait_raf_ticks(page, 2)
             pip_hidden_after_v = "hidden" in (page.get_attribute("#pip-frame", "class") or "")
 
-            # Test Menu Drawer (Esc) + measure drawer overlap against #coop-banner!
+            # Test Menu Drawer (Esc) + measure drawer overlap against HUD!
             page.keyboard.press("Escape")
             page.wait_for_timeout(120)
             drawer_opened_esc = "hidden" not in (page.get_attribute("#hud-drawer", "class") or "")
@@ -565,11 +625,45 @@ def run_qa_suite():
                 page, SCREENSHOT_DIR / "drawer_open.png"
             )
 
-            # Switch to Arcade Mode inside drawer + Shading toggle (L + #btn-shading click)
+            # Drawer 3-tier mode cycle: Expedition (5 ♥ + countdown) -> Click 1 Abyssal (3 ♥) -> Click 2 Cozy (∞ Cozy) -> Click 3 Expedition
+            drawer_mode_initial = page.inner_text("#btn-gamemode").strip()
+
+            # Click 1: Expedition -> Abyssal (3 hearts)
             page.click("#btn-gamemode")
             page.wait_for_timeout(120)
-            arcade_hearts_txt = page.inner_text("#hud-hearts").strip()
-            arcade_time_txt = page.inner_text("#hud-time").strip()
+            wait_raf_ticks(page, 1)
+            drawer_mode_abyssal = page.inner_text("#btn-gamemode").strip()
+            abyssal_hearts_txt = page.inner_text("#hud-hearts").strip()
+            abyssal_time_txt = page.inner_text("#hud-time").strip()
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(120)
+            desktop_hud_abyssal = collect_hud_geometry(page, hud_selectors)
+            desktop_overlaps_abyssal = compute_overlaps(desktop_hud_abyssal, hud_overlap_pairs)
+
+            # Click 2: Abyssal -> Cozy (∞ Cozy)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(120)
+            page.click("#btn-gamemode")
+            page.wait_for_timeout(120)
+            wait_raf_ticks(page, 1)
+            drawer_mode_cozy = page.inner_text("#btn-gamemode").strip()
+            cozy_hearts_txt = page.inner_text("#hud-hearts").strip()
+            cozy_time_txt = page.inner_text("#hud-time").strip()
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(120)
+            desktop_hud_cozy = collect_hud_geometry(page, hud_selectors)
+            desktop_overlaps_cozy = compute_overlaps(desktop_hud_cozy, hud_overlap_pairs)
+
+            # Click 3: Cozy -> Expedition (returns to Expedition) + Shading toggle (L + #btn-shading click)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(120)
+            page.click("#btn-gamemode")
+            page.wait_for_timeout(120)
+            wait_raf_ticks(page, 1)
+            drawer_mode_expedition_back = page.inner_text("#btn-gamemode").strip()
+            expedition_back_hearts_txt = page.inner_text("#hud-hearts").strip()
+            expedition_back_time_txt = page.inner_text("#hud-time").strip()
+
             page.keyboard.press("KeyL")
             shading_after_l = page.inner_text("#btn-shading").strip()
             page.keyboard.press("KeyL")
@@ -582,8 +676,41 @@ def run_qa_suite():
             page.wait_for_timeout(120)
             drawer_closed_esc = "hidden" in (page.get_attribute("#hud-drawer", "class") or "")
 
-            desktop_hud_arcade = collect_hud_geometry(page, hud_selectors)
-            desktop_overlaps_arcade = compute_overlaps(desktop_hud_arcade, hud_overlap_pairs)
+            desktop_hud_expedition_after = collect_hud_geometry(page, hud_selectors)
+            desktop_overlaps_expedition_after = compute_overlaps(desktop_hud_expedition_after, hud_overlap_pairs)
+
+            exp_countdown_ok = False
+            if ":" in expedition_time_initial:
+                try:
+                    exp_countdown_ok = int(expedition_time_initial.split(":")[0]) >= 15
+                except ValueError:
+                    exp_countdown_ok = False
+
+            flow_checks["drawer_gamemode_cycle"] = {
+                "initial_btn": drawer_mode_initial,
+                "initial_hearts": expedition_hearts_initial,
+                "initial_time": expedition_time_initial,
+                "abyssal_btn": drawer_mode_abyssal,
+                "abyssal_hearts": abyssal_hearts_txt,
+                "abyssal_time": abyssal_time_txt,
+                "cozy_btn": drawer_mode_cozy,
+                "cozy_hearts": cozy_hearts_txt,
+                "cozy_time": cozy_time_txt,
+                "returned_btn": drawer_mode_expedition_back,
+                "returned_hearts": expedition_back_hearts_txt,
+                "returned_time": expedition_back_time_txt,
+                "ok": (
+                    ("Expedition" in drawer_mode_initial)
+                    and (expedition_hearts_initial.count("♥") == 5)
+                    and exp_countdown_ok
+                    and ("Abyssal" in drawer_mode_abyssal)
+                    and (abyssal_hearts_txt.count("♥") == 3)
+                    and ("Cozy" in drawer_mode_cozy)
+                    and ("∞" in cozy_hearts_txt and "Cozy" in cozy_hearts_txt)
+                    and ("Expedition" in drawer_mode_expedition_back)
+                    and ((expedition_back_hearts_txt.count("♥") + expedition_back_hearts_txt.count("♡")) == 5)
+                ),
+            }
 
             # Measure RAF timings, WebGL stats & HUD DOM thrashing
             perf_desktop = sample_raf_gl_and_dom_churn(page, duration_ms=1200)
@@ -605,8 +732,12 @@ def run_qa_suite():
                     "pip_hidden_after_v": pip_hidden_after_v,
                     "drawer_opened_esc": drawer_opened_esc,
                     "drawer_closed_esc": drawer_closed_esc,
-                    "arcade_hearts": arcade_hearts_txt,
-                    "arcade_time": arcade_time_txt,
+                    "expedition_hearts": expedition_hearts_initial,
+                    "expedition_time": expedition_time_initial,
+                    "abyssal_hearts": abyssal_hearts_txt,
+                    "abyssal_time": abyssal_time_txt,
+                    "cozy_hearts": cozy_hearts_txt,
+                    "cozy_time": cozy_time_txt,
                     "shading_initial": shading_initial,
                     "shading_initial_active": shading_initial_active,
                     "shading_after_l": shading_after_l,
@@ -615,16 +746,20 @@ def run_qa_suite():
                     "shading_restored": shading_restored,
                 },
                 "hud_overlaps": {
-                    "cozy": desktop_overlaps_cozy,
+                    "expedition": desktop_overlaps_expedition,
                     "boy_anchored": desktop_overlaps_anchored,
                     "pip_open": desktop_overlaps_pip,
                     "drawer_open": desktop_overlaps_drawer,
-                    "arcade": desktop_overlaps_arcade,
+                    "abyssal": desktop_overlaps_abyssal,
+                    "cozy": desktop_overlaps_cozy,
+                    "expedition_after": desktop_overlaps_expedition_after,
                 },
-                "hud_rects_cozy": desktop_hud_cozy["elements"],
+                "hud_rects_expedition": desktop_hud_expedition["elements"],
                 "hud_rects_anchored": desktop_hud_anchored["elements"],
                 "hud_rects_pip": desktop_hud_pip["elements"],
                 "hud_rects_drawer": desktop_hud_drawer["elements"],
+                "hud_rects_abyssal": desktop_hud_abyssal["elements"],
+                "hud_rects_cozy": desktop_hud_cozy["elements"],
                 "perf": perf_desktop,
                 "errors": d_errors,
             }
@@ -714,6 +849,7 @@ def run_qa_suite():
                 "#hud-top",
                 "#hud-top > div:first-child",
                 "#hud-top > div:last-child",
+                "#t-hp-wrap",
                 "#coop-banner",
                 "#coop-hint",
                 "#controls-hint",
@@ -733,6 +869,11 @@ def run_qa_suite():
                 ("#hud-top > div:first-child", "#hud-top > div:last-child"),
                 ("#hud-top > div:first-child", "#coop-banner"),
                 ("#hud-top > div:last-child", "#coop-banner"),
+                ("#t-hp-wrap", "#hud-top"),
+                ("#t-hp-wrap", "#coop-banner"),
+                ("#t-hp-wrap", "#critter-prompt-wrap"),
+                ("#t-hp-wrap", "#joy-base"),
+                ("#t-hp-wrap", ".touch-zone > div:last-child"),
                 ("#joy-base", ".touch-zone > div:last-child"),
                 ("#joy-base", "#touch-swap"),
                 ("#controls-hint", ".touch-zone"),
@@ -777,7 +918,7 @@ def run_qa_suite():
                 "failed_requests": [],
                 "request_failures": [],
             }
-            ctx_of = browser.new_context(viewport={"width": 1280, "height": 720})
+            ctx_of = browser.new_context(viewport={"width": 320, "height": 200})
             ofpage = ctx_of.new_page()
             attach_listeners(ofpage, o_failover_errors)
             ofpage.route("https://unpkg.com/**", lambda route: route.abort("failed"))
@@ -812,7 +953,7 @@ def run_qa_suite():
                 "failed_requests": [],
                 "request_failures": [],
             }
-            ctx_o = browser.new_context(viewport={"width": 1280, "height": 720})
+            ctx_o = browser.new_context(viewport={"width": 320, "height": 200})
             opage = ctx_o.new_page()
             attach_listeners(opage, o_errors)
             opage.route("https://unpkg.com/**", lambda route: route.abort("failed"))
@@ -851,6 +992,278 @@ def run_qa_suite():
             }
             ctx_o.close()
 
+            # =================================================================
+            # PHASE 5: GATE 8 — ZERO INVISIBLE BARRIERS, STAMINA, TETHER & DIFFICULTY
+            # =================================================================
+            g8_errors = {
+                "console_errors": [],
+                "console_warnings": [],
+                "page_errors": [],
+                "failed_requests": [],
+                "request_failures": [],
+            }
+            ctx_g8 = browser.new_context(viewport={"width": 320, "height": 200})
+            ctx_g8.add_init_script(WEBGL_TELEMETRY_INIT_JS)
+            g8page = ctx_g8.new_page()
+            attach_listeners(g8page, g8_errors)
+
+            g8page.goto(base_url, wait_until="domcontentloaded", timeout=25000)
+            g8page.wait_for_function(
+                "() => document.getElementById('loading-overlay')?.classList.contains('hidden')",
+                timeout=25000,
+            )
+            wait_raf_ticks(g8page, 2)
+            g8page.click("#btn-start-game")
+            wait_raf_ticks(g8page, 2)
+
+            def read_tel(pg):
+                return pg.evaluate("() => window.__chibiHotSwap?.getTelemetry?.() || null")
+
+            def calc_tether_dist(tel):
+                if not isinstance(tel, dict):
+                    return 0.0
+                if isinstance(tel.get("tetherDist"), (int, float)):
+                    return float(tel["tetherDist"])
+                g_pos = tel.get("girl") or [0, 0, 0]
+                b_pos = tel.get("boy") or [0, 0, 0]
+                return round(math.hypot(b_pos[2] - g_pos[2], b_pos[1] - g_pos[1]), 2)
+
+            # 8A. Live Collision Parity Audit
+            parity_audit = g8page.evaluate("() => window.__chibiHotSwap?.getCollisionParityAudit?.() || null")
+            parity_ok = bool(
+                isinstance(parity_audit, dict)
+                and parity_audit.get("autoEdgeCurbs") == 0
+                and parity_audit.get("maxNaturalWallSkyExt") == 0
+                and isinstance(parity_audit.get("gateMaxHeight"), (int, float))
+                and 0 < parity_audit["gateMaxHeight"] <= 3.25
+                and parity_audit.get("gateSideWingOverhang") == 0
+                and parity_audit.get("phantomBarrierCount") == 0
+                and isinstance(parity_audit.get("crackedBarrierColliderH"), (int, float))
+                and 0 < parity_audit["crackedBarrierColliderH"] <= 2.35
+                and isinstance(parity_audit.get("bumperShockwaveCount"), (int, float))
+                and parity_audit["bumperShockwaveCount"] > 0
+            )
+
+            # 8B. Default Hard Mode (Expedition starts with 5 hearts)
+            tel_init = read_tel(g8page)
+            g8_exp_hearts_txt = g8page.inner_text("#hud-hearts").strip()
+            expedition_5_hearts_ok = bool(
+                isinstance(tel_init, dict)
+                and tel_init.get("gameMode") == "arcade"
+                and tel_init.get("hearts") == 5
+                and tel_init.get("maxHearts", 5) == 5
+                and g8_exp_hearts_txt.count("♥") == 5
+            )
+
+            # 8C. Spawn Free Forward Run + Stamina Drain & Ground Regeneration
+            stamina_initial = tel_init.get("staminaGirl") if isinstance(tel_init, dict) else None
+            min_stamina_seen = float(stamina_initial) if isinstance(stamina_initial, (int, float)) else 100.0
+            min_z_seen = float(tel_init["girl"][2]) if (isinstance(tel_init, dict) and tel_init.get("girl")) else 0.0
+
+            g8page.keyboard.down("KeyW")
+            g8page.keyboard.down("ShiftLeft")
+            wait_raf_ticks(g8page, 1)
+            g8page.keyboard.press("Space")
+            for _ in range(6):
+                wait_raf_ticks(g8page, 1)
+                t_step = read_tel(g8page)
+                if isinstance(t_step, dict):
+                    if isinstance(t_step.get("staminaGirl"), (int, float)):
+                        min_stamina_seen = min(min_stamina_seen, float(t_step["staminaGirl"]))
+                    if t_step.get("girl"):
+                        min_z_seen = min(min_z_seen, float(t_step["girl"][2]))
+                        if t_step["girl"][1] > 0.25:
+                            break
+
+            # Air Double-Jump (-18 stamina) + Girl Slingshot Dash (-28 stamina)
+            g8page.keyboard.press("Space")
+            g8page.keyboard.press("KeyF")
+            for _ in range(14):
+                wait_raf_ticks(g8page, 1)
+                t_step = read_tel(g8page)
+                if isinstance(t_step, dict):
+                    if isinstance(t_step.get("staminaGirl"), (int, float)):
+                        min_stamina_seen = min(min_stamina_seen, float(t_step["staminaGirl"]))
+                    if t_step.get("girl"):
+                        min_z_seen = min(min_z_seen, float(t_step["girl"][2]))
+                        if t_step["girl"][2] <= -3.4:
+                            break
+            g8page.keyboard.up("KeyW")
+            g8page.keyboard.up("ShiftLeft")
+
+            # Let dash/airborne arc settle cleanly onto Terrace 0 (z in [-5.8, +0.6])
+            for _ in range(3):
+                wait_raf_ticks(g8page, 1)
+                t_step = read_tel(g8page)
+                if isinstance(t_step, dict):
+                    if isinstance(t_step.get("staminaGirl"), (int, float)):
+                        min_stamina_seen = min(min_stamina_seen, float(t_step["staminaGirl"]))
+                    if t_step.get("girl"):
+                        min_z_seen = min(min_z_seen, float(t_step["girl"][2]))
+
+            # If settled short of z < -4.0, sprint forward safely to z <= -4.25 (still inside Terrace 0)
+            t_mid = read_tel(g8page)
+            if isinstance(t_mid, dict) and t_mid.get("girl") and t_mid["girl"][2] > -4.1:
+                g8page.keyboard.down("KeyW")
+                g8page.keyboard.down("ShiftLeft")
+                for _ in range(12):
+                    wait_raf_ticks(g8page, 1)
+                    t_step = read_tel(g8page)
+                    if isinstance(t_step, dict):
+                        if isinstance(t_step.get("staminaGirl"), (int, float)):
+                            min_stamina_seen = min(min_stamina_seen, float(t_step["staminaGirl"]))
+                        if t_step.get("girl"):
+                            min_z_seen = min(min_z_seen, float(t_step["girl"][2]))
+                            if t_step["girl"][2] <= -4.25:
+                                break
+                g8page.keyboard.up("KeyW")
+                g8page.keyboard.up("ShiftLeft")
+
+            tel_drained = read_tel(g8page)
+            z_after_run = float(tel_drained["girl"][2]) if (isinstance(tel_drained, dict) and tel_drained.get("girl")) else None
+            stamina_after_run = tel_drained.get("staminaGirl") if isinstance(tel_drained, dict) else None
+            if isinstance(stamina_after_run, (int, float)):
+                min_stamina_seen = min(min_stamina_seen, float(stamina_after_run))
+            hearts_after_run = tel_drained.get("hearts") if isinstance(tel_drained, dict) else None
+
+            # Release keys on ground and confirm stamina regenerates upward toward 100 without falling
+            stamina_after_regen = stamina_after_run
+            hearts_after_regen = hearts_after_run
+            for _ in range(28):
+                wait_raf_ticks(g8page, 1)
+                t_step = read_tel(g8page)
+                if isinstance(t_step, dict):
+                    hearts_after_regen = t_step.get("hearts")
+                    cur_s = t_step.get("staminaGirl")
+                    if isinstance(cur_s, (int, float)):
+                        stamina_after_regen = float(cur_s)
+                        if stamina_after_regen >= min(99.0, min_stamina_seen + 8.0) and stamina_after_regen > min_stamina_seen + 5.0:
+                            break
+
+            spawn_free_run_ok = bool(z_after_run is not None and z_after_run < -4.0 and min_z_seen < -4.0)
+            stamina_drain_ok = bool(isinstance(stamina_initial, (int, float)) and min_stamina_seen < 95.0)
+            stamina_regen_ok = bool(
+                isinstance(stamina_after_regen, (int, float))
+                and stamina_after_regen > min_stamina_seen + 5.0
+                and hearts_after_regen == hearts_after_run
+            )
+
+            # 8D. Unclamped Tether Probe (> 38m separation, zero snap-back recoil)
+            # Place Hana on Ch1 Sector 1 Exit Courtyard (-158, 3.45, -98.2; solid z in [-104.6, -97.4]) while Ren stays at Spawn (140, 0.1, 0)
+            g8page.evaluate(
+                """() => {
+                    const snap = window.__chibiHotSwap.captureState('gate8_tether');
+                    snap.ts = Date.now();
+                    snap.gameStarted = true;
+                    snap.currentLevelIdx = 0;
+                    snap.coop2P = false;
+                    snap.activeChar = 'girl';
+                    snap.camYaw = 0.0;
+                    snap.camPitch = 0.28;
+                    snap.girl = { x: -158.0, y: 3.45, z: -98.2, yaw: Math.PI, spawn: [-158.0, 3.5, -101.0] };
+                    snap.boy  = { x: 140.0, y: 0.1, z: 0.0, yaw: Math.PI, spawn: [140.0, 0.1, 0.0] };
+                    localStorage.setItem('chibi_hot_resume_v1', JSON.stringify(snap));
+                    return true;
+                }"""
+            )
+            g8page.reload(wait_until="domcontentloaded", timeout=25000)
+            g8page.wait_for_function(
+                "() => document.getElementById('loading-overlay')?.classList.contains('hidden')",
+                timeout=25000,
+            )
+            wait_raf_ticks(g8page, 2)
+
+            tel_t0 = read_tel(g8page)
+            z_t0 = float(tel_t0["girl"][2]) if (isinstance(tel_t0, dict) and tel_t0.get("girl")) else None
+            tether_dist_start = calc_tether_dist(tel_t0)
+
+            # Idle 4 RAF ticks: must NOT snap-back toward +Z!
+            wait_raf_ticks(g8page, 4)
+            tel_t_idle = read_tel(g8page)
+            z_t_idle = float(tel_t_idle["girl"][2]) if (isinstance(tel_t_idle, dict) and tel_t_idle.get("girl")) else None
+
+            # Hold KeyW to verify unobstructed forward progression along -Z while tetherDist > 38m
+            g8page.keyboard.down("KeyW")
+            for _ in range(14):
+                wait_raf_ticks(g8page, 1)
+                t_step = read_tel(g8page)
+                if isinstance(t_step, dict) and t_step.get("girl") and z_t_idle is not None and t_step["girl"][2] <= z_t_idle - 1.5:
+                    break
+            g8page.keyboard.up("KeyW")
+
+            tel_t_after = read_tel(g8page)
+            z_t_after = float(tel_t_after["girl"][2]) if (isinstance(tel_t_after, dict) and tel_t_after.get("girl")) else None
+            tether_dist_after = calc_tether_dist(tel_t_after)
+
+            unclamped_tether_ok = bool(
+                tether_dist_start > 38.0
+                and tether_dist_after > 38.0
+                and z_t0 is not None
+                and z_t_idle is not None
+                and z_t_after is not None
+                and z_t_idle <= z_t0 + 0.15
+                and z_t_after < z_t_idle - 1.0
+            )
+
+            # 8E. Abyssal switches to 3 hearts (and Cozy switches to ∞ Cozy)
+            g8page.keyboard.press("Escape")
+            g8page.wait_for_timeout(120)
+            g8page.click("#btn-gamemode")  # Expedition -> Abyssal
+            g8page.wait_for_timeout(120)
+            wait_raf_ticks(g8page, 1)
+            g8_abyssal_hearts_txt = g8page.inner_text("#hud-hearts").strip()
+            tel_abyssal = read_tel(g8page)
+            abyssal_3_hearts_ok = bool(
+                g8_abyssal_hearts_txt.count("♥") == 3
+                and isinstance(tel_abyssal, dict)
+                and tel_abyssal.get("gameMode") == "abyssal"
+                and tel_abyssal.get("hearts") == 3
+                and tel_abyssal.get("maxHearts", 3) == 3
+            )
+
+            g8page.click("#btn-gamemode")  # Abyssal -> Cozy
+            g8page.wait_for_timeout(120)
+            wait_raf_ticks(g8page, 1)
+            g8_cozy_hearts_txt = g8page.inner_text("#hud-hearts").strip()
+            cozy_hearts_ok = ("∞" in g8_cozy_hearts_txt and "Cozy" in g8_cozy_hearts_txt)
+
+            report["gate8_probe"] = {
+                "parity_audit": parity_audit,
+                "parity_ok": parity_ok,
+                "spawn_free_run": {
+                    "z_after_run": z_after_run,
+                    "min_z_seen": round(min_z_seen, 2),
+                    "ok": spawn_free_run_ok,
+                },
+                "stamina": {
+                    "initial": stamina_initial,
+                    "min_drained": round(min_stamina_seen, 2),
+                    "after_regen": round(stamina_after_regen, 2) if isinstance(stamina_after_regen, (int, float)) else None,
+                    "hearts_after_run": hearts_after_run,
+                    "hearts_after_regen": hearts_after_regen,
+                    "drain_ok": stamina_drain_ok,
+                    "regen_ok": stamina_regen_ok,
+                },
+                "unclamped_tether": {
+                    "tether_dist_start": round(tether_dist_start, 2),
+                    "tether_dist_after": round(tether_dist_after, 2),
+                    "z_start": z_t0,
+                    "z_after_idle": z_t_idle,
+                    "z_after_forward": z_t_after,
+                    "ok": unclamped_tether_ok,
+                },
+                "difficulty_hearts": {
+                    "expedition_hearts_txt": g8_exp_hearts_txt,
+                    "expedition_5_hearts_ok": expedition_5_hearts_ok,
+                    "abyssal_hearts_txt": g8_abyssal_hearts_txt,
+                    "abyssal_3_hearts_ok": abyssal_3_hearts_ok,
+                    "cozy_hearts_txt": g8_cozy_hearts_txt,
+                    "cozy_hearts_ok": cozy_hearts_ok,
+                },
+                "errors": g8_errors,
+            }
+            ctx_g8.close()
+
             browser.close()
     finally:
         server.shutdown()
@@ -864,12 +1277,16 @@ def run_qa_suite():
         + report["desktop"]["errors"]["page_errors"]
         + report["mobile"]["errors"]["console_errors"]
         + report["mobile"]["errors"]["page_errors"]
+        + report["gate8_probe"]["errors"]["console_errors"]
+        + report["gate8_probe"]["errors"]["page_errors"]
     )
     all_local_http_failures = (
         report["desktop"]["errors"]["failed_requests"]
         + report["mobile"]["errors"]["failed_requests"]
+        + report["gate8_probe"]["errors"]["failed_requests"]
         + report["desktop"]["errors"]["request_failures"]
         + report["mobile"]["errors"]["request_failures"]
+        + report["gate8_probe"]["errors"]["request_failures"]
     )
 
     # Gate 1: Load & Asset Gate (P0)
@@ -887,10 +1304,12 @@ def run_qa_suite():
 
     # Gate 3: Desktop HUD Layout Gate (P0)
     desk_idle_overlaps = (
-        report["desktop"]["hud_overlaps"]["cozy"]
+        report["desktop"]["hud_overlaps"]["expedition"]
         + report["desktop"]["hud_overlaps"]["boy_anchored"]
         + report["desktop"]["hud_overlaps"]["pip_open"]
-        + report["desktop"]["hud_overlaps"]["arcade"]
+        + report["desktop"]["hud_overlaps"]["abyssal"]
+        + report["desktop"]["hud_overlaps"]["cozy"]
+        + report["desktop"]["hud_overlaps"]["expedition_after"]
     )
     desk_drawer_overlaps = report["desktop"]["hud_overlaps"]["drawer_open"]
     desk_all_overlaps = desk_idle_overlaps + desk_drawer_overlaps
@@ -911,6 +1330,7 @@ def run_qa_suite():
     g_core_loop = (
         fl["title_dismissed_on_start"]
         and fl["gamemode_toggle"]["ok"]
+        and fl["drawer_gamemode_cycle"]["ok"]
         and all(c["active"] for c in fl["chapters"])
         and fl["shuffle_360"]["changed"]
         and fl["pip_visible_on_v"]
@@ -941,6 +1361,19 @@ def run_qa_suite():
         and not ores["single_cdn_spof"]
     )
 
+    # Gate 8: Zero Invisible Barriers & Difficulty Gate (P0)
+    g8 = report["gate8_probe"]
+    g_gate8 = (
+        g8["parity_ok"]
+        and g8["spawn_free_run"]["ok"]
+        and g8["stamina"]["drain_ok"]
+        and g8["stamina"]["regen_ok"]
+        and g8["unclamped_tether"]["ok"]
+        and g8["difficulty_hearts"]["expedition_5_hearts_ok"]
+        and g8["difficulty_hearts"]["abyssal_3_hearts_ok"]
+        and g8["difficulty_hearts"]["cozy_hearts_ok"]
+    )
+
     report["gates"] = {
         "load_and_asset_gate": {"priority": "P0", "status": "PASS" if g_load else "FAIL"},
         "zero_console_error_gate": {"priority": "P0", "status": "PASS" if g_console else "FAIL"},
@@ -964,6 +1397,8 @@ def run_qa_suite():
             "status": "PASS" if g_core_loop else "FAIL",
             "key_e_conflict": fl["key_e_conflict_observed"]["emote_triggered_while_holding_camera_key_E"],
             "pip_toggle_ok": fl["pip_visible_on_v"] and fl["pip_hidden_after_v"],
+            "title_mode_cycle_ok": fl["gamemode_toggle"]["ok"],
+            "drawer_mode_cycle_ok": fl["drawer_gamemode_cycle"]["ok"],
         },
         "2p_local_split_gate": {
             "priority": "P1",
@@ -976,6 +1411,18 @@ def run_qa_suite():
             "status": "PASS" if g_online else "FAIL",
             "duplicate_peerjs_scripts": ores["duplicate_peerjs_scripts_leaked"],
             "single_cdn_spof": ores["single_cdn_spof"],
+        },
+        "zero_invisible_barriers_and_difficulty_gate": {
+            "priority": "P0",
+            "status": "PASS" if g_gate8 else "FAIL",
+            "parity_ok": g8["parity_ok"],
+            "spawn_free_run_ok": g8["spawn_free_run"]["ok"],
+            "stamina_drain_ok": g8["stamina"]["drain_ok"],
+            "stamina_regen_ok": g8["stamina"]["regen_ok"],
+            "unclamped_tether_ok": g8["unclamped_tether"]["ok"],
+            "expedition_5_hearts_ok": g8["difficulty_hearts"]["expedition_5_hearts_ok"],
+            "abyssal_3_hearts_ok": g8["difficulty_hearts"]["abyssal_3_hearts_ok"],
+            "cozy_hearts_ok": g8["difficulty_hearts"]["cozy_hearts_ok"],
         },
     }
 

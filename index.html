@@ -397,6 +397,19 @@
       color: #dcfce9; border-color: rgba(134, 227, 176, 0.58);
       box-shadow: 0 0 10px rgba(134, 227, 176, 0.20);
     }
+    .hud-btn.active-abyssal {
+      background: linear-gradient(180deg, rgba(225, 29, 72, 0.88), rgba(136, 19, 55, 0.92));
+      color: #ffe8d6; border-color: rgba(246, 213, 142, 0.82);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 240, 210, 0.28),
+        0 2px 14px rgba(225, 29, 72, 0.44);
+      font-weight: 700;
+    }
+    .hud-btn.active-abyssal:hover {
+      filter: brightness(1.08);
+      border-color: var(--t-gold-bright);
+      color: #fff6e8;
+    }
     .t-seg-tray .hud-btn {
       border-color: transparent; background: transparent;
       padding: 4px 11px; font-size: 11.5px;
@@ -409,6 +422,10 @@
     .t-seg-tray .hud-btn.active-emerald {
       background: linear-gradient(180deg, rgba(134, 227, 176, 0.32), rgba(125, 226, 209, 0.24));
       color: #e4fdf0; border-color: rgba(134, 227, 176, 0.58);
+    }
+    .t-seg-tray .hud-btn.active-abyssal {
+      background: linear-gradient(180deg, rgba(225, 29, 72, 0.88), rgba(136, 19, 55, 0.92));
+      color: #ffe8d6; border-color: rgba(246, 213, 142, 0.82);
     }
     .t-paimon-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 4px;
@@ -496,17 +513,20 @@
     #hud-ability, #hud-rescue {
       display: inline-flex; align-items: center; gap: 4px;
     }
-    #hud-hearts .text-rose-400 { text-shadow: 0 0 6px rgba(251, 113, 133, 0.48); }
+    #hud-hearts .text-rose-400 {
+      color: #fb7185;
+      text-shadow: 0 0 6px rgba(251, 113, 133, 0.56), 0 0 2px rgba(246, 213, 142, 0.42);
+    }
     #hud-hearts .text-emerald-300 { text-shadow: 0 0 8px rgba(134, 227, 176, 0.38); }
 
-    /* Zero overlap between Settings Drawer and Center Banner, plus clean Title Screen backdrop */
+    /* Zero overlap between Settings Drawer and HUD clusters, plus clean Title Screen backdrop */
     #hud-drawer { position: relative; z-index: 35; }
     #game-wrap.drawer-open #coop-banner { display: none !important; }
     #game-wrap.on-title #hud-top,
     #game-wrap.on-title #coop-banner,
     #game-wrap.on-title #controls-hint { opacity: 0; pointer-events: none; }
 
-    /* Uncluttered Center Banner: Translucent Quest Ribbon, Genshin Subtitle & Domain Toast */
+    /* Uncluttered Quest Ribbon, Genshin Subtitle & Domain Toast */
     .t-quest-line {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       padding: 3px 16px; border-radius: 999px; max-width: 100%;
@@ -611,14 +631,292 @@
     }
 
     #controls-hint-text {
-      height: 28px; padding: 0 14px; gap: 10px;
+      height: 26px; padding: 0 12px; gap: 8px;
       background: linear-gradient(180deg, rgba(20, 26, 40, 0.82) 0%, rgba(14, 18, 30, 0.86) 100%);
       border: 1px solid rgba(227, 198, 135, 0.34);
-      color: var(--t-ivory-soft); font-size: 11px;
+      color: var(--t-ivory-soft); font-size: 10.5px;
       box-shadow: inset 0 1px 0 rgba(255, 248, 228, 0.12), 0 6px 18px rgba(8, 12, 22, 0.40);
     }
     #controls-hint-text > span {
       display: inline-flex; align-items: center; gap: 4px;
+    }
+
+    /* === WAVE 4 GENSHIN ENVIRONMENTAL HUD (Scoped to .t-scope, zero live gameplay blur!) === */
+    #game-wrap.on-title #t-party-roster,
+    #game-wrap.on-title #t-hp-wrap,
+    #game-wrap.on-title #t-skill-cluster,
+    #game-wrap.on-title #t-stamina-ring,
+    #game-wrap.on-title #t-world-waypoint,
+    #game-wrap.drawer-open #t-party-roster,
+    #game-wrap.drawer-open #t-world-waypoint { display: none !important; }
+
+    /* 1. Top-Left Circular Teyvat Minimap Radar + Compact Sector Tag */
+    .t-top-left-cluster {
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+    .t-minimap-wrap {
+      position: relative; width: 84px; height: 84px; flex-shrink: 0;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(20, 28, 42, 0.86) 0%, rgba(12, 17, 28, 0.94) 100%);
+      border: 2px solid rgba(227, 198, 135, 0.86);
+      box-shadow:
+        inset 0 0 0 2px rgba(246, 213, 142, 0.22),
+        0 6px 18px rgba(6, 10, 20, 0.52);
+      overflow: visible;
+    }
+    #t-minimap {
+      width: 80px; height: 80px; display: block; border-radius: 9999px;
+    }
+    .t-compass-n {
+      position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+      width: 17px; height: 15px; border-radius: 9999px;
+      background: linear-gradient(180deg, #f7e2ad, #d4a64e);
+      color: var(--t-ink-dark); border: 1px solid #fff6db;
+      font-size: 9px; font-weight: 900; line-height: 13px; text-align: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .t-sector-chip {
+      display: inline-flex; align-items: center; gap: 7px;
+      margin-top: 4px; padding: 4px 11px; border-radius: 999px;
+      background: rgba(16, 22, 34, 0.64);
+      border: 1px solid rgba(227, 198, 135, 0.34);
+      box-shadow: 0 4px 14px rgba(6, 10, 20, 0.34);
+    }
+
+    /* 2. Top-Right Minimalist Genshin Telemetry Strip + Circular Gold Paimon Menu Orb */
+    .t-top-right-strip {
+      display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px;
+      padding: 3px 4px 3px 12px; border-radius: 999px; min-height: 36px;
+      background: rgba(16, 22, 34, 0.62);
+      border: 1px solid rgba(227, 198, 135, 0.36);
+      box-shadow: 0 4px 16px rgba(6, 10, 20, 0.36);
+    }
+    .t-icon-chip { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; white-space: nowrap; }
+    .t-paimon-orb {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      height: 30px; padding: 0 11px; border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, rgba(246, 213, 142, 0.28), rgba(20, 26, 40, 0.88));
+      border: 1.5px solid rgba(227, 198, 135, 0.78);
+      color: #fff3d2; font-size: 11px; font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.25), 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+    .t-paimon-orb:hover { border-color: var(--t-gold-bright); filter: brightness(1.08); }
+    .t-paimon-ico { font-size: 13px; line-height: 1; color: var(--t-gold-bright); }
+    .t-paimon-lbl { line-height: 1; }
+
+    /* 3. Mid-Left Genshin Quest Objective Sidebar (Desktop: left 16px, top 114px, width 300px) */
+    .t-quest-sidebar {
+      left: 16px; top: 114px; width: 300px;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
+    }
+    .t-quest-card {
+      width: 100%; padding: 7px 12px 7px 11px; border-radius: 4px 10px 10px 4px;
+      background: linear-gradient(90deg, rgba(16, 22, 34, 0.72) 0%, rgba(16, 22, 34, 0.44) 76%, rgba(16, 22, 34, 0.0) 100%);
+      border-left: 2.5px solid var(--t-gold-bright);
+    }
+    .t-quest-head {
+      display: flex; align-items: center; gap: 6px; margin-bottom: 2px;
+    }
+    .t-quest-diamond {
+      color: var(--t-gold-bright); font-size: 12px; line-height: 1; flex-shrink: 0;
+      text-shadow: 0 0 8px rgba(246, 213, 142, 0.85);
+    }
+    .t-quest-title {
+      font-family: var(--t-font-display); font-size: 12px; font-weight: 700;
+      color: var(--t-gold-bright); letter-spacing: 0.02em;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .t-quest-dist {
+      margin-left: auto; font-family: var(--t-font-mono); font-size: 10.5px; font-weight: 700;
+      color: #fff3d2; padding: 0 5px; border-radius: 999px; flex-shrink: 0;
+      background: rgba(246, 213, 142, 0.16); border: 1px solid rgba(227, 198, 135, 0.36);
+    }
+    .t-quest-sidebar .t-quest-line {
+      display: block; padding: 0; border: none; border-radius: 0; background: none;
+      text-align: left; font-size: 11px; font-weight: 600; line-height: 1.32;
+      color: var(--t-ivory); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.88);
+    }
+    .t-quest-sidebar .t-quest-line::before { content: none; }
+    .t-quest-sidebar .story-pill {
+      max-width: 300px; padding: 5px 10px; font-size: 10.5px; border-radius: 6px;
+      background: linear-gradient(90deg, rgba(14, 19, 30, 0.78) 0%, rgba(14, 19, 30, 0.46) 84%, transparent 100%);
+      border: none; border-left: 2px solid rgba(227, 198, 135, 0.55);
+    }
+    .t-status-chip-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+    }
+    .t-toast-wrap { max-width: 300px; }
+    .t-quest-sidebar .t-domain-toast {
+      padding: 4px 10px; font-size: 10.5px; text-align: left; border-radius: 4px;
+      background: linear-gradient(90deg, rgba(16, 22, 34, 0.82) 0%, rgba(16, 22, 34, 0.45) 85%, transparent 100%);
+      border-left: 2px solid var(--t-gold-bright);
+    }
+    .t-quest-sidebar .t-domain-toast::before,
+    .t-quest-sidebar .t-domain-toast::after { display: none; }
+
+    /* 4. Mid-Right Authentic Genshin Party Roster */
+    .t-party-roster {
+      right: 16px; top: 248px; width: 176px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .t-party-slot {
+      display: flex; align-items: center; gap: 7px; width: 100%;
+      padding: 5px 7px 5px 5px; border-radius: 10px 22px 22px 10px;
+      background: linear-gradient(90deg, transparent 0%, rgba(16, 22, 34, 0.52) 22%, rgba(16, 22, 34, 0.78) 100%);
+      border: 1px solid rgba(227, 198, 135, 0.24);
+      color: var(--t-ivory); cursor: pointer; text-align: right;
+      transition: transform 120ms ease, border-color 140ms ease, background 140ms ease;
+    }
+    .t-party-slot:hover { border-color: rgba(227, 198, 135, 0.62); transform: translateX(-2px); }
+    .t-party-slot.active {
+      border-color: rgba(246, 213, 142, 0.82);
+      background: linear-gradient(90deg, rgba(246, 213, 142, 0.08) 0%, rgba(22, 30, 46, 0.84) 100%);
+      box-shadow: 0 4px 16px rgba(6, 10, 20, 0.42);
+    }
+    .t-party-chevron {
+      font-size: 9px; color: var(--t-gold-bright); opacity: 0; flex-shrink: 0;
+      text-shadow: 0 0 8px rgba(246, 213, 142, 0.85);
+    }
+    .t-party-slot.active .t-party-chevron { opacity: 1; }
+    .t-party-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .t-party-name {
+      font-size: 11px; font-weight: 700; line-height: 1.1; color: var(--t-ivory);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      display: flex; align-items: center; justify-content: flex-end; gap: 5px;
+    }
+    .t-party-elem { font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+    .t-elem-anemo { color: #8cf2db; }
+    .t-elem-geo   { color: #f6d58e; }
+    .t-party-hp-track {
+      width: 100%; height: 4px; border-radius: 999px; overflow: hidden;
+      background: rgba(10, 14, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .t-party-hp-fill {
+      display: block; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #6ad65c, #99eb72);
+      transition: width 180ms ease;
+    }
+    .t-party-hp-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .t-party-hp-fill.low  { background: linear-gradient(90deg, #e11d48, #fb7185); }
+    .t-vision-orb {
+      width: 28px; height: 28px; border-radius: 9999px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; border: 1.5px solid rgba(227, 198, 135, 0.72);
+    }
+    .t-vision-anemo { background: radial-gradient(circle at 32% 30%, rgba(249, 168, 196, 0.55), rgba(40, 148, 136, 0.75)); color: #fff5f9; }
+    .t-vision-geo   { background: radial-gradient(circle at 32% 30%, rgba(139, 213, 255, 0.55), rgba(168, 126, 48, 0.78)); color: #fff8e2; }
+    .t-slot-num {
+      width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0;
+      background: rgba(12, 16, 26, 0.78); border: 1px solid rgba(227, 198, 135, 0.42);
+      color: var(--t-ivory-soft); font-size: 9.5px; font-weight: 800; line-height: 14px; text-align: center;
+    }
+
+    /* 5. Bottom-Center Slender Genshin Emerald -> Amber -> Crimson HP Bar */
+    .t-hp-wrap {
+      left: 50%; bottom: 44px; transform: translateX(-50%); width: 256px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .t-hp-header {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 16px; padding: 1px 10px; border-radius: 999px;
+      background: rgba(14, 18, 29, 0.62);
+      border: 1px solid rgba(227, 198, 135, 0.24);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.90);
+    }
+    .t-hp-track {
+      width: 100%; height: 7px; border-radius: 999px; overflow: hidden;
+      background: rgba(12, 16, 26, 0.78);
+      border: 1px solid rgba(227, 198, 135, 0.52);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.48);
+    }
+    .t-hp-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #5cc84a 0%, #8ae06b 65%, #b8f28a 100%);
+      box-shadow: 0 0 8px rgba(138, 224, 107, 0.55);
+      transition: width 180ms ease;
+    }
+    .t-hp-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); box-shadow: 0 0 8px rgba(251, 191, 36, 0.55); }
+    .t-hp-fill.low  { background: linear-gradient(90deg, #e11d48, #fb7185); box-shadow: 0 0 10px rgba(251, 113, 133, 0.72); }
+
+    /* 6. Bottom-Right Circular Elemental Skill [F] & Burst [G] Medallions */
+    .t-skill-cluster {
+      right: 18px; bottom: 16px;
+      display: flex; align-items: flex-end; gap: 22px;
+    }
+    .t-medallion {
+      position: relative; border-radius: 9999px; padding: 0; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 35% 28%, rgba(36, 46, 68, 0.88), rgba(14, 18, 30, 0.94));
+      border: 2px solid rgba(227, 198, 135, 0.74);
+      box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.22), 0 6px 18px rgba(6, 10, 20, 0.52);
+      transition: transform 110ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .t-medallion:hover { border-color: var(--t-gold-bright); transform: translateY(-1px); }
+    .t-medallion:active { transform: scale(0.94); }
+    .t-medallion-skill { width: 54px; height: 54px; margin-bottom: 12px; }
+    .t-medallion-skill.anchored {
+      border-color: rgba(139, 213, 255, 0.92);
+      box-shadow: 0 0 18px rgba(125, 226, 209, 0.68), inset 0 0 12px rgba(139, 213, 255, 0.34);
+    }
+    .t-medallion-burst { width: 64px; height: 64px; margin-bottom: 12px; border-color: rgba(246, 213, 142, 0.86); }
+    .t-medallion-burst.surge-ready {
+      border-color: #fff2b2;
+      box-shadow: 0 0 22px rgba(246, 213, 142, 0.82), inset 0 0 14px rgba(246, 213, 142, 0.40);
+    }
+    .t-med-ico { font-size: 20px; color: #f6e7c1; text-shadow: 0 0 10px rgba(246, 213, 142, 0.55); position: relative; z-index: 2; }
+    .t-med-ico-burst { font-size: 24px; color: var(--t-gold-bright); }
+    .t-med-cd {
+      position: absolute; inset: 0; border-radius: 9999px; pointer-events: none; z-index: 3;
+      background: conic-gradient(rgba(8, 12, 22, 0.76) var(--cd-deg, 0deg), transparent 0deg);
+    }
+    .t-burst-svg { position: absolute; inset: -2px; transform: rotate(-90deg); pointer-events: none; z-index: 1; }
+    .t-burst-track { fill: none; stroke: rgba(227, 198, 135, 0.16); stroke-width: 3; }
+    .t-burst-arc { fill: none; stroke: #f6d58e; stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 120ms linear; }
+    /* Immune to game.js updateHud() DOM.hudAbility/hudRescue.className overwrites! */
+    .t-med-badge,
+    #t-skill-cluster #hud-ability,
+    #t-skill-cluster #hud-rescue {
+      position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); z-index: 4;
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 5px; border-radius: 999px;
+      background: rgba(14, 18, 29, 0.88); border: 1px solid rgba(227, 198, 135, 0.44);
+      font-size: 9.5px; line-height: 1.25;
+    }
+    #t-skill-cluster .t-kbd {
+      min-width: 14px; height: 14px; padding: 0 3px; font-size: 9px;
+    }
+
+    /* 7. Character-Adjacent Curved Genshin Stamina Wheel */
+    .t-stamina-ring {
+      width: 34px; height: 34px; margin-left: -17px; margin-top: -17px;
+      transition: opacity 220ms ease;
+      filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.72));
+    }
+    .t-stamina-ring svg { transform: rotate(-90deg); }
+    .t-stam-bg { fill: none; stroke: rgba(14, 18, 29, 0.65); stroke-width: 4.5; }
+    .t-stam-fg { fill: none; stroke: #a8e85a; stroke-width: 3.6; stroke-linecap: round; transition: stroke 140ms ease; }
+    .t-stam-fg.warn { stroke: #f7b944; }
+    .t-stam-fg.low  { stroke: #ff5a6e; }
+
+    /* 8. 3D-Projected Floating World-Space Waypoint Diamond */
+    .t-world-waypoint {
+      transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .t-wp-diamond {
+      width: 24px; height: 24px; border-radius: 4px; transform: rotate(45deg);
+      background: radial-gradient(circle, rgba(246, 213, 142, 0.34), rgba(18, 24, 38, 0.72));
+      border: 1.5px solid var(--t-gold-bright);
+      box-shadow: 0 0 12px rgba(246, 213, 142, 0.62);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .t-wp-diamond > span {
+      transform: rotate(-45deg); color: #fff6d6; font-size: 11px; line-height: 1;
+    }
+    .t-wp-dist {
+      font-family: var(--t-font-mono); font-size: 10.5px; font-weight: 800;
+      color: #fff9e6; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
     }
 
     @media (max-height: 580px) {
@@ -639,38 +937,57 @@
       .t-crest { font-size: 10px; }
       .t-hide-sm { display: none; }
 
+      .t-minimap-wrap, #t-party-roster, #t-skill-cluster { display: none !important; }
       #hud-top {
         top: 6px !important; left: 6px !important; right: 6px !important;
         flex-direction: column; align-items: stretch; gap: 4px;
       }
       #hud-top > div:first-child {
-        padding: 3px 8px; gap: 4px; min-height: 24px; border-radius: 10px;
-        font-size: 10px; justify-content: space-between;
+        width: 100%; padding: 0; gap: 0; min-height: 0;
+      }
+      .t-top-left-cluster { width: 100%; }
+      .t-sector-chip {
+        width: 100%; margin-top: 0; min-height: 24px; padding: 3px 8px;
+        border-radius: 10px; justify-content: space-between; font-size: 10px;
       }
       #hud-top > div:last-child { align-items: stretch; gap: 4px; }
-      #hud-top > div:last-child > div:first-child {
-        padding: 3px 6px 3px 8px; gap: 5px; min-height: 26px; border-radius: 10px;
-        flex-wrap: nowrap; justify-content: space-between;
+      #hud-top > div:last-child > div:first-child,
+      .t-top-right-strip {
+        width: 100%; padding: 3px 6px 3px 8px; gap: 5px; min-height: 26px;
+        border-radius: 10px; flex-wrap: nowrap; justify-content: space-between;
       }
       #hud-top .t-sep, #hud-top .h-4.w-px { display: none; }
+      #hud-time { flex-shrink: 0; white-space: nowrap; }
       #hud-tether { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-left: 0; padding-right: 0; }
-      #hud-ability, #hud-rescue { padding-left: 0; padding-right: 0; flex-shrink: 0; }
       #hud-top .t-kbd { min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; }
       #hud-top .hud-btn { padding: 3px 8px; font-size: 10px; }
-      #btn-hud-drawer {
+      #btn-hud-drawer,
+      .t-paimon-orb {
         width: 24px; height: 24px; padding: 0 !important;
-        border-radius: 999px; flex-shrink: 0; font-size: 12px !important;
+        border-radius: 9999px; flex-shrink: 0; font-size: 12px !important;
       }
       #hud-sector, #hud-tether, #hud-ability, #hud-rescue, #hud-star-req, #hud-stars, #hud-time, #hud-friends {
         font-size: 10px !important;
       }
-      #coop-banner {
+      #coop-banner,
+      .t-quest-sidebar {
+        left: 50%; top: 72px; transform: translateX(-50%);
         width: calc(100vw - 16px) !important; max-width: calc(100vw - 16px);
-        gap: 3px; padding-left: 0; padding-right: 0;
+        align-items: center; gap: 3px; padding-left: 0; padding-right: 0;
       }
-      #coop-hint { font-size: 10px; padding: 3px 10px; }
-      .story-pill { font-size: 10px; padding: 4px 10px; gap: 6px; }
-      .t-domain-toast { font-size: 10.5px; padding: 3px 14px; }
+      .t-quest-card {
+        border-left: none; border-bottom: 1px solid rgba(227, 198, 135, 0.32);
+        border-radius: 8px; padding: 4px 10px; background: rgba(14, 18, 30, 0.72);
+      }
+      .t-quest-sidebar .t-quest-line,
+      #coop-hint { text-align: center; font-size: 10px; padding: 0; }
+      .t-quest-sidebar .story-pill,
+      .story-pill { max-width: 100%; font-size: 10px; padding: 4px 10px; gap: 6px; }
+      .t-toast-wrap { max-width: 100%; }
+      .t-quest-sidebar .t-domain-toast,
+      .t-domain-toast { font-size: 10.5px; padding: 3px 14px; text-align: center; border-left: none; }
+      .t-hp-wrap { bottom: 126px; width: 168px; gap: 2px; }
+      .t-hp-track { height: 5px; }
       #hud-drawer { width: 100% !important; max-width: calc(100vw - 12px) !important; padding: 9px 10px; }
     }
 
@@ -711,9 +1028,10 @@
     @media (pointer: coarse) {
       .touch-zone { display: flex; bottom: 14px !important; left: 12px !important; right: 12px !important; }
       #controls-hint { display: none; }
-      #critter-prompt-wrap { bottom: 148px !important; max-width: calc(100vw - 24px); }
+      #t-skill-cluster { display: none !important; }
+      #critter-prompt-wrap { bottom: 156px !important; max-width: calc(100vw - 24px); }
       #btn-critter-interact { font-size: 11px; padding: 6px 12px; white-space: normal; text-align: center; }
-      #pip-frame { bottom: 148px !important; right: 10px !important; }
+      #pip-frame { bottom: 156px !important; right: 10px !important; }
     }
     .touch-btn {
       width: 48px; height: 48px; border-radius: 999px;
@@ -794,14 +1112,14 @@
 
       <div class="t-divider"></div>
 
-      <!-- Segmented Mode Tray + Cozy/Arcade Selector -->
+      <!-- Segmented Mode Tray + 3-Tier Difficulty Selector (Default: Expedition 5 Hearts) -->
       <div class="flex flex-wrap items-center justify-center gap-2">
         <div class="t-seg-tray">
           <button id="title-mode-solo" class="hud-btn active" type="button">Solo Swap</button>
           <button id="title-mode-2p" class="hud-btn" type="button">2P Local</button>
           <button id="title-mode-online" class="hud-btn" type="button">Online 2P</button>
         </div>
-        <button id="title-gamemode" class="hud-btn active-emerald" type="button" title="Toggle Cozy Co-op (zero timer/hearts stress) vs Arcade Challenge">&#10022; Cozy Co-op</button>
+        <button id="title-gamemode" class="hud-btn active" type="button" title="Cycle Difficulty: Expedition (5 Hearts) / Abyssal (3 Hearts) / Cozy (Relaxed)">&#10022; Expedition &middot; 5 &#9829;</button>
       </div>
 
       <!-- Dual-Biome Convergence Chapter Grid -->
@@ -812,7 +1130,7 @@
             <span class="rank-badge" data-rank-badge="0">&mdash;</span>
           </div>
           <div class="text-[11px] text-emerald-300 font-semibold" style="margin-top:2px;">Converge &rarr; Forest Oasis</div>
-          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 30:00</div>
+          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 24:00</div>
         </button>
         <button class="biome-card" data-title-level="1" type="button">
           <div class="flex items-center justify-between gap-1">
@@ -820,7 +1138,7 @@
             <span class="rank-badge" data-rank-badge="1">&mdash;</span>
           </div>
           <div class="text-[11px] text-sky-300 font-semibold" style="margin-top:2px;">Converge &rarr; Coral Reef</div>
-          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 30:00</div>
+          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 23:00</div>
         </button>
         <button class="biome-card" data-title-level="2" type="button">
           <div class="flex items-center justify-between gap-1">
@@ -828,7 +1146,7 @@
             <span class="rank-badge" data-rank-badge="2">&mdash;</span>
           </div>
           <div class="text-[11px] text-amber-300 font-semibold" style="margin-top:2px;">Converge &rarr; Aurora Frost</div>
-          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 29:00</div>
+          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 22:00</div>
         </button>
         <button class="biome-card" data-title-level="3" type="button">
           <div class="flex items-center justify-between gap-1">
@@ -836,7 +1154,7 @@
             <span class="rank-badge" data-rank-badge="3">&mdash;</span>
           </div>
           <div class="text-[11px] text-pink-300 font-semibold" style="margin-top:2px;">Converge &rarr; Sunlit Sky</div>
-          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 28:00</div>
+          <div class="text-[11px] text-slate-400">30 Mechanics &middot; 21:00</div>
         </button>
       </div>
 
@@ -855,46 +1173,45 @@
     </div>
   </div>
 
-  <!-- Clean Corner-Anchored Top HUD Bar (Exact 2 Direct Child <div>s — Zero Overlap!) -->
+  <!-- ===================================================================== -->
+  <!-- TOP PERIMETER BAR (Exact 2 Direct Child <div>s — 80% Open Center Sky!) -->
+  <!-- ===================================================================== -->
   <div id="hud-top" class="pointer-events-none absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2">
-    <!-- Top-Left: Teyvat Compass & Team Vitals Ribbon -->
-    <div class="pointer-events-auto glass-pill t-hud-bar rounded-full flex flex-wrap items-center gap-2">
-      <div id="hud-sector" class="text-[11px] font-bold text-slate-100 whitespace-nowrap">
-        &#10022; S1/12 &middot; 0%
+    <!-- Direct Child 1: Top-Left Circular Teyvat Minimap Radar + Minimal Sector Tag -->
+    <div class="pointer-events-auto t-top-left-cluster">
+      <div id="t-minimap-wrap" class="t-minimap-wrap" title="Teyvat Live Radar (North = Forward -Z)">
+        <canvas id="t-minimap" width="168" height="168"></canvas>
+        <span class="t-compass-n">N</span>
       </div>
-      <div class="t-sep"></div>
-      <div id="hud-hearts" class="flex items-center gap-1 text-base leading-none font-bold text-rose-400" title="Shared Team Hearts">
-        <span class="text-emerald-300 text-xs font-extrabold">&#8734; Cozy</span>
+      <div class="t-sector-chip">
+        <div id="hud-sector" class="text-[11px] font-bold text-slate-100 whitespace-nowrap">
+          &#10022; S1/12 &middot; 0%
+        </div>
+        <div class="t-sep"></div>
+        <div class="flex items-center gap-1" title="Befriended Cute Animals (Press T near animals)">
+          <span class="t-critter-ico text-[11px] leading-none">&#10070;</span>
+          <span id="hud-friends" class="font-mono font-bold text-xs text-pink-300 tabular-nums">0</span>
+        </div>
       </div>
-      <div class="t-sep"></div>
-      <div class="flex items-center gap-1" title="Collect enough stars to unlock the Summit Goal Pads">
-        <span class="t-star text-xs leading-none">&#10022;</span>
-        <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 253</span>
-        <span id="hud-star-req" class="text-[11px] font-bold text-emerald-300">&#10003; Cozy</span>
-      </div>
-      <div class="t-sep"></div>
-      <div class="flex items-center gap-1" title="Befriended Cute Animals (Press T near animals)">
-        <span class="t-critter-ico text-[11px] leading-none">&#10070;</span>
-        <span id="hud-friends" class="font-mono font-bold text-xs text-pink-300 tabular-nums">0</span>
-      </div>
-      <div class="t-sep"></div>
-      <span id="hud-time" class="font-mono font-bold text-xs text-emerald-300 tabular-nums" title="Run Timer">0:00.0</span>
     </div>
 
-    <!-- Top-Right: Red String Resonance + Genshin Skill Chips + Paimon Menu Drawer -->
+    <!-- Direct Child 2: Top-Right Minimalist Genshin Telemetry + Circular Gold Paimon Menu + Drawer -->
     <div class="pointer-events-auto flex flex-col items-end gap-1.5">
-      <div class="glass-pill t-hud-bar t-hud-right-bar rounded-full flex flex-wrap items-center justify-end gap-1.5">
+      <div class="t-top-right-strip">
+        <div class="t-icon-chip" title="Collect enough stars to unlock the Summit Goal Pads">
+          <span class="t-star text-xs leading-none">&#10022;</span>
+          <span id="hud-stars" class="font-mono font-bold text-xs tabular-nums">0 / 253</span>
+          <span id="hud-star-req" class="text-[11px] font-bold text-slate-400">(163 req)</span>
+        </div>
+        <div class="t-sep"></div>
+        <span id="hud-time" class="font-mono font-bold text-xs text-slate-100 tabular-nums" title="Run Timer">24:00.0</span>
+        <div class="t-sep"></div>
         <div id="hud-tether" class="text-[11px] font-mono font-bold text-rose-300 whitespace-nowrap px-1">
           Red String 12.0m &middot; Parallel
         </div>
-        <div class="t-sep"></div>
-        <div id="hud-ability" class="text-[11px] font-bold text-pink-300 whitespace-nowrap px-1">
-          <kbd class="t-kbd">F</kbd> Dash
-        </div>
-        <div id="hud-rescue" class="text-[11px] font-bold text-emerald-300 whitespace-nowrap px-1">
-          <kbd class="t-kbd">G</kbd> Rescue
-        </div>
-        <button id="btn-hud-drawer" class="hud-btn t-paimon-btn" type="button" title="Chapters, Mode &amp; Settings (Esc)">&#9881;<span class="t-hide-sm"> Menu</span></button>
+        <button id="btn-hud-drawer" class="hud-btn t-paimon-orb" type="button" title="Chapters, Mode &amp; Settings (Esc)">
+          <span class="t-paimon-ico">&#9881;</span><span class="t-hide-sm t-paimon-lbl">Menu</span>
+        </button>
       </div>
 
       <!-- Collapsible 3-Section Teyvat Menu Drawer -->
@@ -921,7 +1238,7 @@
 
         <div class="t-drawer-hdr">Graphics &amp; Audio</div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-gamemode" class="hud-btn active-emerald" type="button" title="Toggle Cozy Co-op vs Arcade Mode">&#10022; Cozy Co-op</button>
+          <button id="btn-gamemode" class="hud-btn active" type="button" title="Cycle Difficulty: Expedition (5 Hearts) / Abyssal (3 Hearts) / Cozy (Relaxed)">&#10022; Expedition &middot; 5 &#9829;</button>
           <button id="btn-shading" class="hud-btn active-sky" type="button" title="Toggle Genshin Cel Lit vs Flat Unlit (L)">&#10022; Cel Lit</button>
           <button id="btn-outline" class="hud-btn active-sky" type="button" title="Toggle Ink Outline (O)">Ink</button>
           <button id="btn-sound" class="hud-btn active-sky" type="button" title="Toggle Music &amp; SFX (M)">SFX</button>
@@ -932,23 +1249,32 @@
     </div>
   </div>
 
-  <!-- Live Picture-in-Picture "Partner Peek" Frame (Hold V or auto-pops on partner actions!) -->
-  <div id="pip-frame" class="hidden pointer-events-none absolute z-20 rounded-2xl" style="right:14px; bottom:54px;">
+  <!-- Live Picture-in-Picture "Partner Peek" Frame (Clear of Party Roster & Bottom-Right Skill Medallions!) -->
+  <div id="pip-frame" class="hidden pointer-events-none absolute z-20 rounded-2xl" style="right:14px; bottom:112px;">
     <div id="pip-label" class="px-2.5 py-1 text-[11px] font-bold text-white">
       &#10022; Partner's Realm &middot; Hold V
     </div>
   </div>
 
-  <!-- Uncluttered Translucent Center Banner: Quest Line, Dialogue Subtitle, Status Chips & Domain Toast -->
-  <div id="coop-banner" class="pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 px-2" style="top:54px; width:min(640px, 92vw);">
-    <div id="coop-hint" class="t-quest-line text-center">
-      Hana &amp; Ren begin in two unseen realms &mdash; weave their paths across 12 Sectors!
+  <!-- ===================================================================== -->
+  <!-- MID-LEFT GENSHIN QUEST OBJECTIVE SIDEBAR (Frees Top-Center 80% Sky!)  -->
+  <!-- ===================================================================== -->
+  <div id="coop-banner" class="pointer-events-none absolute z-20 t-quest-sidebar">
+    <div class="t-quest-card">
+      <div class="t-quest-head">
+        <span class="t-quest-diamond">&#10070;</span>
+        <span id="t-quest-title" class="t-quest-title">Sector 1 &middot; Blossom Gorge</span>
+        <span id="t-quest-dist" class="t-quest-dist tabular-nums">42m</span>
+      </div>
+      <div id="coop-hint" class="t-quest-line">
+        Hana &amp; Ren begin in two unseen realms &mdash; weave their paths across 12 Sectors!
+      </div>
     </div>
     <div id="story-pill" class="hidden pointer-events-none story-pill">
       <span id="story-speaker" class="story-speaker story-speaker-girl">&#10022; Hana</span>
       <span id="story-text" class="text-slate-100 text-left"></span>
     </div>
-    <div class="flex flex-wrap items-center justify-center gap-1.5">
+    <div class="t-status-chip-row">
       <div id="hud-combo" class="hidden glass-pill rounded-full px-3 py-1 text-[11px] font-extrabold text-amber-300 whitespace-nowrap">
         &#10022; Harmony 1.0x
       </div>
@@ -959,9 +1285,86 @@
         &#10022; DESERT WIND!
       </div>
     </div>
-    <div id="toast-banner" class="pointer-events-none opacity-0 transition-all duration-300" style="max-width:90vw;">
+    <div id="toast-banner" class="pointer-events-none opacity-0 transition-all duration-300 t-toast-wrap">
       <div id="toast-text" class="t-domain-toast"></div>
     </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MID-RIGHT AUTHENTIC GENSHIN PARTY ROSTER (Clickable Swap, Desktop)    -->
+  <!-- ===================================================================== -->
+  <div id="t-party-roster" class="pointer-events-auto absolute z-20 t-party-roster">
+    <button id="t-party-girl" class="t-party-slot active" type="button" title="Click or press Tab to play as Hana (Anemo Spark Mover)">
+      <span class="t-party-chevron">&#9664;</span>
+      <span class="t-party-meta">
+        <span class="t-party-name">Hana <span class="t-party-elem t-elem-anemo">Anemo</span></span>
+        <span class="t-party-hp-track"><span id="t-party-girl-hp" class="t-party-hp-fill" style="width:100%;"></span></span>
+      </span>
+      <span class="t-vision-orb t-vision-anemo">&#10022;</span>
+      <span class="t-slot-num">1</span>
+    </button>
+    <button id="t-party-boy" class="t-party-slot" type="button" title="Click or press Tab to play as Ren (Geo Heavy Anchor)">
+      <span class="t-party-chevron">&#9664;</span>
+      <span class="t-party-meta">
+        <span class="t-party-name">Ren <span class="t-party-elem t-elem-geo">Geo</span></span>
+        <span class="t-party-hp-track"><span id="t-party-boy-hp" class="t-party-hp-fill" style="width:100%;"></span></span>
+      </span>
+      <span class="t-vision-orb t-vision-geo">&#10070;</span>
+      <span class="t-slot-num">2</span>
+    </button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- DIEGETIC WORLD-SPACE OVERLAYS (Stamina Wheel + 3D Floating Waypoint)  -->
+  <!-- ===================================================================== -->
+  <div id="t-stamina-ring" class="pointer-events-none absolute z-20 t-stamina-ring" style="opacity:0;">
+    <svg viewBox="0 0 36 36" width="34" height="34">
+      <circle class="t-stam-bg" cx="18" cy="18" r="13"></circle>
+      <circle id="t-stamina-arc" class="t-stam-fg" cx="18" cy="18" r="13" stroke-dasharray="81.68" stroke-dashoffset="0"></circle>
+    </svg>
+  </div>
+
+  <div id="t-world-waypoint" class="pointer-events-none hidden absolute z-20 t-world-waypoint">
+    <div class="t-wp-diamond"><span>&#10070;</span></div>
+    <div id="t-wp-dist" class="t-wp-dist tabular-nums">42m</div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM-CENTER GENSHIN EMERALD HP BAR (Houses visible #hud-hearts!)    -->
+  <!-- ===================================================================== -->
+  <div id="t-hp-wrap" class="pointer-events-none absolute z-20 t-hp-wrap">
+    <div class="t-hp-header">
+      <div id="hud-hearts" class="flex items-center gap-1 text-xs leading-none font-bold text-rose-400" title="Shared Team Hearts">
+        <span class="text-rose-400">&#9829;</span><span class="text-rose-400">&#9829;</span><span class="text-rose-400">&#9829;</span><span class="text-rose-400">&#9829;</span><span class="text-rose-400">&#9829;</span>
+      </div>
+    </div>
+    <div class="t-hp-track">
+      <div id="t-hp-fill" class="t-hp-fill" style="width:100%;"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM-RIGHT CIRCULAR ELEMENTAL SKILL [F] & BURST [G] MEDALLIONS      -->
+  <!-- ===================================================================== -->
+  <div id="t-skill-cluster" class="pointer-events-auto absolute z-20 t-skill-cluster">
+    <button id="t-skill-btn" class="t-medallion t-medallion-skill" type="button" title="Elemental Skill: Dash / Anchor Slam (F)">
+      <span class="t-med-ico">&#10022;</span>
+      <span id="t-skill-cd" class="t-med-cd"></span>
+      <span id="hud-ability" class="t-med-badge text-[11px] font-bold text-pink-300 whitespace-nowrap">
+        <kbd class="t-kbd">F</kbd> Dash
+      </span>
+    </button>
+    <button id="t-burst-btn" class="t-medallion t-medallion-burst" type="button" title="Elemental Resonance / Clutch Tether Rescue (G)">
+      <svg class="t-burst-svg" viewBox="0 0 64 64" width="64" height="64">
+        <circle class="t-burst-track" cx="32" cy="32" r="29"></circle>
+        <circle id="t-burst-ring" class="t-burst-arc" cx="32" cy="32" r="29" stroke-dasharray="182.21" stroke-dashoffset="182.21"></circle>
+      </svg>
+      <span class="t-med-ico t-med-ico-burst">&#10070;</span>
+      <span id="t-burst-cd" class="t-med-cd"></span>
+      <span id="hud-rescue" class="t-med-badge text-[11px] font-bold text-emerald-300 whitespace-nowrap">
+        <kbd class="t-kbd">G</kbd> Rescue
+      </span>
+    </button>
   </div>
 
   <!-- Online 2P WebRTC Co-op Modal -->
@@ -1063,7 +1466,7 @@
   </div>
 
   <!-- Interactive Animal Petting & Mechanism Prompt (Genshin Golden [T] Interact Pill) -->
-  <div id="critter-prompt-wrap" class="pointer-events-none hidden absolute left-1/2 -translate-x-1/2 z-20" style="bottom:56px; max-width:min(440px, calc(100vw - 24px));">
+  <div id="critter-prompt-wrap" class="pointer-events-none hidden absolute left-1/2 -translate-x-1/2 z-20" style="bottom:76px; max-width:min(440px, calc(100vw - 24px));">
     <button id="btn-critter-interact" type="button" class="pointer-events-auto cursor-pointer whitespace-nowrap">
       <kbd class="t-kbd t-kbd-gold">T</kbd><span>Pet Companion</span>
     </button>
