@@ -1,0 +1,1562 @@
+{
+  "grass_island": {
+    "vCount": 324,
+    "iCount": 324,
+    "pMin": [
+      -0.53,
+      -1,
+      -0.53
+    ],
+    "pScale": [
+      1.06,
+      1,
+      1.06
+    ],
+    "worldH": 1
+  },
+  "sand_island": {
+    "vCount": 144,
+    "iCount": 144,
+    "pMin": [
+      -0.5151,
+      -1,
+      -0.5151
+    ],
+    "pScale": [
+      1.0302,
+      1,
+      1.0302
+    ],
+    "worldH": 1
+  },
+  "ice_island": {
+    "vCount": 324,
+    "iCount": 324,
+    "pMin": [
+      -0.5253,
+      -1,
+      -0.5253
+    ],
+    "pScale": [
+      1.0506,
+      1,
+      1.0506
+    ],
+    "worldH": 1
+  },
+  "coral_island": {
+    "vCount": 144,
+    "iCount": 144,
+    "pMin": [
+      -0.5151,
+      -1,
+      -0.5151
+    ],
+    "pScale": [
+      1.0302,
+      1,
+      1.0302
+    ],
+    "worldH": 1
+  },
+  "wood_bridge": {
+    "vCount": 360,
+    "iCount": 360,
+    "pMin": [
+      -0.5,
+      -0.26,
+      -0.5
+    ],
+    "pScale": [
+      1,
+      0.48,
+      1
+    ],
+    "worldH": 1
+  },
+  "drawbridge": {
+    "vCount": 1692,
+    "iCount": 1692,
+    "pMin": [
+      -0.52,
+      -0.29,
+      -0.565
+    ],
+    "pScale": [
+      1.04,
+      0.855,
+      1.075
+    ],
+    "worldH": 1
+  },
+  "mover_platform": {
+    "vCount": 1272,
+    "iCount": 1272,
+    "pMin": [
+      -0.522,
+      -0.5,
+      -0.522
+    ],
+    "pScale": [
+      1.044,
+      0.50905,
+      1.044
+    ],
+    "worldH": 1
+  },
+  "coop_lift": {
+    "vCount": 1560,
+    "iCount": 1560,
+    "pMin": [
+      -0.52,
+      -0.58,
+      -0.52
+    ],
+    "pScale": [
+      1.04,
+      0.85,
+      1.04
+    ],
+    "worldH": 1
+  },
+  "bounce_pad": {
+    "vCount": 6162,
+    "iCount": 6162,
+    "pMin": [
+      -0.9711,
+      0,
+      -0.99072
+    ],
+    "pScale": [
+      1.94221,
+      1.06,
+      1.93072
+    ],
+    "worldH": 1
+  },
+  "pressure_plate": {
+    "vCount": 864,
+    "iCount": 864,
+    "pMin": [
+      -1.18,
+      0,
+      -1.18
+    ],
+    "pScale": [
+      2.36,
+      0.20495,
+      2.36
+    ],
+    "worldH": 1
+  },
+  "coop_lever": {
+    "vCount": 324,
+    "iCount": 324,
+    "pMin": [
+      -0.5192,
+      0,
+      -0.5192
+    ],
+    "pScale": [
+      1.0384,
+      1.58,
+      1.0384
+    ],
+    "worldH": 1
+  },
+  "energy_gate": {
+    "vCount": 540,
+    "iCount": 540,
+    "pMin": [
+      -0.5462,
+      0,
+      -0.3186
+    ],
+    "pScale": [
+      1.0924,
+      2.48,
+      0.6372
+    ],
+    "worldH": 1
+  },
+  "hazard_bumper": {
+    "vCount": 2556,
+    "iCount": 2556,
+    "pMin": [
+      -1.11047,
+      0,
+      -0.495
+    ],
+    "pScale": [
+      2.22095,
+      1.10259,
+      0.99
+    ],
+    "worldH": 1
+  },
+  "pine_tree": {
+    "vCount": 552,
+    "iCount": 552,
+    "pMin": [
+      -0.92,
+      0,
+      -0.92
+    ],
+    "pScale": [
+      1.84,
+      2.51,
+      1.84
+    ],
+    "worldH": 1
+  },
+  "blossom_tree": {
+    "vCount": 1764,
+    "iCount": 1764,
+    "pMin": [
+      -0.92,
+      0,
+      -0.7794
+    ],
+    "pScale": [
+      1.86,
+      2.4,
+      1.55879
+    ],
+    "worldH": 1
+  },
+  "cactus_pillar": {
+    "vCount": 1488,
+    "iCount": 1488,
+    "pMin": [
+      -0.64,
+      0,
+      -0.28
+    ],
+    "pScale": [
+      1.33,
+      2.41,
+      0.56
+    ],
+    "worldH": 1
+  },
+  "pyramid_obelisk": {
+    "vCount": 72,
+    "iCount": 72,
+    "pMin": [
+      -0.475,
+      0,
+      -0.475
+    ],
+    "pScale": [
+      0.95,
+      2.51,
+      0.95
+    ],
+    "worldH": 1
+  },
+  "ice_crystal": {
+    "vCount": 216,
+    "iCount": 216,
+    "pMin": [
+      -0.52,
+      -0.03,
+      -0.36373
+    ],
+    "pScale": [
+      1.1,
+      2.16,
+      0.75158
+    ],
+    "worldH": 1
+  },
+  "coral_arch": {
+    "vCount": 1236,
+    "iCount": 1236,
+    "pMin": [
+      -1.0652,
+      0,
+      -0.2852
+    ],
+    "pScale": [
+      2.1304,
+      1.85484,
+      0.61933
+    ],
+    "worldH": 1
+  },
+  "goal_pad_arch": {
+    "vCount": 12384,
+    "iCount": 12384,
+    "pMin": [
+      -4.02,
+      -0.12,
+      -0.82997
+    ],
+    "pScale": [
+      8.04,
+      5.76,
+      1.68044
+    ],
+    "worldH": 1
+  },
+  "star": {
+    "vCount": 60,
+    "iCount": 60,
+    "pMin": [
+      -0.43749,
+      -0.37215,
+      -0.14
+    ],
+    "pScale": [
+      0.87497,
+      0.83215,
+      0.28
+    ],
+    "worldH": 1
+  },
+  "cloud": {
+    "vCount": 1080,
+    "iCount": 1080,
+    "pMin": [
+      -1.9035,
+      -0.72,
+      -0.95
+    ],
+    "pScale": [
+      3.82848,
+      1.67,
+      1.9
+    ],
+    "worldH": 1
+  },
+  "shadow": {
+    "vCount": 72,
+    "iCount": 72,
+    "pMin": [
+      -1,
+      0,
+      -1
+    ],
+    "pScale": [
+      2,
+      0.0001,
+      2
+    ],
+    "worldH": 1
+  },
+  "ring": {
+    "vCount": 144,
+    "iCount": 144,
+    "pMin": [
+      -0.74,
+      0,
+      -0.74
+    ],
+    "pScale": [
+      1.48,
+      0.0001,
+      1.48
+    ],
+    "worldH": 1
+  },
+  "particle": {
+    "vCount": 72,
+    "iCount": 72,
+    "pMin": [
+      -0.065,
+      -0.15,
+      -0.065
+    ],
+    "pScale": [
+      0.13,
+      0.3,
+      0.13
+    ],
+    "worldH": 1
+  },
+  "petal_mote": {
+    "vCount": 12,
+    "iCount": 12,
+    "pMin": [
+      -0.075,
+      -0.01,
+      -0.1
+    ],
+    "pScale": [
+      0.15,
+      0.03,
+      0.21
+    ],
+    "worldH": 1
+  },
+  "tether_seg": {
+    "vCount": 36,
+    "iCount": 36,
+    "pMin": [
+      -0.0042,
+      -0.00364,
+      -0.5
+    ],
+    "pScale": [
+      0.0084,
+      0.00727,
+      1
+    ],
+    "worldH": 1
+  },
+  "red_knot": {
+    "vCount": 384,
+    "iCount": 384,
+    "pMin": [
+      -0.036,
+      -0.046,
+      -0.03424
+    ],
+    "pScale": [
+      0.072,
+      0.062,
+      0.07765
+    ],
+    "worldH": 1
+  },
+  "resonance_crystal": {
+    "vCount": 240,
+    "iCount": 240,
+    "pMin": [
+      -1.02,
+      -0.895,
+      -1.02
+    ],
+    "pScale": [
+      2.04,
+      1.89,
+      2.04
+    ],
+    "worldH": 1
+  },
+  "anchor_rune": {
+    "vCount": 192,
+    "iCount": 192,
+    "pMin": [
+      -1.22,
+      0.06,
+      -1.22
+    ],
+    "pScale": [
+      2.44,
+      0.56,
+      2.44
+    ],
+    "worldH": 1
+  },
+  "rune_crate": {
+    "vCount": 432,
+    "iCount": 432,
+    "pMin": [
+      -0.6891,
+      0.01,
+      -0.57
+    ],
+    "pScale": [
+      1.3782,
+      1.13,
+      1.14
+    ],
+    "worldH": 1
+  },
+  "timed_switch": {
+    "vCount": 1116,
+    "iCount": 1116,
+    "pMin": [
+      -1.08,
+      0,
+      -1.08
+    ],
+    "pScale": [
+      2.16,
+      1.4,
+      2.16
+    ],
+    "worldH": 1
+  },
+  "wind_fan": {
+    "vCount": 2952,
+    "iCount": 2952,
+    "pMin": [
+      -1.28,
+      0,
+      -1.26055
+    ],
+    "pScale": [
+      2.56,
+      0.41,
+      2.52111
+    ],
+    "worldH": 1
+  },
+  "fan_blades": {
+    "vCount": 804,
+    "iCount": 804,
+    "pMin": [
+      -0.72715,
+      0.17,
+      -0.80813
+    ],
+    "pScale": [
+      1.53715,
+      0.25,
+      1.61626
+    ],
+    "worldH": 1
+  },
+  "warp_portal": {
+    "vCount": 11844,
+    "iCount": 11844,
+    "pMin": [
+      -1.45,
+      0,
+      -0.62
+    ],
+    "pScale": [
+      2.9,
+      2.71,
+      1.82
+    ],
+    "worldH": 1
+  },
+  "cracked_barrier": {
+    "vCount": 348,
+    "iCount": 348,
+    "pMin": [
+      -0.8285,
+      0.01779,
+      -0.48
+    ],
+    "pScale": [
+      1.63341,
+      2.22669,
+      0.97769
+    ],
+    "worldH": 1
+  },
+  "lock_curtain": {
+    "vCount": 36,
+    "iCount": 36,
+    "pMin": [
+      -0.5,
+      0,
+      -0.07
+    ],
+    "pScale": [
+      1,
+      1,
+      0.14
+    ],
+    "worldH": 1
+  },
+  "lock_cage": {
+    "vCount": 36,
+    "iCount": 36,
+    "pMin": [
+      -0.5,
+      0,
+      -0.5
+    ],
+    "pScale": [
+      1,
+      1,
+      1
+    ],
+    "worldH": 1
+  },
+  "cliff_forest": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.638,
+      -1,
+      -0.638
+    ],
+    "pScale": [
+      1.276,
+      1,
+      1.276
+    ],
+    "worldH": 1
+  },
+  "cliff_desert": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.6496,
+      -1,
+      -0.6496
+    ],
+    "pScale": [
+      1.2992,
+      1,
+      1.2992
+    ],
+    "worldH": 1
+  },
+  "cliff_arctic": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.6156,
+      -1,
+      -0.6156
+    ],
+    "pScale": [
+      1.2312,
+      1,
+      1.2312
+    ],
+    "worldH": 1
+  },
+  "cliff_ocean": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.638,
+      -1,
+      -0.638
+    ],
+    "pScale": [
+      1.276,
+      1,
+      1.276
+    ],
+    "worldH": 1
+  },
+  "rooftop_pillar": {
+    "vCount": 192,
+    "iCount": 192,
+    "pMin": [
+      -0.61,
+      -1,
+      -0.61
+    ],
+    "pScale": [
+      1.22,
+      1,
+      1.22
+    ],
+    "worldH": 1
+  },
+  "ridge_forest": {
+    "vCount": 144,
+    "iCount": 144,
+    "pMin": [
+      -0.6128,
+      0,
+      -0.5814
+    ],
+    "pScale": [
+      1.1942,
+      0.97,
+      1.1628
+    ],
+    "worldH": 1
+  },
+  "ridge_desert": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.6136,
+      0,
+      -0.6136
+    ],
+    "pScale": [
+      1.2272,
+      0.99,
+      1.2272
+    ],
+    "worldH": 1
+  },
+  "ridge_arctic": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.5916,
+      0,
+      -0.5916
+    ],
+    "pScale": [
+      1.1832,
+      1.03,
+      1.1832
+    ],
+    "worldH": 1
+  },
+  "ridge_ocean": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.5865,
+      0,
+      -0.5865
+    ],
+    "pScale": [
+      1.173,
+      0.98,
+      1.173
+    ],
+    "worldH": 1
+  },
+  "vista_forest": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.6056,
+      0,
+      -0.5212
+    ],
+    "pScale": [
+      1.2182,
+      0.96,
+      1.1224
+    ],
+    "worldH": 1
+  },
+  "vista_desert": {
+    "vCount": 72,
+    "iCount": 72,
+    "pMin": [
+      -0.69,
+      0,
+      -0.55
+    ],
+    "pScale": [
+      1.369,
+      0.88,
+      1.203
+    ],
+    "worldH": 1
+  },
+  "vista_arctic": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.5952,
+      0,
+      -0.5704
+    ],
+    "pScale": [
+      1.1904,
+      1.04,
+      1.1408
+    ],
+    "worldH": 1
+  },
+  "vista_ocean": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.5856,
+      0,
+      -0.5412
+    ],
+    "pScale": [
+      1.1712,
+      0.92,
+      1.1224
+    ],
+    "worldH": 1
+  },
+  "nat_barrier_forest": {
+    "vCount": 1188,
+    "iCount": 1188,
+    "pMin": [
+      -0.535,
+      0,
+      -0.253
+    ],
+    "pScale": [
+      1.07,
+      1.12,
+      0.506
+    ],
+    "worldH": 1
+  },
+  "nat_barrier_desert": {
+    "vCount": 3972,
+    "iCount": 3972,
+    "pMin": [
+      -0.52,
+      0,
+      -0.23368
+    ],
+    "pScale": [
+      1.04,
+      1.11,
+      0.46737
+    ],
+    "worldH": 1
+  },
+  "nat_barrier_arctic": {
+    "vCount": 1416,
+    "iCount": 1416,
+    "pMin": [
+      -0.536,
+      0,
+      -0.2552
+    ],
+    "pScale": [
+      1.072,
+      1.17,
+      0.5104
+    ],
+    "worldH": 1
+  },
+  "nat_barrier_ocean": {
+    "vCount": 1872,
+    "iCount": 1872,
+    "pMin": [
+      -0.534,
+      0,
+      -0.2508
+    ],
+    "pScale": [
+      1.068,
+      1.13,
+      0.5016
+    ],
+    "worldH": 1
+  },
+  "ruin_seal_gate": {
+    "vCount": 3336,
+    "iCount": 3336,
+    "pMin": [
+      -0.5,
+      0,
+      -0.42
+    ],
+    "pScale": [
+      1,
+      1,
+      0.84
+    ],
+    "worldH": 1
+  },
+  "ruin_seal_bollard": {
+    "vCount": 1032,
+    "iCount": 1032,
+    "pMin": [
+      -0.535,
+      0,
+      -0.26154
+    ],
+    "pScale": [
+      1.07,
+      0.93,
+      0.52308
+    ],
+    "worldH": 1
+  },
+  "trap_forest": {
+    "vCount": 9912,
+    "iCount": 9912,
+    "pMin": [
+      -0.5268,
+      -0.61,
+      -0.58737
+    ],
+    "pScale": [
+      1.0536,
+      0.99262,
+      1.17474
+    ],
+    "worldH": 1
+  },
+  "trap_desert": {
+    "vCount": 1812,
+    "iCount": 1812,
+    "pMin": [
+      -0.505,
+      -0.7,
+      -0.505
+    ],
+    "pScale": [
+      1.01,
+      0.88,
+      1.01
+    ],
+    "worldH": 1
+  },
+  "trap_arctic": {
+    "vCount": 672,
+    "iCount": 672,
+    "pMin": [
+      -0.51,
+      -0.7,
+      -0.51
+    ],
+    "pScale": [
+      1.02,
+      1.04,
+      1.01
+    ],
+    "worldH": 1
+  },
+  "trap_ocean": {
+    "vCount": 1824,
+    "iCount": 1824,
+    "pMin": [
+      -0.505,
+      -0.7,
+      -0.505
+    ],
+    "pScale": [
+      1.01,
+      0.94,
+      1.01
+    ],
+    "worldH": 1
+  },
+  "det_flower_tuft": {
+    "vCount": 288,
+    "iCount": 288,
+    "pMin": [
+      -0.21,
+      -0.01,
+      -0.19
+    ],
+    "pScale": [
+      0.42,
+      0.42,
+      0.375
+    ],
+    "worldH": 1
+  },
+  "det_mushroom_cluster": {
+    "vCount": 792,
+    "iCount": 792,
+    "pMin": [
+      -0.32,
+      0,
+      -0.22266
+    ],
+    "pScale": [
+      0.62266,
+      0.44,
+      0.47189
+    ],
+    "worldH": 1
+  },
+  "det_forest_lantern": {
+    "vCount": 276,
+    "iCount": 276,
+    "pMin": [
+      -0.186,
+      0,
+      -0.186
+    ],
+    "pScale": [
+      0.606,
+      1.17,
+      0.372
+    ],
+    "worldH": 1
+  },
+  "det_desert_urn": {
+    "vCount": 540,
+    "iCount": 540,
+    "pMin": [
+      -0.27,
+      -0.02,
+      -0.25679
+    ],
+    "pScale": [
+      0.54,
+      0.61,
+      0.51357
+    ],
+    "worldH": 1
+  },
+  "det_desert_agave": {
+    "vCount": 408,
+    "iCount": 408,
+    "pMin": [
+      -0.25,
+      0,
+      -0.22588
+    ],
+    "pScale": [
+      0.5,
+      0.44,
+      0.45177
+    ],
+    "worldH": 1
+  },
+  "det_desert_brazier": {
+    "vCount": 588,
+    "iCount": 588,
+    "pMin": [
+      -0.32,
+      0,
+      -0.30434
+    ],
+    "pScale": [
+      0.64,
+      1.24,
+      0.60868
+    ],
+    "worldH": 1
+  },
+  "det_ice_cluster": {
+    "vCount": 108,
+    "iCount": 108,
+    "pMin": [
+      -0.26,
+      0,
+      -0.155
+    ],
+    "pScale": [
+      0.515,
+      0.72,
+      0.335
+    ],
+    "worldH": 1
+  },
+  "det_mini_snowman": {
+    "vCount": 924,
+    "iCount": 924,
+    "pMin": [
+      -0.24,
+      0,
+      -0.22825
+    ],
+    "pScale": [
+      0.48,
+      0.74,
+      0.46754
+    ],
+    "worldH": 1
+  },
+  "det_snow_lantern": {
+    "vCount": 168,
+    "iCount": 168,
+    "pMin": [
+      -0.2,
+      0,
+      -0.2
+    ],
+    "pScale": [
+      0.4,
+      1.32,
+      0.4
+    ],
+    "worldH": 1
+  },
+  "det_starfish": {
+    "vCount": 324,
+    "iCount": 324,
+    "pMin": [
+      -0.19944,
+      -0.01,
+      -0.22217
+    ],
+    "pScale": [
+      0.42944,
+      0.12,
+      0.44434
+    ],
+    "worldH": 1
+  },
+  "det_pearl_clam": {
+    "vCount": 780,
+    "iCount": 780,
+    "pMin": [
+      -0.2663,
+      -0.02,
+      -0.23045
+    ],
+    "pScale": [
+      0.53259,
+      0.46,
+      0.44753
+    ],
+    "worldH": 1
+  },
+  "det_coral_lamp": {
+    "vCount": 336,
+    "iCount": 336,
+    "pMin": [
+      -0.22,
+      0,
+      -0.20923
+    ],
+    "pScale": [
+      0.44,
+      1.04,
+      0.41846
+    ],
+    "worldH": 1
+  },
+  "critter_heart": {
+    "vCount": 636,
+    "iCount": 636,
+    "pMin": [
+      -0.3,
+      -0.15,
+      -0.11413
+    ],
+    "pScale": [
+      0.6,
+      0.47,
+      0.22825
+    ],
+    "worldH": 1
+  },
+  "rune_pillar": {
+    "vCount": 216,
+    "iCount": 216,
+    "pMin": [
+      -0.483,
+      0,
+      -0.483
+    ],
+    "pScale": [
+      0.966,
+      1.58,
+      0.966
+    ],
+    "worldH": 1
+  },
+  "sync_pad": {
+    "vCount": 1752,
+    "iCount": 1752,
+    "pMin": [
+      -1.28,
+      0,
+      -1.28
+    ],
+    "pScale": [
+      2.56,
+      0.2466,
+      2.56
+    ],
+    "worldH": 1
+  },
+  "mirror_pedestal": {
+    "vCount": 5688,
+    "iCount": 5688,
+    "pMin": [
+      -0.76777,
+      0,
+      -0.49
+    ],
+    "pScale": [
+      1.53554,
+      2.156,
+      0.98
+    ],
+    "worldH": 1
+  },
+  "beam_receiver": {
+    "vCount": 684,
+    "iCount": 684,
+    "pMin": [
+      -0.38,
+      0,
+      -0.38
+    ],
+    "pScale": [
+      0.76,
+      1.92,
+      0.76
+    ],
+    "worldH": 1
+  },
+  "dash_ring": {
+    "vCount": 2592,
+    "iCount": 2592,
+    "pMin": [
+      -1.13,
+      -1.1185,
+      -0.44847
+    ],
+    "pScale": [
+      2.26,
+      2.237,
+      0.89693
+    ],
+    "worldH": 1
+  },
+  "paw_totem": {
+    "vCount": 2688,
+    "iCount": 2688,
+    "pMin": [
+      -1.34,
+      0,
+      -1.34
+    ],
+    "pScale": [
+      2.68,
+      0.43,
+      2.68
+    ],
+    "worldH": 1
+  },
+  "chime_bell": {
+    "vCount": 1104,
+    "iCount": 1104,
+    "pMin": [
+      -0.7,
+      0,
+      -0.37047
+    ],
+    "pScale": [
+      1.08,
+      1.84,
+      0.74095
+    ],
+    "worldH": 1
+  },
+  "flame_brazier": {
+    "vCount": 1344,
+    "iCount": 1344,
+    "pMin": [
+      -0.63,
+      0,
+      -0.63
+    ],
+    "pScale": [
+      1.26,
+      1.84,
+      1.26
+    ],
+    "worldH": 1
+  },
+  "flip_tile": {
+    "vCount": 252,
+    "iCount": 252,
+    "pMin": [
+      -0.8798,
+      0,
+      -0.8798
+    ],
+    "pScale": [
+      1.7596,
+      0.229,
+      1.7596
+    ],
+    "worldH": 1
+  },
+  "energy_orb": {
+    "vCount": 2568,
+    "iCount": 2568,
+    "pMin": [
+      -0.628,
+      -0.628,
+      -0.628
+    ],
+    "pScale": [
+      1.256,
+      1.256,
+      1.256
+    ],
+    "worldH": 1
+  },
+  "orb_socket": {
+    "vCount": 1344,
+    "iCount": 1344,
+    "pMin": [
+      -0.76,
+      0,
+      -0.76
+    ],
+    "pScale": [
+      1.52,
+      0.98,
+      1.52
+    ],
+    "worldH": 1
+  },
+  "target_crystal": {
+    "vCount": 96,
+    "iCount": 96,
+    "pMin": [
+      -0.38,
+      -0.7,
+      -0.32
+    ],
+    "pScale": [
+      0.76,
+      1.56,
+      0.64
+    ],
+    "worldH": 1
+  },
+  "charge_shrine": {
+    "vCount": 2304,
+    "iCount": 2304,
+    "pMin": [
+      -1.66,
+      0,
+      -1.63478
+    ],
+    "pScale": [
+      3.32,
+      1.12897,
+      3.26956
+    ],
+    "worldH": 1
+  },
+  "gem_pad": {
+    "vCount": 384,
+    "iCount": 384,
+    "pMin": [
+      -1.08,
+      0,
+      -1.08
+    ],
+    "pScale": [
+      2.16,
+      0.47,
+      2.16
+    ],
+    "worldH": 1
+  },
+  "color_dial": {
+    "vCount": 900,
+    "iCount": 900,
+    "pMin": [
+      -0.94,
+      0,
+      -0.91643
+    ],
+    "pScale": [
+      1.88,
+      1.66,
+      1.83286
+    ],
+    "worldH": 1
+  },
+  "sprint_gate": {
+    "vCount": 1008,
+    "iCount": 1008,
+    "pMin": [
+      -1.1185,
+      0,
+      -0.2415
+    ],
+    "pScale": [
+      2.237,
+      2.66,
+      0.483
+    ],
+    "worldH": 1
+  },
+  "wind_vane": {
+    "vCount": 9720,
+    "iCount": 9720,
+    "pMin": [
+      -1.10666,
+      0,
+      -0.58
+    ],
+    "pScale": [
+      2.21333,
+      2.54666,
+      1.16
+    ],
+    "worldH": 1
+  },
+  "roll_ball": {
+    "vCount": 2532,
+    "iCount": 2532,
+    "pMin": [
+      -0.552,
+      -0.00983,
+      -0.552
+    ],
+    "pScale": [
+      1.104,
+      1.05965,
+      1.104
+    ],
+    "worldH": 1
+  },
+  "sky_crown": {
+    "vCount": 9156,
+    "iCount": 9156,
+    "pMin": [
+      -0.68,
+      -0.248,
+      -0.77178
+    ],
+    "pScale": [
+      1.488,
+      1.036,
+      1.54356
+    ],
+    "worldH": 1
+  },
+  "sentinel_eye": {
+    "vCount": 12588,
+    "iCount": 12588,
+    "pMin": [
+      -0.62,
+      0,
+      -0.56
+    ],
+    "pScale": [
+      1.24,
+      1.73682,
+      1.15226
+    ],
+    "worldH": 1
+  },
+  "dance_stage": {
+    "vCount": 2208,
+    "iCount": 2208,
+    "pMin": [
+      -1.62,
+      0,
+      -1.62
+    ],
+    "pScale": [
+      3.24,
+      0.26897,
+      3.24
+    ],
+    "worldH": 1
+  },
+  "partner_mark_girl": {
+    "vCount": 1104,
+    "iCount": 1104,
+    "pMin": [
+      -0.75,
+      -1.1,
+      -0.17119
+    ],
+    "pScale": [
+      1.5,
+      1.85,
+      0.34238
+    ],
+    "worldH": 1
+  },
+  "partner_mark_boy": {
+    "vCount": 612,
+    "iCount": 612,
+    "pMin": [
+      -0.75,
+      -1.1,
+      -0.09
+    ],
+    "pScale": [
+      1.5,
+      1.85,
+      0.18
+    ],
+    "worldH": 1
+  },
+  "partner_mark_both": {
+    "vCount": 1104,
+    "iCount": 1104,
+    "pMin": [
+      -0.75,
+      -1.1,
+      -0.19021
+    ],
+    "pScale": [
+      1.5,
+      1.85,
+      0.38042
+    ],
+    "worldH": 1
+  },
+  "crumble_ledge": {
+    "vCount": 3888,
+    "iCount": 3888,
+    "pMin": [
+      -0.53482,
+      -0.7,
+      -0.54028
+    ],
+    "pScale": [
+      1.07582,
+      0.695,
+      1.00028
+    ],
+    "worldH": 1
+  },
+  "ping_beacon": {
+    "vCount": 2040,
+    "iCount": 2040,
+    "pMin": [
+      -0.56,
+      0,
+      -0.56
+    ],
+    "pScale": [
+      1.12,
+      2.86,
+      1.12
+    ],
+    "worldH": 1
+  },
+  "genshin_windmill_tower": {
+    "vCount": 10380,
+    "iCount": 10380,
+    "pMin": [
+      -1.5,
+      0,
+      -1.5
+    ],
+    "pScale": [
+      3,
+      5.8,
+      3.15
+    ],
+    "worldH": 1
+  },
+  "genshin_windmill_sails": {
+    "vCount": 3504,
+    "iCount": 3504,
+    "pMin": [
+      -2.36467,
+      -2.36467,
+      -0.13
+    ],
+    "pScale": [
+      4.72933,
+      4.72933,
+      0.36
+    ],
+    "worldH": 1
+  },
+  "genshin_waypoint": {
+    "vCount": 7692,
+    "iCount": 7692,
+    "pMin": [
+      -1.24,
+      0,
+      -1.24
+    ],
+    "pScale": [
+      2.48,
+      3.48,
+      2.48
+    ],
+    "worldH": 1
+  },
+  "genshin_ruin_arch": {
+    "vCount": 1032,
+    "iCount": 1032,
+    "pMin": [
+      -2.65,
+      0,
+      -0.4446
+    ],
+    "pScale": [
+      5.3,
+      3.39,
+      0.8892
+    ],
+    "worldH": 1
+  }
+}

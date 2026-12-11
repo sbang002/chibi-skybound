@@ -242,6 +242,103 @@ namespace ChibiSkybound
             return asset;
         }
 
+        private static string _prefabMetaJson;
+
+        public static LoadedAsset LoadPrefab(string key, float outlineWidth = 0.012f, bool painterly = false, float unlitMix = 0f, Color? tintOverride = null)
+        {
+            string tintKey = tintOverride.HasValue ? $"_{tintOverride.Value.r:F2}_{tintOverride.Value.g:F2}_{tintOverride.Value.b:F2}" : "";
+            string cacheKey = $"prefab_{key}_{outlineWidth:F3}_{(painterly ? 1 : 0)}_{unlitMix:F2}{tintKey}";
+            if (_cache.TryGetValue(cacheKey, out var cached)) return cached;
+
+            string root = Path.Combine(Application.streamingAssetsPath, "ChibiAssets", "prefabs");
+            string metaPath = Path.Combine(root, "prefabs_meta.json");
+            string binPath  = Path.Combine(root, key + ".bin.gz");
+
+            if (!File.Exists(metaPath) || !File.Exists(binPath))
+                return null;
+
+            if (_prefabMetaJson == null)
+                _prefabMetaJson = File.ReadAllText(metaPath);
+
+            if (!TryParseSubMeta(_prefabMetaJson, key, out int vCount, out int iCount, out Vector3 pMin, out Vector3 pScale, out float worldH))
+                return null;
+
+            string meshCacheKey = "prefab_mesh_" + key;
+            Mesh mesh;
+            if (_cache.TryGetValue(meshCacheKey, out var meshHolder) && meshHolder.mesh != null)
+            {
+                mesh = meshHolder.mesh;
+            }
+            else
+            {
+                byte[] raw = ReadGzip(binPath);
+                int off = 0;
+                var verts = new Vector3[vCount];
+                var tris  = new int[iCount];
+                var nrms  = new Vector3[vCount];
+                var cols  = new Color[vCount];
+
+                const float inv16 = 1f / 65535f;
+                const float inv7  = 1f / 127f;
+                const float inv8  = 1f / 255f;
+                bool useU32 = vCount > 65535;
+
+                for (int i = 0; i < vCount; i++)
+                {
+                    ushort px = BitConverter.ToUInt16(raw, off); off += 2;
+                    ushort py = BitConverter.ToUInt16(raw, off); off += 2;
+                    ushort pz = BitConverter.ToUInt16(raw, off); off += 2;
+                    verts[i] = new Vector3(
+                        pMin.x + px * inv16 * pScale.x,
+                        pMin.y + py * inv16 * pScale.y,
+                        pMin.z + pz * inv16 * pScale.z
+                    );
+                }
+                for (int i = 0; i < iCount; i++)
+                {
+                    if (useU32) { tris[i] = (int)BitConverter.ToUInt32(raw, off); off += 4; }
+                    else        { tris[i] = BitConverter.ToUInt16(raw, off); off += 2; }
+                }
+                for (int i = 0; i < vCount; i++)
+                {
+                    sbyte nx = (sbyte)raw[off++];
+                    sbyte ny = (sbyte)raw[off++];
+                    sbyte nz = (sbyte)raw[off++];
+                    nrms[i] = new Vector3(nx * inv7, ny * inv7, nz * inv7).normalized;
+                }
+                for (int i = 0; i < vCount; i++)
+                {
+                    byte r = raw[off++];
+                    byte g = raw[off++];
+                    byte b = raw[off++];
+                    cols[i] = new Color(r * inv8, g * inv8, b * inv8, 1f);
+                }
+
+                mesh = new Mesh { name = "Prefab_" + key };
+                if (vCount > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                mesh.vertices = verts;
+                mesh.normals = nrms;
+                mesh.colors = cols;
+                mesh.triangles = tris;
+                mesh.RecalculateBounds();
+                _cache[meshCacheKey] = new LoadedAsset { mesh = mesh, worldH = worldH };
+            }
+
+            var mat = new Material(GetToonShader());
+            mat.SetColor("_Color", tintOverride ?? Color.white);
+            mat.SetColor("_SideColor", Color.white);
+            mat.SetColor("_OutlineColor", new Color(0.18f, 0.13f, 0.12f, 1f)); // Warm-espresso Chibi ink!
+            mat.SetFloat("_UseVertexColor", 1f);
+            mat.SetFloat("_PainterlyTerrain", painterly ? 1f : 0f);
+            mat.SetFloat("_WaterMode", 0f);
+            mat.SetFloat("_OutlineWidth", outlineWidth);
+            mat.SetFloat("_UnlitMix", unlitMix);
+
+            var asset = new LoadedAsset { mesh = mesh, material = mat, worldH = worldH > 0.1f ? worldH : 1f };
+            _cache[cacheKey] = asset;
+            return asset;
+        }
+
         private static byte[] ReadGzip(string path)
         {
             using (var fs = File.OpenRead(path))
