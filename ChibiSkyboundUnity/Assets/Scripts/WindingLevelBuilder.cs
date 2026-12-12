@@ -113,11 +113,8 @@ namespace ChibiSkybound
 
         private void SpawnWindmill(Vector3 pos, float scale = 1.0f, float yawDeg = 0f)
         {
-            var tower = SpawnPrefab("genshin_windmill_tower", pos, Vector3.one * scale, Quaternion.Euler(0f, yawDeg, 0f), 0.014f);
-            var sails = SpawnPrefab("genshin_windmill_sails", Vector3.zero, Vector3.one, Quaternion.identity, 0.012f);
-            sails.transform.SetParent(tower.transform, false);
-            sails.transform.localPosition = new Vector3(0f, 3.85f, 1.32f);
-            sails.AddComponent<SpinProp>().speedDeg = 28f;
+            // Local 3D Forge sculpted Mondstadt Windmill includes integrated sails!
+            SpawnPrefab("genshin_windmill_tower", pos, Vector3.one * scale, Quaternion.Euler(0f, yawDeg, 0f), 0.014f);
         }
 
         public void BuildChapter(ChapterConfig cfg, out Vector3 girlSpawn, out Vector3 boySpawn)

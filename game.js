@@ -2213,6 +2213,52 @@ async function __bootChibiSkybound() {
     })(),
   };
 
+  // Stream Local 3D Forge v13 sculpted 3D meshes (generated from the 2D Nano Banana art) into PREFABS!
+  const FORGED_MESHES = {};
+  async function loadForgedPrefabAsset(key, meta) {
+    const raw = await fetchGunzip(`assets/forged/${key}.bin.gz`);
+    const vCount = meta.vCount, iCount = meta.iCount;
+    let off = 0;
+    const posQ = new Uint16Array(raw.buffer, off, vCount * 3); off += vCount * 6;
+    const idx  = new Uint16Array(raw.buffer, off, iCount);     off += iCount * 2;
+    const nrmQ = new Int8Array(raw.buffer, off, vCount * 3);   off += vCount * 3;
+    const colQ = new Uint8Array(raw.buffer, off, vCount * 3);  off += vCount * 3;
+
+    const pos = new Float32Array(vCount * 3);
+    const nrm = new Float32Array(vCount * 3);
+    const col = new Float32Array(vCount * 3);
+    const [mx, my, mz] = meta.pMin;
+    const [sx, sy, sz] = meta.pScale;
+    const inv16 = 1.0 / 65535.0, inv7 = 1.0 / 127.0, inv8 = 1.0 / 255.0;
+    for (let i = 0; i < vCount; i++) {
+      const i3 = i * 3;
+      pos[i3]     = mx + posQ[i3]   * inv16 * sx;
+      pos[i3 + 1] = my + posQ[i3+1] * inv16 * sy;
+      pos[i3 + 2] = mz + posQ[i3+2] * inv16 * sz;
+      nrm[i3]     = nrmQ[i3]   * inv7;
+      nrm[i3 + 1] = nrmQ[i3+1] * inv7;
+      nrm[i3 + 2] = nrmQ[i3+2] * inv7;
+      col[i3]     = colQ[i3]   * inv8;
+      col[i3 + 1] = colQ[i3+1] * inv8;
+      col[i3 + 2] = colQ[i3+2] * inv8;
+    }
+    const bPos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bPos); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+    const bNrm = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bNrm); gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.STATIC_DRAW);
+    const bCol = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bCol); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
+    const bIdx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    return { bPos, bNrm, bCol, bIdx, iCount, idxType: gl.UNSIGNED_SHORT, isForged: true };
+  }
+  fetchJsonAsset("assets/forged/forged_meta.json").then((fm) => {
+    if (!fm) return;
+    Object.keys(fm).forEach((k) => {
+      if (!fm[k].overridePrefab) return;
+      loadForgedPrefabAsset(k, fm[k]).then((mesh) => {
+        FORGED_MESHES[k] = mesh;
+        PREFABS[k] = mesh;
+      }).catch((e) => console.warn("Forged prefab skip:", k, e));
+    });
+  }).catch(() => {});
+
   // =========================================================================
   // 5. PROCEDURAL WEB AUDIO SYNTHESIZER (WITH MASTER COMPRESSOR & CLEANUP)
   // =========================================================================
@@ -9815,11 +9861,13 @@ async function __bootChibiSkybound() {
       if (!inRealm(lm.x, lm.z, lm.kind === "windmill" ? 28.0 : 14.0)) continue;
       if (lm.kind === "windmill") {
         drawWorldMesh(PREFABS.genshin_windmill_tower, mat4TRS(lm.x, lm.y, lm.z, lm.yaw, 0, 0, lm.s, lm.s, lm.s, _mTRS));
-        const hubX = lm.x + Math.sin(lm.yaw) * 0.96 * lm.s;
-        const hubY = lm.y + 3.85 * lm.s;
-        const hubZ = lm.z + Math.cos(lm.yaw) * 0.96 * lm.s;
-        const sailRoll = simTime * 0.65 + (lm.phase || 0);
-        drawWorldMesh(PREFABS.genshin_windmill_sails, mat4TRS(hubX, hubY, hubZ, lm.yaw, 0, sailRoll, lm.s, lm.s, lm.s, _mTRS));
+        if (!PREFABS.genshin_windmill_tower.isForged) {
+          const hubX = lm.x + Math.sin(lm.yaw) * 0.96 * lm.s;
+          const hubY = lm.y + 3.85 * lm.s;
+          const hubZ = lm.z + Math.cos(lm.yaw) * 0.96 * lm.s;
+          const sailRoll = simTime * 0.65 + (lm.phase || 0);
+          drawWorldMesh(PREFABS.genshin_windmill_sails, mat4TRS(hubX, hubY, hubZ, lm.yaw, 0, sailRoll, lm.s, lm.s, lm.s, _mTRS));
+        }
       } else if (lm.kind === "waypoint") {
         const wpCol = lm.lit ? [1.0, 0.88, 0.44] : [0.66, 0.92, 1.0];
         const wpGlow = lm.lit ? (0.35 + 0.12 * Math.sin(simTime * 3.6 + lm.z)) : (0.16 + 0.08 * Math.sin(simTime * 2.6 + lm.z));
